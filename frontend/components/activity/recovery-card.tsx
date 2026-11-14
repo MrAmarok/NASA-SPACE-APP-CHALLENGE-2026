@@ -16,22 +16,25 @@ function signed(n: number): string {
 }
 
 /**
- * "Récupération": heart-rate drop 1 min after the session and the declared effort (1–10).
+ * Recovery heart rate at one minute, followed by its change and declared effort.
  * The status states the measured fact; it does not judge it, since no personal
  * recovery reference is available yet.
  */
 export function RecoveryCard({ recovery, provenance }: { recovery: Recovery; provenance: string }) {
   const { deltaBpm, fromBpm, toBpm, perceivedExertion } = recovery;
+  const change = fromBpm != null && toBpm != null ? toBpm - fromBpm : deltaBpm;
   return (
     <Card className="flex flex-col gap-4">
       <MetricLabel icon={<Activity aria-hidden />}>Récupération</MetricLabel>
-      <MetricValue value={deltaBpm != null ? signed(deltaBpm) : "—"} unit={deltaBpm != null ? "bpm en 1 min" : undefined} />
-      {deltaBpm == null ? (
+      <MetricValue value={toBpm ?? "—"} unit={toBpm != null ? "bpm à 1 min après l’effort" : undefined} />
+      {toBpm == null && change == null ? (
         <StatusLine tone="missing" label="Aucune mesure après la séance" />
       ) : (
         <StatusLine
           tone="neutral"
-          label={fromBpm != null && toBpm != null ? `De ${fromBpm} à ${toBpm} bpm après l’effort` : "Mesurée après la séance"}
+          label={change != null
+            ? `Variation : ${signed(change)} bpm en 1 min${fromBpm != null ? ` · départ à ${fromBpm} bpm` : ""}`
+            : "Mesurée après la séance · variation indisponible"}
         />
       )}
       <div className="flex items-center justify-between gap-4 border-t border-line-subtle pt-3">

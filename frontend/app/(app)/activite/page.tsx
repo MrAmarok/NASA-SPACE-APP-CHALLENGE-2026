@@ -1,3 +1,4 @@
+import { selectedPeriod, periodDays, type PeriodSearchParams } from "@/lib/period";
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
 import { BodyMassCard } from "@/components/activity/body-mass-card";
@@ -15,8 +16,9 @@ import { getActivity, getHydration } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Activité & Récupération — ASTRA" };
 
-export default async function ActivityPage() {
-  const [activity, hydration] = await Promise.all([getActivity(), getHydration()]);
+export default async function ActivityPage({ searchParams }: { searchParams: PeriodSearchParams }) {
+  const period = selectedPeriod((await searchParams).period, ["today", "14d", "30d"] as const, "14d");
+  const [activity, hydration] = await Promise.all([getActivity(periodDays(period)), getHydration()]);
   const { days, stats, sessions, recovery, bodyMass } = activity;
 
   // Today's entry (in progress); no entry today = no data, not zero minutes.

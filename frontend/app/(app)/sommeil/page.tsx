@@ -1,3 +1,4 @@
+import { selectedPeriod, periodDays, type PeriodSearchParams } from "@/lib/period";
 import { ArrowRight, ClipboardList, Lock, Moon } from "lucide-react";
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
@@ -41,9 +42,10 @@ function lastNightStatus(night: SleepNight | undefined, referenceMin: number, ra
   return { tone: "nominal", label: "Dans votre plage habituelle" };
 }
 
-export default async function SleepPage() {
+export default async function SleepPage({ searchParams }: { searchParams: PeriodSearchParams }) {
+  const period = selectedPeriod((await searchParams).period, ["24h", "7d", "14d"] as const, "14d");
   const [sleep, forecast, questionnaires, alerts, requests] = await Promise.all([
-    getSleep(),
+    getSleep(periodDays(period)),
     getSleepForecast(),
     getQuestionnaires(),
     getMyAlerts(),

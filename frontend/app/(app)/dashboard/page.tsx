@@ -1,3 +1,4 @@
+import { selectedPeriod, periodDays, sampleValues, type PeriodSearchParams } from "@/lib/period";
 import { EmptyWidget } from "@/app/_ui/empty";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { formatDayLong, plural } from "@/components/dashboard/format";
@@ -24,7 +25,8 @@ import {
 import { clockNow, missionElapsed } from "@/lib/format";
 
 /** V2 · 03 — personal dashboard (reading mode; "Personnaliser" switches to V2 · 03b in place). */
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: PeriodSearchParams }) {
+  const period = selectedPeriod((await searchParams).period, ["24h", "7d", "30d"] as const, "7d");
   const [
     me,
     mission,
@@ -49,16 +51,16 @@ export default async function DashboardPage() {
     getMyAlerts(),
     getMyRequests(),
     getLatestVitals(),
-    getHeartRateSeries(),
-    getSleep(),
+    getHeartRateSeries(period),
+    getSleep(periodDays(period)),
     getSleepForecast(),
     getQuestionnaires(),
-    getActivity(),
+    getActivity(periodDays(period)),
     getHydration(),
     getEnvironment(),
     getRadiation(),
-    getMetricHistory("spo2"),
-    getMetricHistory("respiratory_rate"),
+    getMetricHistory("spo2", 12, period),
+    getMetricHistory("respiratory_rate", 12, period),
   ]);
 
   const attention = alerts.length + openRequests(requests).length;
@@ -71,7 +73,7 @@ export default async function DashboardPage() {
     vitals,
     heartRate7d,
     history: {
-      heart_rate: heartRate7d.points.slice(-12).flatMap((p) => (p.value == null ? [] : [p.value])),
+      heart_rate: sampleValues(heartRate7d.points.flatMap((p) => (p.value == null ? [] : [p.value]))),
       spo2: spo2History,
       respiratory_rate: respirationHistory,
     },
@@ -88,8 +90,8 @@ export default async function DashboardPage() {
   // Explicit absences when the mission server has nothing yet for a widget.
   if (heartRate7d.points.length === 0) {
     widgets["hr-trend-7d"] = (
-      <EmptyWidget id="hr-trend-7d" title="Tendance cardiaque 7 j">
-        Aucune mesure sur les 7 derniers jours
+      <EmptyWidget id="hr-trend-7d" title="Tendance cardiaque">
+        Aucune mesure sur la période sélectionnée
       </EmptyWidget>
     );
   }
@@ -131,6 +133,7 @@ export default async function DashboardPage() {
 
   return (
     <DashboardView
+      period={period}
       astronautId={me.id}
       firstname={me.firstname}
       subtitle={subtitle}

@@ -1,21 +1,11 @@
 import { LineChart } from "@/components/charts/charts";
 import { ChartHeader } from "@/components/category/chart";
 import { Card } from "@/components/ui/card";
-import { formatDayMonth } from "@/lib/format";
+import { formatDayMonth, formatTime } from "@/lib/format";
 import type { MetricSeries } from "@/lib/types";
 
 const HEIGHT = 200;
 const GRID = [80, 70, 60];
-
-/** 7 day labels ending on the day of `endIso`: "8 nov.", "9" … "13", "Aujourd’hui". */
-function dayLabels(endIso: string, days = 7): string[] {
-  const end = new Date(endIso);
-  return Array.from({ length: days }, (_, i) => {
-    const d = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - (days - 1 - i)));
-    if (i === days - 1) return "Aujourd’hui";
-    return i === 0 ? formatDayMonth(d.toISOString()) : String(d.getUTCDate());
-  });
-}
 
 /**
  * "Fréquence cardiaque sur 7 jours": line over the personal band (green zone), a few
@@ -29,12 +19,16 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
     Math.max(90, series.summary.max + 5),
   ];
   const top = (v: number) => `${((domain[1] - v) / (domain[1] - domain[0])) * 100}%`;
-  const last = series.points[series.points.length - 1];
+  const periodLabel = series.period === "24h" ? "24 h" : series.period === "30d" ? "30 jours" : "7 jours";
+  const ticks = Array.from({ length: Math.min(7, series.points.length) }, (_, i) => {
+    const point = series.points[Math.round(i * (series.points.length - 1) / Math.max(1, Math.min(7, series.points.length) - 1))];
+    return { at: point.at, label: series.period === "24h" ? formatTime(point.at) : formatDayMonth(point.at) };
+  });
 
   return (
     <Card className="flex flex-col gap-5">
       <ChartHeader
-        title="Fréquence cardiaque sur 7 jours"
+        title={`Fréquence cardiaque sur ${periodLabel}`}
         subtitle={
           <>
             Moyenne {series.summary.avg} {series.unit}
@@ -47,7 +41,7 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
         className="relative"
         style={{ height: HEIGHT }}
         role="img"
-        aria-label={`Fréquence cardiaque sur 7 jours : moyenne ${series.summary.avg} bpm, minimum ${series.summary.min}, maximum ${series.summary.max}${ref ? `, plage habituelle ${ref.low}–${ref.high} bpm` : ""}.`}
+        aria-label={`Fréquence cardiaque sur ${periodLabel} : moyenne ${series.summary.avg} bpm, minimum ${series.summary.min}, maximum ${series.summary.max}${ref ? `, plage habituelle ${ref.low}–${ref.high} bpm` : ""}.`}
       >
         {GRID.map((v) => (
           <div key={v} aria-hidden className="absolute inset-x-0 flex -translate-y-1/2 items-center" style={{ top: top(v) }}>
@@ -65,8 +59,8 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
         </div>
       </div>
       <div aria-hidden className="flex justify-between pl-9 text-caption text-fg-3">
-        {dayLabels(last.at).map((l) => (
-          <span key={l}>{l}</span>
+        {ticks.map((tick) => (
+          <span key={tick.at}>{tick.label}</span>
         ))}
       </div>
     </Card>

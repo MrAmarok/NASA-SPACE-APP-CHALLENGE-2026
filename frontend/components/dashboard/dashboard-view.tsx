@@ -67,6 +67,7 @@ export function DashboardView({
   catalog,
   dashboardId = null,
   version = null,
+  period = "7d",
 }: {
   astronautId: string;
   firstname: string;
@@ -83,6 +84,7 @@ export function DashboardView({
   /** Server dashboard behind `layout` (GET /dashboards), when the page knows it. */
   dashboardId?: string | null;
   version?: number | null;
+  period?: DisplayPeriod;
 }) {
   const key = storageKey(astronautId);
   const outbox = useOutbox();
@@ -99,7 +101,6 @@ export function DashboardView({
   // saved layout, so "Annuler" simply drops the draft.
   const [draft, setDraft] = useState<LayoutItem[] | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
-  const [period, setPeriod] = useState<DisplayPeriod>("7d");
   const [storageFailed, setStorageFailed] = useState(false);
   const [saveResult, setSaveResult] = useState<EnqueueResult | null>(null);
 
@@ -189,7 +190,7 @@ export function DashboardView({
             subtitle={subtitle}
             actions={
               <>
-                <PeriodSelector value={period} onChange={setPeriod} />
+                <PeriodSelector value={period} />
                 <Button variant="secondary" leadingIcon={<LayoutGrid aria-hidden />} onClick={startEditing}>
                   Personnaliser
                 </Button>

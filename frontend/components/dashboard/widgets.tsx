@@ -141,7 +141,7 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
   const ref = series.reference;
   const note = series.annotations?.[0]?.label;
   return (
-    <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title="Tendance cardiaque 7 j" tag="simulée · montre">
+    <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`Tendance cardiaque ${series.period === "24h" ? "24 h" : series.period === "30d" ? "30 j" : "7 j"}`} tag="simulée · montre">
       <WidgetValue value={series.summary.avg} unit="bpm en moyenne" />
       <WidgetContext dot={ref ? "nominal" : "neutral"} keepWhenEditing hideWhenShort>
         Entre {series.summary.min} et {series.summary.max} bpm
@@ -152,7 +152,7 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
         domain={[50, 95]}
         height={96}
         band={ref ? [ref.low, ref.high] : undefined}
-        label="Fréquence cardiaque sur 7 jours, agrégée par 3 h"
+        label={`Fréquence cardiaque, période ${series.period}`}
         className="shrink-0"
       />
       {note && <p className="truncate text-caption text-fg-3 [@container(max-height:300px)]:hidden">{note}</p>}
@@ -164,7 +164,7 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
 
 function SleepWidget({ sleep }: { sleep: DashboardWidgetData["sleep"] }) {
   const ref = sleep.stats.referenceMin;
-  const week = sleep.nights.slice(-7);
+  const week = sleep.nights;
   const last = week.at(-1);
   const lastMin = last?.durationMin ?? null;
   const below = lastMin != null && lastMin < ref;
@@ -206,7 +206,7 @@ function SleepWidget({ sleep }: { sleep: DashboardWidgetData["sleep"] }) {
         max={480}
         reference={ref}
         height={120}
-        label="Durée de sommeil des 7 dernières nuits"
+        label={`Durée de sommeil des ${week.length} dernières nuits`}
         className="flex min-h-0 flex-1 flex-col [&>div:first-child]:h-auto! [&>div:first-child]:min-h-0 [&>div:first-child]:flex-1"
       />
       <div className="flex items-center justify-between gap-3 text-caption [@container(max-height:300px)]:hidden">
@@ -267,7 +267,7 @@ function SleepForecastWidget({
             forecast={forecast.points}
             domain={[200, 460]}
             height={64}
-            label="Durée de sommeil : 4 dernières nuits puis prévision expérimentale avec sa marge d’incertitude"
+            label={`Durée de sommeil : ${Math.min(4, nights.length)} dernières nuits puis prévision expérimentale avec sa marge d’incertitude`}
           />
         </div>
       </div>
