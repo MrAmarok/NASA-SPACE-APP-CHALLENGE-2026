@@ -19,21 +19,24 @@ jobs:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
 
-      - name: Check backend
+      - name: Install Bun
         run: |
-          docker run --rm \
-            --volume "${GITHUB_WORKSPACE}/backend:/workspace" \
-            --workdir /workspace \
-            oven/bun:1 \
-            sh -c 'bun install --frozen-lockfile && bun run check && bun test'
+          curl --fail --silent --show-error --location https://bun.sh/install |
+            bash
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Check backend
+        working-directory: backend
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun test
 
       - name: Check simulation
+        working-directory: simulation
         run: |
-          docker run --rm \
-            --volume "${GITHUB_WORKSPACE}/simulation:/workspace" \
-            --workdir /workspace \
-            oven/bun:1 \
-            sh -c 'bun install --frozen-lockfile && bun test'
+          bun install --frozen-lockfile
+          bun test
 
   images:
     needs: checks
@@ -49,6 +52,18 @@ jobs:
           short_sha="${GITHUB_SHA:0:12}"
           echo "backend=${IMAGE_PREFIX}/backend:sha-${short_sha}" >> "$GITHUB_OUTPUT"
           echo "simulation=${IMAGE_PREFIX}/simulation:sha-${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Docker CLI
+        run: |
+          version=27.3.1
+          install_dir="${RUNNER_TEMP}/docker-cli"
+          mkdir -p "$install_dir"
+          curl --fail --silent --show-error --location \
+            "https://download.docker.com/linux/static/stable/x86_64/docker-${version}.tgz" |
+            tar -xz --strip-components=1 -C "$install_dir" docker/docker
+          echo "$install_dir" >> "$GITHUB_PATH"
+          docker version
+          docker info
 
       - name: Build backend image
         run: |

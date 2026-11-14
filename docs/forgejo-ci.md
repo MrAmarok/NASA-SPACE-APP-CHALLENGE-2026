@@ -12,8 +12,11 @@ git.thierry.id/ichiidev/hackathon-nasa/simulation:latest
 git.thierry.id/ichiidev/hackathon-nasa/simulation:sha-<12-character-commit>
 ```
 
-The Forgejo runner must have Docker access. Configure a repository or
-organization secret named `FORGEJO_TOKEN` with permission to write packages.
+The workflow downloads the Docker CLI at runtime and uses the `DOCKER_HOST`
+provided by the DinD service. The runner must therefore be able to reach the
+configured Docker daemon, but Docker does not need to be installed in the
+runner image itself. Configure a repository or organization secret named
+`FORGEJO_TOKEN` with permission to write packages.
 The workflow uses the Forgejo actor as the registry username and never stores
 the token in an image layer or build argument.
 
