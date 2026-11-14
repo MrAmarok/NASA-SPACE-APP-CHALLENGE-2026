@@ -1,3 +1,10 @@
+Run `bun run simulation:start` from the repository root to connect the full
+simulation to the backend. It creates `.env` when missing, waits for the
+infrastructure, migrates the database, saves an ingestion key, and starts the
+backend before the bridge and devices. Follow delivery with
+`docker compose logs -f mqtt-bridge backend`. Stop with `bun run simulation:stop`.
+
+For a backend running directly on the host, use the manual steps below.
 Copy `.env.example` to `.env` if you do not have one. Start the infrastructure,
 then run setup to migrate the database and save a valid ingestion key to the
 root `.env`. Setup reuses a valid configured key and never prints its secret.
@@ -44,7 +51,7 @@ configured `POSTGRES_PASSWORD`.
 In another terminal at the repository root, start the bridge and three independent device containers:
 
 ```bash
-docker compose --profile simulation up -d
+docker compose --profile simulation up -d --no-deps mqtt-bridge oxygen-device temperature-device battery-device additional-devices
 docker compose logs -f mqtt-bridge
 ```
 

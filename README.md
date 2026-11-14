@@ -18,6 +18,14 @@ The browser monitor subscribes directly to MQTT. It shows device status, charts,
 
 To run the local demo, install Bun and Docker with the Compose plugin, and start the Docker daemon. The simulation bridge uses host networking for Linux/NixOS. Python tooling is only needed for the optional ML commands below.
 
+From the repository root, run `bun run simulation:start` to start the infrastructure,
+migrate the database, configure the ingestion key, and start the backend, MQTT
+bridge, and all devices. The command waits for service health before starting
+the bridge. An existing `.env` is preserved. Use `bun run simulation:stop` to
+stop the stack while keeping its data. Port 3000 must be available.
+
+The steps below are an alternative for running the backend directly on the host.
+
 1. From the repository root, create the environment file and start the infrastructure. Keep an existing `.env` if you already have one.
 
    ```bash
@@ -42,7 +50,7 @@ To run the local demo, install Bun and Docker with the Compose plugin, and start
 3. In another terminal, from the repository root, start the bridge and devices.
 
    ```bash
-   docker compose --profile simulation up -d
+   docker compose --profile simulation up -d --no-deps mqtt-bridge oxygen-device temperature-device battery-device additional-devices
    docker compose logs -f mqtt-bridge
    ```
 

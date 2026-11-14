@@ -1,4 +1,31 @@
 services:
+  backend:
+    image: oven/bun:1
+    profiles: [simulation]
+    working_dir: /app/backend
+    volumes:
+      - ./backend:/app/backend
+      - backend-deps:/app/backend/node_modules
+    env_file: .env
+    command: [sh, -c, "bun install --frozen-lockfile && bun run start"]
+    network_mode: host
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      object-storage:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, bun, -e, "const r = await fetch('http://127.0.0.1:3000'); process.exit(r.ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
   mqtt:
     image: eclipse-mosquitto:2
     restart: unless-stopped
@@ -23,7 +50,11 @@ services:
       API_URL: http://127.0.0.1:3000
       TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?Run cd backend && bun run simulation:setup first}
     network_mode: host
-    depends_on: [mqtt]
+    depends_on:
+      mqtt:
+        condition: service_started
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
   oxygen-device: &simulated-device
@@ -137,6 +168,7 @@ services:
       - mission-monitoring
 
 volumes:
+  backend-deps:
   mqtt-data:
   simulation-deps:
   timescaledb-data:

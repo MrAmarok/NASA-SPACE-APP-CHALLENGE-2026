@@ -48,6 +48,7 @@ test("independent devices publish through MQTT and bridge retries API failures",
   };
   try {
     const bridge = Bun.spawn([process.execPath, "run", "src/bridge.ts"], {
+      cwd: new URL("..", import.meta.url).pathname,
       env: { ...process.env, MQTT_URL: mqttUrl, API_URL: api.url.toString().replace(/\/$/, ""), TELEMETRY_API_KEY: "test-key" },
       stdout: "pipe", stderr: "inherit",
     });
@@ -57,6 +58,7 @@ test("independent devices publish through MQTT and bridge retries API failures",
     reader.releaseLock();
     for (const profile of ["oxygen", "temperature", "heart_rate"]) {
       children.push(Bun.spawn([process.execPath, "run", "src/device.ts"], {
+        cwd: new URL("..", import.meta.url).pathname,
         env: { ...process.env, MQTT_URL: mqttUrl, DEVICE_PROFILE: profile, DEVICE_ID: `${profile}-01`, INTERVAL_MS: "100" },
         stdout: "ignore", stderr: "inherit",
       }));
