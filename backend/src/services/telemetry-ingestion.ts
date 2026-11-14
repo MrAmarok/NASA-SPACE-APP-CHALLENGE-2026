@@ -13,6 +13,7 @@ import {
   telemetryBucket,
   telemetrySubject,
 } from "./infrastructure";
+import { publishPersistedTelemetry } from "./realtime";
 import { telemetryHub } from "./telemetry-hub";
 
 type TelemetryMessage = {
@@ -137,10 +138,14 @@ export class TelemetryIngestion {
         ContentType: "application/json",
       }),
     );
-    telemetryHub.broadcast({
-      type: "telemetry",
-      policy: data.userId ? "authenticated" : "unauthenticated",
-      telemetry: data,
+    // Legacy `telemetry` event, then the typed events (measurement.created,
+    // environment.reading, device.status), scoped for `subscribe` filters.
+    await publishPersistedTelemetry(row, {
+      legacy: {
+        type: "telemetry",
+        policy: data.userId ? "authenticated" : "unauthenticated",
+        telemetry: data,
+      },
     });
   }
 

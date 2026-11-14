@@ -11,10 +11,18 @@ import { preferenceRoutes } from "./routes/preferences";
 import { telemetryRoutes } from "./routes/telemetry";
 import { healthObservationRoutes } from "./routes/health-observations";
 import { interfaceRoutes } from "./routes/interface";
+import { alertRoutes } from "./routes/alerts";
+import { reminderRoutes } from "./routes/reminders";
+import { requestRoutes } from "./routes/requests";
+import { medicalRecordRoutes } from "./routes/medical-records";
+import { exerciseRoutes } from "./routes/exercise";
 import { authenticatedUser } from "./services/auth";
 import { infrastructure } from "./services/infrastructure";
+import { interfaceData } from "./services/interface-data";
 import { errorDetails, logger } from "./services/logger";
 import { telemetryIngestion } from "./services/telemetry-ingestion";
+
+const port = Number(Bun.env.PORT ?? 3000);
 
 const requestStartedAt = new WeakMap<Request, number>();
 
@@ -120,14 +128,29 @@ const app = new Elysia()
         set.status = 401;
         return { error: "Authentication required" };
       }
-      return { user: user.toJSON() };
+      const profile = await interfaceData.astronautProfile(user.getUuid());
+      return {
+        user: user.toJSON(),
+        astronaut: profile
+          ? {
+              id: profile.code,
+              code: profile.code,
+              userId: profile.userId,
+              firstname: profile.firstname,
+              lastname: profile.lastname,
+              initials: profile.initials,
+              role: profile.role,
+              missionId: profile.missionId,
+            }
+          : null,
+      };
     },
     {
       detail: {
         tags: ["Authentication"],
         summary: "Get the current user",
         description:
-          "Returns the authenticated user represented by the Bearer token.",
+          "Returns the authenticated user and, for crew accounts, the astronaut profile (`id` = code \"AX-01\").",
         security: [{ bearerAuth: [] }],
       },
     },
@@ -136,15 +159,16 @@ const app = new Elysia()
     "/events",
     () => ({
       protocol: "WebSocket",
-      url: "ws://localhost:3000/events",
-      description: "Receives persisted telemetry events in real time.",
+      url: `ws://localhost:${port}/events`,
+      description:
+        "Receives persisted events in real time. Send {\"type\":\"subscribe\",\"missionId\"?,\"astronautId\"?} to filter.",
     }),
     {
       detail: {
         tags: ["Realtime"],
         summary: "Describe the telemetry event stream",
         description:
-          "Upgrade this endpoint to a WebSocket connection to receive telemetry events after they are persisted.",
+          "Upgrade this endpoint to a WebSocket connection to receive `telemetry`, `measurement.created`, `environment.reading`, `device.status`, `alert.created/updated` and `request.updated` events after they are persisted. See docs/api.md.",
       },
     },
   )
@@ -154,13 +178,22 @@ const app = new Elysia()
   .use(telemetryRoutes)
   .use(healthObservationRoutes)
   .use(interfaceRoutes)
+  .use(alertRoutes)
+  .use(reminderRoutes)
+  .use(requestRoutes)
+  .use(medicalRecordRoutes)
+  .use(exerciseRoutes)
   .use(eventRoutes);
 
 await infrastructure.start();
-void telemetryIngestion.start();
+// Another instance may already own the durable NATS consumer (e.g. several dev
+// backends on one machine): keep serving the API instead of crashing.
+void telemetryIngestion.start().catch((error) => {
+  logger.warn("telemetry.ingestion.unavailable", errorDetails(error));
+});
 
 const server = Bun.serve({
-  port: 3000,
+  port,
   fetch(request, server) {
     if (isEventsRequest(request) && server.upgrade(request)) return;
     return app.fetch(request);

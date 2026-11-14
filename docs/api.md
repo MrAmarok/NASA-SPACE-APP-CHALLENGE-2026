@@ -121,12 +121,49 @@ Dashboard updates increment the stored configuration version.
 ## Telemetry acquisition
 
 Machine telemetry acquisition requires an API key in the `X-API-Key` header.
-Run the seed command to create development data and print a demo ingestion key:
+`bun run simulation:setup` creates one and saves it as `TELEMETRY_API_KEY` in
+the gitignored root `.env` without printing it.
+
+### Demo scenario (LUNA-7)
 
 ```bash
 cd backend
-bun run db:seed
+bun --env-file=../.env run src/seed.ts
 ```
+
+The seed is idempotent and prints no secret. It creates:
+
+- mission `luna-7` ("LUNA-7"), started 42 d 13 h 22 before the seed time;
+- crew AX-01…AX-06 (Elena Vasquez, Kenji Mori, Amara Okafor, Lukas Brandt,
+  Sofia Lindqvist, Rahul Desai), emails `ax-0N@luna-7.astra.local`, badge
+  UIDs `LUNA7-AX-0N`. Sign in with
+  `POST /auth/crew-login {"astronautId":"AX-01","pin":"123456"}`. The PIN
+  comes from `SEED_PIN` (default `123456`). Email/password login is only
+  enabled when `SEED_PASSWORD` is set;
+- each member's preferences (`settings.privacy`, `settings.goals`) and a
+  personal gridstack dashboard;
+- the telemetry the interface routes read, generated from the frontend mocks
+  (`frontend/lib/mock`). Every mock timestamp is shifted so that the mock "now"
+  (2026-11-14T14:06Z) maps onto the seed time;
+- the alert, reminder, request, medical and exercise data
+  (`src/seed/domains.ts`).
+
+Re-running re-anchors the scenario on the new time and replaces only the
+seeded rows (`anonymous_id = 'seed:luna-7'`). Entries created through the API
+are kept. To also wipe them, use `SEED_RESET=1`.
+
+Scenario rows use these `telemetry_event.name` values:
+
+| `name` | Meaning |
+|---|---|
+| `metric`, `measurement` | raw reading. `properties`: `origin`, `quality`, `qualityReason`, `deviceId`, `sourceLabel`, `components`, `module` (environment) |
+| `measurement.aggregate` | device readings pre-aggregated by 3 h (`count`, `min`, `max`) |
+| `reference.personal` | personal 30-day range (`low`, `high`, `method`, `mean`) |
+| `forecast` | experimental prediction (`origin: predicted`, `lower`, `upper`, `generatedAt`) |
+| `device.status` | device registry entry (`kind`, `label`, `status`, `module`) |
+| `crew.status` | stored crew assessment (wording used while live alerts agree) |
+| `sync.completed` | last app sync of a crew member |
+| `mission.started` | mission metadata (`name`), `occurred_at` = J1 |
 
 Unauthenticated clients can submit telemetry using a stable,
 client-generated `anonymousId` and a valid ingestion API key:
@@ -180,23 +217,74 @@ The server first sends:
 {"type":"ready"}
 ```
 
-After telemetry is persisted, connected clients receive:
+By default a socket receives every event. To filter, send a subscription.
+Each new `subscribe` replaces the previous one; an empty one clears the
+filter:
+
+```json
+{"type":"subscribe","missionId":"luna-7","astronautId":"AX-01"}
+```
+
+The server replies with
+`{"type":"subscribed","missionId":"luna-7","astronautId":"AX-01"}`. An invalid
+message gets `{"type":"error","error":"…"}`. `astronautId` accepts the
+astronaut code (`AX-01`) or the user id. Delivery rules:
+
+- `missionId` drops events of other missions;
+- `astronautId` drops events about other astronauts. Mission-wide events
+  (environment readings, environment sensors) still pass;
+- events with neither a mission nor an astronaut, such as anonymous
+  interaction telemetry, only reach unfiltered sockets.
+
+Events (server → client). Every typed event carries `missionId`, and
+personal events also carry `astronautId` (code):
+
+| `type` | Emitted when | Payload |
+|---|---|---|
+| `telemetry` | any telemetry is persisted by the ingestion worker | `policy`, `telemetry` (raw row) |
+| `health-observation` | a health observation is persisted | `observation` |
+| `measurement.created` | a personal reading is persisted (ingestion worker, `POST /me/measurements`, `POST /me/hydration`, `POST /sync/push`) | `measurement`: `Measurement` (§5.2) |
+| `environment.reading` | an environment metric (`co2`, `o2_partial_pressure`, `cabin_pressure`, `cabin_temperature`, `humidity`, `ambient_radiation_rate`) is persisted | `reading`: `{ metric, label, value, unit, at, module, moduleLabel, sensorId, origin, quality }` (no `avg24h`) |
+| `device.status` | a `device.status` telemetry event is persisted | `device`: `Device` (§5.8) |
+| `alert.updated` | an alert is acknowledged or escalated. `alert.created` is reserved for alert raising, which has no server-side path yet | `alert`: `Alert` (§5.1) |
+| `request.updated` | a request is completed or skipped | `request`: `DataRequest` (§5.3) |
+
+Example:
 
 ```json
 {
-  "type": "telemetry",
-  "policy": "unauthenticated",
-  "telemetry": {
-    "id": "event-id",
-    "anonymousId": "browser-visitor-123",
-    "name": "metric",
-    "missionId": "apollo-1",
-    "metric": "oxygen_pressure",
-    "value": "91.4",
-    "unit": "kPa"
+  "type": "measurement.created",
+  "missionId": "luna-7",
+  "astronautId": "AX-01",
+  "measurement": {
+    "id": "…", "astronautId": "AX-01", "metric": "heart_rate", "value": 74,
+    "unit": "bpm", "measuredAt": "…", "receivedAt": "…",
+    "origin": "simulated_device",
+    "source": {"kind":"device","deviceId":"watch-01","label":"Montre (simulée)"},
+    "quality": "valid"
   }
 }
 ```
+
+A device or bridge reports a status change through `POST /telemetry`:
+`{"name":"device.status","missionId":"luna-7","source":"DP-01","properties":{"kind":"dosimeter","label":"Dosimètre personnel","status":"weak_signal"}}`.
+
+Server-side publishing (`backend/src/services`):
+
+- `realtime.publishPersistedTelemetry(row)`: after a `telemetry_event` row is
+  inserted outside the ingestion worker. It emits the typed events above.
+- `realtime.publishForUser(userId, type, payload, missionId?)`: any event
+  about an astronaut. It adds `missionId` and `astronautId` (code) and scopes
+  the delivery.
+- `telemetryHub.publish(type, payload, scope?)` /
+  `telemetryHub.broadcast(event, scope?)`: low level. Without an explicit
+  scope, the hub reads `missionId` / `astronautId` from the event (top level,
+  or nested `telemetry`, `measurement`, `reading`, `device`, `alert`,
+  `request`). `domain-events.publishDomainEvent` relies on this.
+
+Events are delivered by the API instance that persisted the data. With
+several instances on one NATS server, only the instance that owns the
+`telemetry-worker` consumer emits the ingestion events.
 
 Use REST requests for historical data and WebSocket events for live dashboard
 updates.
@@ -244,6 +332,149 @@ astronaut resources:
 - `POST /me/measurements`, `POST /me/hydration`, and
   `POST /me/questionnaires` use a client ID so outbox retries are idempotent.
 
-The server returns explicit empty collections or `501` responses for domains
-whose persistence model is not yet available, such as medical records,
-reminders, alerts, and exercise sessions.
+Alerts, reminder rules, data requests, medical records and exercise sessions
+are persisted (tables `alert`, `reminder_rule`, `data_request`,
+`medical_record`, `medical_result`, `medical_note`, `exercise_session`,
+migration `0005_persistence_domains`). Response types follow
+`docs/Interface_Donnees_API.md` §5; the extra fields listed below are
+additive. Device pairing (`POST /me/devices/pair`) still answers `501`.
+
+### Alerts
+
+| Route | Response |
+|---|---|
+| `GET /missions/:missionId/alerts?status=` | `{ alerts: Alert[] }` |
+| `GET /me/alerts?status=&category=` | `{ astronautId, alerts: Alert[] }` |
+| `POST /alerts/:alertId/acknowledge` | `{ alert }` |
+| `POST /alerts/:alertId/escalate` `{ message? }` | `{ alert }` |
+
+- Alerts are sorted by severity (critical first), then most recent first.
+- `status=active` returns unresolved alerts, acknowledged or not (the crew
+  banner shows both). `acknowledged` and `unacknowledged` narrow them;
+  `resolved` returns closed alerts. Without `status`, all alerts are returned.
+- `Alert` has §5.1 fields plus `summary` (short V2 sentence) and `resolvedAt`.
+  `astronautId` and `acknowledgedBy` are astronaut codes (`AX-01`).
+- §8.3 decision: the astronaut concerned and any astronaut of the same mission
+  can acknowledge or escalate. Other users get `404`. The first
+  acknowledgement and the first escalation time are kept. Both actions emit
+  `alert.updated` on the event stream.
+- `GET /me/overview` counts `attentionCount` = active alerts + today's
+  pending/overdue requests, and returns both lists.
+
+```bash
+curl -X POST http://localhost:3000/alerts/al-sleep-ax01/escalate \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"message":"Je dors mal depuis 5 nuits"}'
+```
+
+### Reminder rules and data requests
+
+| Route | Response |
+|---|---|
+| `GET /me/reminder-rules` | `{ rules: ReminderRule[] }` |
+| `POST /me/reminder-rules` | `201 { rule }` |
+| `PATCH /me/reminder-rules/:ruleId` | `{ rule }` |
+| `DELETE /me/reminder-rules/:ruleId` | `{ deleted: true }` |
+| `GET /me/requests?date=today&status=pending,overdue` | `{ date, requests: DataRequest[] }` |
+| `GET /me/requests/:requestId` | `{ request }` |
+| `POST /me/requests/:requestId/skip` | `{ request }` |
+
+- `ReminderRule` has §5.3 fields plus `label` and `sentence` (« Tous les jours
+  à 12:00 »). Times are `HH:MM` UTC, and `weekday` runs from 0 (Sunday) to 6.
+  `daily` needs `time`, `weekly` needs `time` and `weekday`, and
+  `every_n_hours` needs `everyHours` plus an optional `window`. `on_wake`
+  uses `time` when set, otherwise 07:00, until wake detection is wired.
+- Rules created through the API are personal preferences
+  (`isMedicalProtocol: false`). Medical-protocol rules can only be enabled or
+  disabled: other changes and `DELETE` return `403`.
+- `GET /me/requests` first materializes the requests of `date` (UTC day,
+  default today) from the active rules. This is idempotent: each slot has a
+  `(rule_id, slot_key)` unique key. Today it creates the elapsed slots plus the
+  next upcoming one, so an every-3-hours rule shows one open request at a
+  time. Slots that fell before the rule was created or re-enabled are never
+  created. Changing a rule's schedule or disabling it removes its upcoming
+  pending requests.
+- `DataRequest` has §5.3 fields plus `title`. A stored `pending` request past
+  `dueAt` is reported `overdue`. Hydration requests carry
+  `progress: { current, target: 2.5, unit: "L" }` from the day's hydration
+  entries.
+- A request is completed by the entry that references it: `requestId` in
+  `POST /me/measurements` (same metric), `POST /me/hydration`,
+  `POST /me/questionnaires`, or the `measurement` / `hydration` operations of
+  `POST /sync/push`. A missing value (`value: null` / `quality: "missing"`) or
+  an empty questionnaire never completes a request. Skipping records no value,
+  and skipping a completed request returns `409`. Both changes emit
+  `request.updated`.
+
+### Medical records
+
+| Route | Response |
+|---|---|
+| `GET /me/medical-records?type=&q=&cursor=&limit=` | `{ records, counts, nextCursor }` |
+| `GET /me/medical-records/:recordId` | `{ record }` with `results[]` and `notes[]` |
+| `POST /me/medical-records/:recordId/notes` `{ text, clientId? }` | `201 { note, duplicate }` |
+| `POST /me/medical-records/:recordId/read` | `{ record }` (status `read`) |
+| `GET /me/medical-records/:recordId/document` | `{ recordId, url, expiresAt, documents[] }` |
+| `POST /me/medical-records` (multipart) | `201 { record, duplicate }` |
+
+- `MedicalRecord` has §5.9 fields plus `sourceLabel`, `summary`, and an
+  optional `details` object (`sampledAt`, `analyzer`, `importedBy`,
+  `syncedAt`). The list omits `results` and `notes`.
+- `counts` is `{ all, lab, imaging, cognitive, observation, reference_exam }`
+  for the current `q` search, ignoring `type`. `q` searches the title, summary,
+  author, source, reference and result parameters.
+- Results show the lab's range and the lab's own flag (`labFlag`), stored as
+  given and never computed or interpreted.
+- Files are stored in the S3 bucket (`S3_*`, LocalStack in development) under
+  `medical-records/<userId>/<recordId>/`. `document` returns pre-signed GET
+  URLs valid for 5 minutes (`404` when the record has no stored file).
+- Import parts: one or more `file` (PDF, PNG, JPEG or WebP, 20 MB each),
+  `type`, `title`, `performedAt` (ISO 8601), and optional `preflight`,
+  `reference`, `summary`, `sourceLabel`, `clientId`, and `results` (a JSON
+  array of `{ parameter, value, unit, labRange: { low, high, text }, labFlag }`).
+  Re-sending the same `clientId` returns the existing record with
+  `duplicate: true`.
+
+```bash
+curl -X POST http://localhost:3000/me/medical-records \
+  -H "authorization: Bearer $TOKEN" \
+  -F "file=@bilan.pdf;type=application/pdf" -F type=lab \
+  -F "title=Bilan martial" -F performedAt=2026-11-12T08:00:00Z \
+  -F 'results=[{"parameter":"Ferritine","value":38,"unit":"µg/L","labRange":{"low":15,"high":150,"text":"15 – 150"},"labFlag":"within"}]'
+```
+
+### Exercise sessions
+
+| Route | Response |
+|---|---|
+| `GET /me/exercise/sessions?limit=` | `{ sessions: ExerciseSession[] }` (completed, newest first) |
+| `POST /me/exercise/sessions/:sessionId/exertion` `{ value: 1–10 }` | `{ session }` |
+| `GET /me/exercise/daily?days=14` | `ExerciseDailyResponse` |
+
+- `type` is a code (`treadmill`, `ared`, `cycle`). The extra `label` field
+  holds the display text (« Tapis roulant »). `breakdown[]` and `nextSession`
+  also carry `label`.
+- Daily minutes are the sum of the day's completed sessions against the 60 min
+  goal. A day without any session has `minutes: null`; it is never shown as 0.
+  A planned rest day (a `rest` row) is `restDay`, and today is `inProgress`.
+- `stats.avgMinutes` counts rest days as 0 and ignores days without data.
+  `goalReachedDays` / `countedDays` only count finished days. The extra fields
+  `stats.todayMinutes` and `stats.goalMinutes` are also returned.
+- Exertion can only be recorded on a completed session (`409` otherwise).
+
+### Demo seed
+
+`seedPersistenceDomains` (`src/seed/domains.ts`, called by `src/seed.ts`)
+recreates the LUNA-7 scenario of `frontend/lib/mock` for AX-01…AX-06. It is
+idempotent and keyed by deterministic ids:
+
+- the three crew alerts, timed relative to the seed time;
+- the reminder rules and today's requests. At seed time this gives AX-01 an
+  overdue questionnaire plus blood pressure and hydration requests due within
+  the hour. AX-03 has a SpO₂ re-check, AX-04 a questionnaire and AX-05
+  hydration. Elena also has five days of questionnaire history. The scenario's
+  clock times follow the seed's time of day, rounded to 5 minutes;
+- 14 days of exercise sessions per astronaut. Elena's match the mock chart
+  (average 52 min, goal reached 6/13, rest day, next ARED session);
+- Elena's five medical records, with the blood-test results, a note, and
+  demo PDFs uploaded to S3. The rest of the crew gets the pre-flight DXA exam.
