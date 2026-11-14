@@ -68,13 +68,13 @@ export class TelemetryIngestion {
         logger.error("telemetry.persist.failed", {
           ...errorDetails(error),
         });
-        message.nak();
+        message.nak(2000);
       }
     }
   }
 
   private async persist(message: TelemetryMessage): Promise<void> {
-    const telemetry = new Telemetry(message.telemetry);
+    const telemetry = Telemetry.fromJSON(message.telemetry);
     const [row] = await db
       .insert(telemetryEvent)
       .values(telemetry.toDatabase())

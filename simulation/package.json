@@ -1,0 +1,12 @@
+{
+  "name": "mission-device-simulation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "device": "bun run src/device.ts",
+    "bridge": "bun run src/bridge.ts",
+    "test": "bun test"
+  },
+  "dependencies": { "mqtt": "^5.14.1" },
+  "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.3", "aedes": "^0.51.3" }
+}

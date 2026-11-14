@@ -1,4 +1,61 @@
 services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./simulation/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+    networks:
+      - mission-monitoring
+
+  mqtt-bridge:
+    image: oven/bun:1
+    profiles: [simulation]
+    working_dir: /app
+    volumes:
+      - ./simulation:/app
+      - simulation-deps:/app/node_modules
+    command: [sh, -c, "bun install --frozen-lockfile && bun run bridge"]
+    environment:
+      MQTT_URL: mqtt://127.0.0.1:${MQTT_PORT:-1883}
+      API_URL: http://127.0.0.1:3000
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?Run cd backend && bun run simulation:setup first}
+    network_mode: host
+    depends_on: [mqtt]
+    restart: unless-stopped
+
+  oxygen-device: &simulated-device
+    image: oven/bun:1
+    profiles: [simulation]
+    working_dir: /app
+    volumes:
+      - ./simulation:/app
+      - simulation-deps:/app/node_modules
+    command: [sh, -c, "bun install --frozen-lockfile && bun run device"]
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+      DEVICE_PROFILE: oxygen
+      DEVICE_ID: oxygen-01
+    depends_on: [mqtt-bridge]
+    restart: unless-stopped
+    networks: [mission-monitoring]
+
+  temperature-device:
+    <<: *simulated-device
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+      DEVICE_PROFILE: temperature
+      DEVICE_ID: temperature-01
+
+  battery-device:
+    <<: *simulated-device
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+      DEVICE_PROFILE: battery
+      DEVICE_ID: battery-01
+
   timescaledb:
     image: timescale/timescaledb:latest-pg16
     restart: unless-stopped
@@ -74,6 +131,8 @@ services:
       - mission-monitoring
 
 volumes:
+  mqtt-data:
+  simulation-deps:
   timescaledb-data:
   redis-data:
   nats-data:

@@ -23,6 +23,17 @@ export class Telemetry {
     this.data = { ...data };
   }
 
+  public static fromJSON(data: Omit<TelemetryData, "occurredAt" | "createdAt"> & {
+    occurredAt?: string | Date;
+    createdAt?: string | Date;
+  }): Telemetry {
+    return new Telemetry({
+      ...data,
+      occurredAt: data.occurredAt ? new Date(data.occurredAt) : undefined,
+      createdAt: data.createdAt ? new Date(data.createdAt) : undefined,
+    });
+  }
+
   public static fromDatabase(row: typeof telemetryEvent.$inferSelect): Telemetry {
     return new Telemetry({
       id: row.id,
