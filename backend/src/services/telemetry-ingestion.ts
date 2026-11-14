@@ -152,7 +152,7 @@ export class TelemetryIngestion {
   private async persistHealthObservation(
     message: HealthObservationMessage,
   ): Promise<void> {
-    const observation = new HealthObservation(message.observation);
+    const observation = HealthObservation.fromJSON(message.observation);
     const [row] = await db
       .insert(healthObservation)
       .values(observation.toDatabase())

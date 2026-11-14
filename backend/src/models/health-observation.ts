@@ -25,6 +25,17 @@ export class HealthObservation {
     this.data = { ...data };
   }
 
+  public static fromJSON(data: Omit<HealthObservationData, "measuredAt" | "receivedAt"> & {
+    measuredAt: string | Date;
+    receivedAt?: string | Date;
+  }): HealthObservation {
+    return new HealthObservation({
+      ...data,
+      measuredAt: new Date(data.measuredAt),
+      receivedAt: data.receivedAt ? new Date(data.receivedAt) : undefined,
+    });
+  }
+
   public static fromDatabase(
     row: typeof healthObservation.$inferSelect,
   ): HealthObservation {

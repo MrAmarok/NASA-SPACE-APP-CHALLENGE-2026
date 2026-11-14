@@ -1,5 +1,10 @@
 # NASA Hackathon API
 
+Run `bun run simulation:start` from the repository root to start the API with
+the MQTT simulator and its infrastructure. Database migrations and ingestion
+key setup run automatically. Use `docker compose logs -f mqtt-bridge backend`
+to follow delivery, and `bun run simulation:stop` to stop the stack.
+
 ## Development
 
 ```bash

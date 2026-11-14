@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createServer } from "node:net";
 import aedes from "aedes";
 import { connectAsync } from "mqtt";
-import { parseReading, reading } from "./telemetry";
+import { parseReading, ingestionRequest, profiles, reading, type Profile } from "./telemetry";
 
 test("reject malformed readings and topic/device mismatches", () => {
   const data = reading("oxygen-01", "demo-mission", "oxygen", 1);
@@ -29,7 +29,8 @@ test("independent devices publish through MQTT and bridge retries API failures",
       expect(request.headers.get("x-api-key")).toBe("test-key");
       requests++;
       if (requests === 1) return new Response("Unavailable", { status: 503 });
-      received.push(await request.json());
+      const body = await request.json() as any;
+      received.push({ ...body, source: body.deviceId ?? body.source, path: new URL(request.url).pathname });
       return Response.json({ id: "accepted" }, { status: 201 });
     },
   });
@@ -47,6 +48,7 @@ test("independent devices publish through MQTT and bridge retries API failures",
   };
   try {
     const bridge = Bun.spawn([process.execPath, "run", "src/bridge.ts"], {
+      cwd: new URL("..", import.meta.url).pathname,
       env: { ...process.env, MQTT_URL: mqttUrl, API_URL: api.url.toString().replace(/\/$/, ""), TELEMETRY_API_KEY: "test-key" },
       stdout: "pipe", stderr: "inherit",
     });
@@ -54,20 +56,22 @@ test("independent devices publish through MQTT and bridge retries API failures",
     const reader = bridge.stdout.getReader();
     await reader.read(); // The bridge prints readiness after subscribing.
     reader.releaseLock();
-    for (const profile of ["oxygen", "temperature"]) {
+    for (const profile of ["oxygen", "temperature", "heart_rate"]) {
       children.push(Bun.spawn([process.execPath, "run", "src/device.ts"], {
+        cwd: new URL("..", import.meta.url).pathname,
         env: { ...process.env, MQTT_URL: mqttUrl, DEVICE_PROFILE: profile, DEVICE_ID: `${profile}-01`, INTERVAL_MS: "100" },
         stdout: "ignore", stderr: "inherit",
       }));
     }
-    await waitFor(() => new Set(received.map((data) => data.source)).size === 2);
+    await waitFor(() => new Set(received.map((data) => data.source)).size === 3);
     expect(requests).toBeGreaterThan(received.length);
+    expect(received.find((data) => data.metric === "heart_rate").path).toBe("/health-observations");
     children[1]!.kill("SIGTERM");
     await children[1]!.exited;
     await waitFor(() => statuses.some((status) => status.endsWith("oxygen-01/status:offline")));
     const before = received.filter((data) => data.source === "temperature-01").length;
     await waitFor(() => received.filter((data) => data.source === "temperature-01").length > before);
-    expect(received.every((data) => data.properties.simulated)).toBe(true);
+    expect(received.every((data) => data.properties?.simulated || data.synthetic)).toBe(true);
   } finally {
     for (const child of children) child.kill("SIGTERM");
     await Promise.all(children.map((child) => child.exited));
@@ -77,3 +81,17 @@ test("independent devices publish through MQTT and bridge retries API failures",
     await new Promise<void>((resolve) => tcp.close(() => resolve()));
   }
 }, 20000);
+
+test("every profile produces valid readings and the correct ingestion contract", () => {
+  for (const profile of Object.keys(profiles) as Profile[]) {
+    const data = reading(`${profile}-01`, "demo-mission", profile, 1);
+    const parsed = parseReading(`missions/demo-mission/devices/${data.source}/telemetry`, JSON.stringify(data));
+    const request = ingestionRequest(parsed);
+    expect(Number.isFinite(request.body.value)).toBe(true);
+    if (request.path === "/health-observations") {
+      expect(request.body).toMatchObject({ synthetic: true, deviceId: data.source, measuredAt: data.timestamp });
+      expect(ingestionRequest(parsed)).toEqual(request);
+      expect(request.body).toHaveProperty("idempotencyKey");
+    }
+  }
+});

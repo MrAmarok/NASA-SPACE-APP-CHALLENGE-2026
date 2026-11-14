@@ -1,0 +1,8 @@
+{
+  "name": "nasa-mission-monitoring",
+  "private": true,
+  "scripts": {
+    "simulation:start": "bun run scripts/start-simulation.ts",
+    "simulation:stop": "docker compose --profile simulation stop"
+  }
+}
