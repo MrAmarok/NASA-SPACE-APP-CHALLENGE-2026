@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "versions": {
+    "numpy": "2.5.4",
+    "scikit-learn": "1.9.1",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "skl2onnx": "1.20.0"
+  },
+  "metric": "battery_charge",
+  "unit": "%",
+  "cadence_seconds": 5,
+  "window": 60,
+  "horizon": 10,
+  "feature_order": "oldest_to_newest",
+  "input_name": "X",
+  "input_shape": [
+    null,
+    60
+  ],
+  "input_dtype": "float32",
+  "output_name": "variable",
+  "output_shape": [
+    null,
+    10
+  ],
+  "residual_thresholds": [
+    0.35077208280563354,
+    0.3658389151096344,
+    0.3814437985420227,
+    0.39031097292900085,
+    0.4156906008720398,
+    0.432944655418396,
+    0.4486941397190094,
+    0.469596266746521,
+    0.4903585910797119,
+    0.5124887228012085
+  ],
+  "threshold_quantile": 0.99,
+  "alert_rule": "absolute one-step residual exceeds first threshold",
+  "sha256": "33dbb7fd38ca4b4a8ab3fa9bf8749639957d0aee3a0fdb181904ecab96285b55",
+  "dataset": {
+    "kind": "synthetic_sinusoid_with_uniform_noise",
+    "samples_per_run": 2400,
+    "train_seeds": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "calibration_seeds": [
+      30,
+      31,
+      32
+    ],
+    "test_seeds": [
+      50,
+      51,
+      52
+    ],
+    "fault_seeds": [
+      900,
+      901,
+      902,
+      903,
+      904
+    ]
+  },
+  "opsets": {
+    "ai.onnx.ml": 1,
+    "ai.onnx": 18
+  },
+  "limitations": [
+    "Synthetic data only; no real telemetry validation.",
+    "Residual alerts can miss persistent predictable faults.",
+    "No approved operational limits or false-alert budget."
+  ]
+}
