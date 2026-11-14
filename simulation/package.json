@@ -5,6 +5,7 @@
   "scripts": {
     "device": "bun run src/device.ts",
     "bridge": "bun run src/bridge.ts",
+    "monitor": "bun run src/monitor.ts",
     "test": "bun test"
   },
   "dependencies": { "mqtt": "^5.14.1" },
