@@ -1,0 +1,85 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+env:
+  REGISTRY: git.thierry.id
+  IMAGE_PREFIX: git.thierry.id/ichiidev/hackathon-nasa
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Check backend
+        run: |
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}/backend:/workspace" \
+            --workdir /workspace \
+            oven/bun:1 \
+            sh -c 'bun install --frozen-lockfile && bun run check && bun test'
+
+      - name: Check simulation
+        run: |
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}/simulation:/workspace" \
+            --workdir /workspace \
+            oven/bun:1 \
+            sh -c 'bun install --frozen-lockfile && bun test'
+
+  images:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Compute image tags
+        id: meta
+        shell: bash
+        run: |
+          short_sha="${GITHUB_SHA:0:12}"
+          echo "backend=${IMAGE_PREFIX}/backend:sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "simulation=${IMAGE_PREFIX}/simulation:sha-${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Build backend image
+        run: |
+          docker build \
+            --label org.opencontainers.image.source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            --tag "${{ steps.meta.outputs.backend }}" \
+            --tag "${IMAGE_PREFIX}/backend:latest" \
+            backend
+
+      - name: Build simulation image
+        run: |
+          docker build \
+            --label org.opencontainers.image.source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            --tag "${{ steps.meta.outputs.simulation }}" \
+            --tag "${IMAGE_PREFIX}/simulation:latest" \
+            simulation
+
+      - name: Log in to Forgejo package registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          printf '%s' "${{ secrets.FORGEJO_TOKEN }}" |
+            docker login "${REGISTRY}" \
+              --username "${{ github.actor }}" \
+              --password-stdin
+
+      - name: Publish images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push "${{ steps.meta.outputs.backend }}"
+          docker push "${IMAGE_PREFIX}/backend:latest"
+          docker push "${{ steps.meta.outputs.simulation }}"
+          docker push "${IMAGE_PREFIX}/simulation:latest"
