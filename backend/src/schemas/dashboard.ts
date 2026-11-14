@@ -13,6 +13,8 @@ export type DashboardLayoutItem = {
   y: number;
   width: number;
   height: number;
+  visible?: boolean;
+  period?: "24h" | "7d" | "30d" | "custom";
 };
 
 export type DashboardWidget = {
