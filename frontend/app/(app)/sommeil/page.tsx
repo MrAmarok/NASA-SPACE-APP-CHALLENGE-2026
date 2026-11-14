@@ -1,5 +1,6 @@
 import { ArrowRight, ClipboardList, Lock, Moon } from "lucide-react";
 import type { Metadata } from "next";
+import { EmptyCard } from "@/app/_ui/empty";
 import { CategoryHeader } from "@/components/category/category-header";
 import { dayMoment, plural, provenanceLine, shortSource } from "@/components/category/format";
 import { MetricCard, type StatusInfo } from "@/components/category/metric-card";
@@ -12,9 +13,7 @@ import { WellbeingCard } from "@/components/sleep/wellbeing-card";
 import { ButtonLink } from "@/components/ui/button";
 import { getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForecast } from "@/lib/api";
 import { formatDuration, formatDurationLong, formatTime, untilTime } from "@/lib/format";
-// TODO(backend): GET /me/sleep should return the personal range; the demo reads it from the mock.
-import { references } from "@/lib/mock/health";
-import type { SleepNight } from "@/lib/types";
+import type { PersonalReference, SleepNight } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Sommeil & Mental — ASTRA" };
 
@@ -29,12 +28,16 @@ const QUALITY_LABEL: Record<number, string> = {
   5: "Excellente",
 };
 
-/** Last night compared with the personal habit and range — never with a generic norm. */
-function lastNightStatus(night: SleepNight | undefined, referenceMin: number, low: number, high: number): StatusInfo {
+/**
+ * Last night compared with the personal habit and range — never with a generic norm.
+ * Without a personal range yet (server still computing it), the night is only reported.
+ */
+function lastNightStatus(night: SleepNight | undefined, referenceMin: number, range: PersonalReference | null): StatusInfo {
   if (!night || night.durationMin == null) return { tone: "missing", label: "Aucune nuit reçue" };
+  if (!range) return { tone: "neutral", label: "Votre plage habituelle sera calculée après quelques nuits" };
   const delta = night.durationMin - referenceMin;
-  if (night.durationMin < low) return { tone: "caution", label: `${formatDurationLong(-delta)} de moins que d’habitude` };
-  if (night.durationMin > high) return { tone: "neutral", label: `${formatDurationLong(delta)} de plus que d’habitude` };
+  if (night.durationMin < range.low) return { tone: "caution", label: `${formatDurationLong(-delta)} de moins que d’habitude` };
+  if (night.durationMin > range.high) return { tone: "neutral", label: `${formatDurationLong(delta)} de plus que d’habitude` };
   return { tone: "nominal", label: "Dans votre plage habituelle" };
 }
 
@@ -47,16 +50,16 @@ export default async function SleepPage() {
     getMyRequests(),
   ]);
 
-  const range = references.sleep_duration;
+  const range = sleep.reference;
   const referenceMin = sleep.stats.referenceMin;
   const lastNight = sleep.nights[sleep.nights.length - 1];
-  const nightStatus = lastNightStatus(lastNight, referenceMin, range.low, range.high);
+  const nightStatus = lastNightStatus(lastNight, referenceMin, range);
   const sleepAlerts = alerts.filter((a) => a.category === "sleep_mind");
   const sleepAlert = sleepAlerts[0];
   const questionnaireDue = requests.find(
     (r) => r.metric === "questionnaire.daily_wellbeing" && (r.status === "overdue" || r.status === "pending"),
   );
-  const { latest } = questionnaires;
+  const { latest, latestKnown } = questionnaires;
   const quality = latest.sleepQuality;
 
   return (
@@ -111,20 +114,39 @@ export default async function SleepPage() {
               ? { tone: quality <= 2 ? "caution" : "nominal", label: QUALITY_LABEL[quality] }
               : { tone: "missing", label: "Non renseignée" }
           }
-          provenance={provenanceLine("manual", dayMoment(latest.sleepQualityAt))}
+          provenance={latest.sleepQualityAt ? provenanceLine("manual", dayMoment(latest.sleepQualityAt)) : "Déclarée · aucune réponse reçue"}
         />
-        <WellbeingCard wellbeing={latest} />
+        {latestKnown ? (
+          <WellbeingCard wellbeing={latest} />
+        ) : (
+          <EmptyCard title="Comment vous sentez-vous" height={96}>
+            Aucun questionnaire rempli pour le moment.
+          </EmptyCard>
+        )}
       </div>
 
-      <SleepChart
-        id={NIGHTS_ANCHOR}
-        nights={sleep.nights}
-        forecast={forecast}
-        referenceMin={referenceMin}
-        personalLowMin={range.low}
-      />
+      {sleep.nights.length > 0 ? (
+        <SleepChart
+          id={NIGHTS_ANCHOR}
+          nights={sleep.nights}
+          forecast={forecast}
+          referenceMin={referenceMin}
+          // No personal range yet: no night is highlighted as "shorter".
+          personalLowMin={range?.low ?? 0}
+        />
+      ) : (
+        <EmptyCard title="Durée de vos nuits" height={180} className="scroll-mt-8">
+          <span id={NIGHTS_ANCHOR}>Aucune nuit reçue pour le moment.</span>
+        </EmptyCard>
+      )}
 
-      <QuestionnaireList history={questionnaires.history} />
+      {questionnaires.history.length > 0 ? (
+        <QuestionnaireList history={questionnaires.history} />
+      ) : (
+        <EmptyCard title="Mes questionnaires" height={96}>
+          Aucun questionnaire pour le moment.
+        </EmptyCard>
+      )}
 
       <p className="flex items-center gap-2 text-caption text-fg-3">
         <Lock className="size-3.5 shrink-0" aria-hidden />

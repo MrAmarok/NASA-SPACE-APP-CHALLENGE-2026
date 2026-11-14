@@ -1,5 +1,8 @@
+"use client";
+
 import { RefreshCw } from "lucide-react";
 import { formatTime } from "@/lib/format";
+import { useOutbox } from "@/lib/outbox";
 import type { ModuleStatus, SyncStatus } from "@/lib/types";
 
 const habitatLabel: Record<ModuleStatus["status"], string> = {
@@ -8,12 +11,26 @@ const habitatLabel: Record<ModuleStatus["status"], string> = {
   offline: "capteur hors ligne",
 };
 
-/** Compact station status under the alerts: sync state (offline-first) + cabin summary. */
+/**
+ * Compact station status under the alerts: sync state (offline-first) + cabin summary.
+ * Uses this device's outbox (pending writes, last sync) once loaded, the server-rendered
+ * `sync` before that.
+ */
 export function StationLine({ sync, habitat }: { sync: SyncStatus; habitat: ModuleStatus | null }) {
-  const syncText = sync.online
-    ? `En ligne · dernière synchro ${formatTime(sync.lastSyncAt)} UTC`
-    : sync.pendingCount > 0
-      ? `Hors ligne : ${sync.pendingCount} données seront synchronisées à la reconnexion`
+  const outbox = useOutbox();
+  const online = outbox.ready ? outbox.online : sync.online;
+  const pending = outbox.ready ? outbox.pending : sync.pendingCount;
+  const lastSyncAt = outbox.lastSyncAt ?? sync.lastSyncAt;
+  const data = pending > 1 ? "données" : "donnée";
+
+  const syncText = online
+    ? pending > 0
+      ? `En ligne · ${pending} ${data} en attente de synchronisation`
+      : lastSyncAt
+        ? `En ligne · dernière synchro ${formatTime(lastSyncAt)} UTC`
+        : "En ligne"
+    : pending > 0
+      ? `Hors ligne : ${pending} ${data} ${pending > 1 ? "seront synchronisées" : "sera synchronisée"} à la reconnexion`
       : "Hors ligne : tout est enregistré sur cet appareil";
   const habitatText = habitat ? `Habitacle : ${habitatLabel[habitat.status]}` : "Habitacle : pas de donnée";
 

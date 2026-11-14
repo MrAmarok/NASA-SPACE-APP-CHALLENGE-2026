@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SegmentScale } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
+import { useOutbox, writeStatusMessage, type EnqueueResult } from "@/lib/outbox";
 import type { QuestionnaireDefinition, WellbeingKey } from "@/lib/types";
 import { saveQuestionnaire, skipRequest } from "./outbox";
 import { ScaleOptions } from "./scale-options";
@@ -55,7 +56,11 @@ export function QuestionnaireFlow({
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<Status>("editing");
+  const [write, setWrite] = useState<EnqueueResult | null>(null);
   const redirect = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const outbox = useOutbox();
+  // Server view until the outbox is loaded, then the device's own connectivity.
+  const isOnline = outbox.ready ? outbox.online && online !== false : online;
 
   useEffect(() => () => clearTimeout(redirect.current), []);
 
@@ -75,13 +80,14 @@ export function QuestionnaireFlow({
   const send = async () => {
     if (!allAnswered || busy) return;
     setStatus("sending");
-    await saveQuestionnaire({
+    const saved = await saveQuestionnaire({
       requestId: request?.id ?? null,
       dueAt: request?.dueAt ?? new Date().toISOString(),
       answeredAt: new Date().toISOString(),
       answers,
       note: note.trim() || undefined,
     });
+    setWrite(saved.write);
     setStatus("sent");
     redirect.current = setTimeout(() => router.push(DONE_HREF), CONFIRMATION_MS);
   };
@@ -259,7 +265,7 @@ export function QuestionnaireFlow({
           </button>
         )}
 
-        {!online && (
+        {!isOnline && status !== "sent" && (
           <p className="flex items-center gap-3 rounded-md bg-surface-2 p-4 text-body-sm text-fg-2">
             <WifiOff className="size-4 shrink-0 text-caution" aria-hidden />
             Hors ligne : vos réponses sont enregistrées sur l’appareil et seront envoyées à la reconnexion.
@@ -272,7 +278,7 @@ export function QuestionnaireFlow({
             className="flex items-center gap-3 rounded-md border border-nominal/30 bg-nominal/10 p-4 text-body-strong text-fg"
           >
             <CircleCheck className="size-[18px] shrink-0 text-nominal" aria-hidden />
-            {online ? "Réponses envoyées. Merci !" : "Enregistré localement — synchronisé à la reconnexion."}
+            {write ? writeStatusMessage(write, "Réponses envoyées. Merci !") : "Réponses envoyées. Merci !"}
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">

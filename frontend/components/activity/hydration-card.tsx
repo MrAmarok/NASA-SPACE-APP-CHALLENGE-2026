@@ -9,35 +9,65 @@ import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { ProvenanceTag } from "@/components/ui/status";
 import { cn } from "@/lib/cn";
-import { NOW, formatTime } from "@/lib/format";
+import { formatTime } from "@/lib/format";
+import { queueWrite, useOutboxSynced, writeStatusMessage, type EnqueueResult } from "@/lib/outbox";
 
 const QUICK_ADD_ML = [250, 500] as const;
 
+/** A quick-add not yet reflected by the server total (optimistic). */
+type LocalAdd = { clientId: string | null; volumeMl: number; at: string; acked: boolean };
+
 /**
  * "Hydratation": declared total vs the personal goal, with big quick-add buttons.
- * Additions update the total locally right away (offline-first).
+ * Additions update the total locally right away and are sent as POST /me/hydration through
+ * the offline outbox; once the server total (props, after router.refresh) includes them they
+ * are dropped from the local list.
  */
 export function HydrationCard({
   initialTotalMl,
   goalMl,
   lastEntryAt,
+  requestId,
 }: {
   initialTotalMl: number;
   goalMl: number;
   lastEntryAt: string | null;
+  /** Open hydration request completed by these entries, if any. */
+  requestId?: string;
 }) {
-  const [totalMl, setTotalMl] = useState(initialTotalMl);
-  const [lastAt, setLastAt] = useState(lastEntryAt);
+  const [adds, setAdds] = useState<LocalAdd[]>([]);
+  const [lastWrite, setLastWrite] = useState<EnqueueResult | null>(null);
+  // When the server total changes (refresh after a sync), acknowledged adds are part of it.
+  const [seenTotal, setSeenTotal] = useState(initialTotalMl);
+  if (seenTotal !== initialTotalMl) {
+    setSeenTotal(initialTotalMl);
+    setAdds((list) => list.filter((a) => !a.acked));
+  }
 
+  // Adds queued offline and sent later by a background flush.
+  useOutboxSynced((acked) => {
+    const ids = new Set(acked.map((e) => e.clientId));
+    const synced = (a: LocalAdd) => a.clientId !== null && ids.has(a.clientId);
+    setAdds((list) => (list.some(synced) ? list.map((a) => (synced(a) ? { ...a, acked: true } : a)) : list));
+    setLastWrite((w) => (w && ids.has(w.clientId) ? { ...w, status: "sent" } : w));
+  });
+
+  const totalMl = initialTotalMl + adds.reduce((sum, a) => sum + a.volumeMl, 0);
+  const lastAt = adds.length ? adds[adds.length - 1].at : lastEntryAt;
   const missingMl = Math.max(0, goalMl - totalMl);
   const reached = missingMl === 0;
 
-  function add(volumeMl: number) {
-    setTotalMl((t) => t + volumeMl);
-    // The demo runs at a fixed instant (NOW); use the real clock once the app is live.
-    setLastAt(NOW);
-    // TODO(backend): queue POST /me/hydration { volumeMl, at, drink: "Eau" } in the offline outbox (Dexie)
-    // and let the sync worker send it when the mission server is reachable.
+  async function add(volumeMl: number) {
+    const at = new Date().toISOString();
+    const local: LocalAdd = { clientId: null, volumeMl, at, acked: false };
+    setAdds((list) => [...list, local]);
+    const result = await queueWrite("hydration", { volumeMl, drink: "Eau", at, requestId });
+    setLastWrite(result);
+    setAdds((list) =>
+      result.status === "rejected"
+        ? list.filter((a) => a !== local)
+        : list.map((a) => (a === local ? { ...a, clientId: result.clientId, acked: result.status === "sent" } : a)),
+    );
   }
 
   return (
@@ -67,13 +97,18 @@ export function HydrationCard({
             key={ml}
             variant="secondary"
             className="flex-1"
-            onClick={() => add(ml)}
+            onClick={() => void add(ml)}
             aria-label={`Ajouter ${ml} mL d’eau`}
           >
             +{ml} mL
           </Button>
         ))}
       </div>
+      {lastWrite && lastWrite.status !== "sent" && (
+        <p role="status" className={cn("text-caption", lastWrite.status === "rejected" ? "text-caution" : "text-fg-2")}>
+          {lastWrite.status === "rejected" ? "Saisie refusée par le serveur de mission." : writeStatusMessage(lastWrite)}
+        </p>
+      )}
       <ProvenanceTag variant="text">
         {provenanceLine("manual", lastAt ? `dernière saisie ${formatTime(lastAt)}` : "aucune saisie aujourd’hui")}
       </ProvenanceTag>

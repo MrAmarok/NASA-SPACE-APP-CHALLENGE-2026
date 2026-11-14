@@ -1,9 +1,8 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { ReminderRule } from "@/lib/types";
+import { ReminderEditor } from "./reminder-editor";
 import { SettingsRow, SettingsSection } from "./settings-section";
 import { SquareSwitch } from "./square-switch";
 
@@ -43,10 +42,8 @@ export function RemindersSection({
         })}
       </ul>
       <div className="pt-2">
-        {/* TODO(api): POST /me/reminder-rules — open the reminder editor. */}
-        <Button variant="ghost" size="sm" leadingIcon={<Plus aria-hidden />}>
-          Ajouter un rappel
-        </Button>
+        {/* POST /me/reminder-rules through the offline outbox. */}
+        <ReminderEditor />
       </div>
     </SettingsSection>
   );

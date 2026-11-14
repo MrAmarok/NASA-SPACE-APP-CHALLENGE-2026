@@ -1,4 +1,7 @@
 import { Elysia, t } from "elysia";
+import { and, eq, or } from "drizzle-orm";
+import { db } from "../db";
+import { astronaut } from "../schemas";
 import { HealthObservation } from "../models/health-observation";
 import { apiKeyService } from "../services/api-key";
 import { authenticatedUser } from "../services/auth";
@@ -21,27 +24,60 @@ const observationBody = t.Object({
   provenance: t.Optional(t.Record(t.String(), t.Unknown())),
 });
 
+/** Crew member by user id or code, optionally restricted to a mission. */
+const crewMember = async (idOrCode: string, missionId?: string) => {
+  const match = or(eq(astronaut.userId, idOrCode), eq(astronaut.code, idOrCode));
+  const [row] = await db
+    .select({ userId: astronaut.userId, missionId: astronaut.missionId })
+    .from(astronaut)
+    .where(missionId ? and(match, eq(astronaut.missionId, missionId)) : match)
+    .limit(1);
+  return row ?? null;
+};
+
 export const healthObservationRoutes = new Elysia({
   prefix: "/health-observations",
 }).post(
   "/",
   async ({ body, headers, set }) => {
     const user = await authenticatedUser(headers.authorization);
-    const key = await apiKeyService.resolve(headers["x-api-key"]);
-    const actorId = user?.getUuid() ?? key?.getUserId();
-    if (!actorId) {
+    const key = user ? null : await apiKeyService.resolve(headers["x-api-key"]);
+    if (!user && !key) {
       set.status = 401;
       return { error: "Authentication or a valid X-API-Key is required" };
     }
 
-    if (body.astronautId && body.astronautId !== actorId) {
-      set.status = 403;
-      return { error: "You may only submit observations for yourself" };
+    // `astronautId` accepts the user id or the crew code ("AX-01").
+    const target = body.astronautId
+      ? await crewMember(body.astronautId, user ? undefined : body.missionId)
+      : null;
+    let astronautId: string | undefined;
+    if (user) {
+      // Astronauts may only submit observations for themselves.
+      astronautId = user.getUuid();
+      if (body.astronautId && target?.userId !== astronautId && body.astronautId !== astronautId) {
+        set.status = 403;
+        return { error: "You may only submit observations for yourself" };
+      }
+    } else if (body.astronautId) {
+      // Machine ingestion (station gateway / simulated devices): an ingestion key may
+      // submit for any crew member of the observation's mission.
+      if (!target) {
+        set.status = 403;
+        return { error: "astronautId must be a crew member of missionId" };
+      }
+      astronautId = target.userId;
+    } else {
+      astronautId = key?.getUserId() ?? undefined;
+    }
+    if (!astronautId) {
+      set.status = 422;
+      return { error: "astronautId is required with an ingestion key" };
     }
 
     const observation = new HealthObservation({
       id: Bun.randomUUIDv7(),
-      astronautId: body.astronautId ?? actorId,
+      astronautId,
       missionId: body.missionId,
       metric: body.metric,
       value: body.value,
@@ -68,7 +104,7 @@ export const healthObservationRoutes = new Elysia({
       tags: ["Health"],
       summary: "Submit a health observation",
       description:
-        "Queues an immutable astronaut health observation with provenance and idempotency metadata.",
+        "Queues an immutable astronaut health observation with provenance and idempotency metadata. With an ingestion API key (station gateway, simulated devices), `astronautId` may be any crew member of `missionId`, by user id or crew code.",
       security: [{ bearerAuth: [] }, { apiKeyAuth: [] }],
     },
   },

@@ -1,10 +1,10 @@
-import { Gauge, Plus } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { lowerFirst } from "@/components/category/format";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatTime, untilTime } from "@/lib/format";
 import type { DataRequest, MetricKey } from "@/lib/types";
+import { MeasurementEntry } from "./measurement-entry";
 import { VITALS, vitalLabel } from "./vitals-meta";
 
 /** "À faire aujourd’hui": the vitals measurements still expected today (Figma "À faire"). */
@@ -29,10 +29,8 @@ export function TodoCard({ requests }: { requests: DataRequest[] }) {
                 </p>
               </div>
             </div>
-            {/* TODO(backend): open the manual entry form, then POST /me/measurements via the offline outbox. */}
-            <Button className="w-full" leadingIcon={<Plus aria-hidden />}>
-              Saisir maintenant
-            </Button>
+            {/* Manual entry → POST /me/measurements { requestId } via the offline outbox. */}
+            <MeasurementEntry metric={r.metric as MetricKey} requestId={r.id} label="Saisir maintenant" className="w-full" />
           </div>
           );
         })

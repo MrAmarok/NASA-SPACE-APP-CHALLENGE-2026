@@ -1,4 +1,4 @@
-import { formatTime, NOW } from "@/lib/format";
+import { clockNow, formatTime } from "@/lib/format";
 
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MONTHS = [
@@ -24,7 +24,7 @@ export function formatDayLong(iso: string): string {
 }
 
 /** "aujourd'hui à 09:58" / "hier à 21:10" / "le 12/11 à 21:10". */
-export function formatWhen(iso: string, now: string = NOW): string {
+export function formatWhen(iso: string, now: string = clockNow()): string {
   const d = new Date(iso);
   const n = new Date(now);
   const dayMs = 86_400_000;

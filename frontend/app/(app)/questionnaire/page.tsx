@@ -3,7 +3,7 @@ import { Breadcrumb } from "@/components/questionnaire/breadcrumb";
 import { QuestionnaireFlow } from "@/components/questionnaire/questionnaire-flow";
 import { getMyAlerts, getMyRequests, getQuestionnaireDefinition, getSyncStatus } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatTime, NOW, untilTime } from "@/lib/format";
+import { clockNow, formatTime, untilTime } from "@/lib/format";
 
 /** V2 · 10 — Questionnaire fatigue & humeur. */
 export default async function QuestionnairePage() {
@@ -18,7 +18,7 @@ export default async function QuestionnairePage() {
     requests.find(
       (r) => r.metric === "questionnaire.daily_wellbeing" && (r.status === "pending" || r.status === "overdue"),
     ) ?? null;
-  const late = request != null && Date.parse(request.dueAt) <= Date.parse(NOW);
+  const late = request != null && Date.parse(request.dueAt) <= Date.parse(clockNow());
 
   const subtitle = (
     <span className={cn(late && "text-caution")}>

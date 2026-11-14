@@ -19,10 +19,11 @@ The browser monitor subscribes directly to MQTT. It shows device status, charts,
 To run the local demo, install Bun and Docker with the Compose plugin, and start the Docker daemon. The simulation bridge uses host networking for Linux/NixOS. Python tooling is only needed for the optional ML commands below.
 
 From the repository root, run `bun run simulation:start` to start the infrastructure,
-migrate the database, configure the ingestion key, and start the backend, MQTT
-bridge, and all devices. The command waits for service health before starting
+migrate the database, configure the ingestion key, seed the LUNA-7 demo scenario
+(crew AX-01…AX-06, PIN `123456`), and start the backend, MQTT bridge, and the
+station devices. The command waits for service health before starting
 the bridge. An existing `.env` is preserved. Use `bun run simulation:stop` to
-stop the stack while keeping its data. Port 3000 must be available.
+stop the stack while keeping its data. Port 3001 must be available.
 
 The steps below are an alternative for running the backend directly on the host.
 
@@ -42,19 +43,22 @@ The steps below are an alternative for running the backend directly on the host.
    cd backend
    bun install --frozen-lockfile
    bun run simulation:setup
+   bun run db:seed
    bun run simulation:backend
    ```
 
-   Setup saves a valid key to the root `.env` without printing it and reuses it on later runs. These scripts explicitly load that file. Keep this terminal running. The API listens on port 3000.
+   `db:seed` creates or refreshes the idempotent LUNA-7 demo scenario: mission `luna-7`, crew AX-01…AX-06 (sign in with `POST /auth/crew-login`, PIN `123456` unless `SEED_PIN` is set) and 14 days of history anchored on the current time. Re-run it right before a demo; `SEED_RESET=1` also clears entries made through the API.
+
+   Setup saves a valid key to the root `.env` without printing it and reuses it on later runs. These scripts explicitly load that file. Keep this terminal running. The API listens on port 3001 (`PORT` overrides it).
 
 3. In another terminal, from the repository root, start the bridge and devices.
 
    ```bash
-   docker compose --profile simulation up -d --no-deps mqtt-bridge oxygen-device temperature-device battery-device additional-devices
+   docker compose --profile simulation up -d --no-deps mqtt-bridge station-devices
    docker compose logs -f mqtt-bridge
    ```
 
-   Oxygen readings arrive every 2 seconds, temperature every 3 seconds, and battery charge every 5 seconds. Each device runs independently under mission `demo-mission`.
+   `station-devices` runs the LUNA-7 fleet in one process under mission `luna-7`: for each crew member a watch (heart rate, 10 s), a vest (respiratory rate, 30 s), an oximeter (SpO₂, 60 s) and a personal dosimeter (dose rate and cumulative dose, 60 s; AX-01's dosimeter keeps its weak signal, one packet every 5 min), plus the habitat sensors of the laboratory, habitat and node 2 (every 15 s; the airlock stays silent unless `ENABLE_AIRLOCK=true`). Health readings go to `/health-observations` attributed to the crew member, cabin readings to `/telemetry`. See [simulation/README.md](simulation/README.md).
 
 4. In another terminal, start the monitor.
 
@@ -64,20 +68,20 @@ The steps below are an alternative for running the backend directly on the host.
    bun run monitor
    ```
 
-   Open [the live monitor](http://127.0.0.1:3002) to see readings and online/offline status. Stop one device to observe its status change while the others keep publishing.
+   Open [the live monitor](http://127.0.0.1:3002) to see readings and online/offline status. Stop the station fleet to watch every device switch to offline (retained status and last will), then start it again.
 
    ```bash
    # From the repository root
-   docker compose stop oxygen-device
-   docker compose start oxygen-device
+   docker compose stop station-devices
+   docker compose start station-devices
    ```
 
 | Local endpoint | Purpose |
 | --- | --- |
-| [localhost:3000](http://localhost:3000) | API description |
-| [localhost:3000/docs](http://localhost:3000/docs) | Interactive API documentation |
-| [localhost:3000/docs/json](http://localhost:3000/docs/json) | OpenAPI document |
-| `ws://localhost:3000/events` | Live persisted telemetry events |
+| [localhost:3001](http://localhost:3001) | API description |
+| [localhost:3001/docs](http://localhost:3001/docs) | Interactive API documentation |
+| [localhost:3001/docs/json](http://localhost:3001/docs/json) | OpenAPI document |
+| `ws://localhost:3001/events` | Live persisted telemetry events |
 | [127.0.0.1:3002](http://127.0.0.1:3002) | MQTT simulation monitor |
 | `mqtt://localhost:1883` | Local MQTT broker |
 

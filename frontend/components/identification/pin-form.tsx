@@ -1,37 +1,55 @@
 "use client";
 
 import { ArrowRight, ScanLine } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useActionState, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { crewLogin } from "./crew-login";
+import { loginWithPin, type LoginState } from "@/lib/server/auth-actions";
 
 const LENGTH = 6;
 const EMPTY = Array<string>(LENGTH).fill("");
+const IDLE: LoginState = { status: "idle" };
 
 /**
  * 6-digit PIN (one box per digit): auto-advance, backspace to the previous box,
  * arrow keys, paste / one-time-code autofill, numeric keyboard. Digits are masked.
  * "Continuer" is enabled once the 6 digits are entered.
+ *
+ * Submits to the `loginWithPin` Server Action (POST /auth/crew-login, httpOnly session
+ * cookie, redirect to /dashboard). The form posts the Server Action itself, so it also
+ * works before hydration. A wrong code remounts the boxes (empty) and shows the error state.
  */
 export function PinForm({ astronautId }: { astronautId: string }) {
-  const router = useRouter();
+  const [state, formAction, pending] = useActionState(loginWithPin, IDLE);
+  const error = state.status === "error" ? state : null;
+  return (
+    <form action={formAction} className="flex w-full flex-col gap-8">
+      <input type="hidden" name="astronautId" value={astronautId} />
+      {/* Keyed by attempt: each failed attempt starts again from empty boxes. */}
+      <PinFields key={error?.attempt ?? 0} error={error?.message ?? null} pending={pending} />
+    </form>
+  );
+}
+
+function PinFields({ error: serverError, pending: submitting }: { error: string | null; pending: boolean }) {
   const labelId = useId();
+  const messageId = useId();
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const [digits, setDigits] = useState<string[]>(EMPTY);
   // Mirror of `digits` for handlers that run before React re-renders (focus moves synchronously).
   const latest = useRef<string[]>(EMPTY);
   const [focused, setFocused] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const complete = digits.every((d) => d !== "");
+  // The server error stays visible until the astronaut types again.
+  const [edited, setEdited] = useState(false);
 
   const update = (next: string[]) => {
     latest.current = next;
     setDigits(next);
   };
+
+  const complete = digits.every((d) => d !== "");
+  const error = edited ? null : serverError;
 
   const clearBox = (i: number) => update(latest.current.map((d, j) => (j === i ? "" : d)));
 
@@ -51,6 +69,7 @@ export function PinForm({ astronautId }: { astronautId: string }) {
     }
     update(next);
     setMessage(null);
+    setEdited(true);
     const firstEmpty = next.findIndex((d) => d === "");
     focusBox(firstEmpty === -1 ? LENGTH - 1 : firstEmpty);
   };
@@ -96,21 +115,11 @@ export function PinForm({ astronautId }: { astronautId: string }) {
     else inputs.current[i]?.select();
   };
 
-  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!complete || submitting) return;
-    setSubmitting(true);
-    try {
-      await crewLogin({ astronautId, pin: latest.current.join("") });
-      router.push("/dashboard");
-    } catch {
-      setSubmitting(false);
-      setMessage("Connexion impossible pour le moment. Vérifiez votre code et réessayez.");
-    }
-  };
+  const status = error ?? message;
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full flex-col gap-8">
+    <>
+      <input type="hidden" name="pin" value={digits.join("")} />
       <div className="flex w-full flex-col items-center gap-3">
         <p id={labelId} className="text-caption-strong text-fg-2">
           Votre code à 6 chiffres
@@ -123,7 +132,13 @@ export function PinForm({ astronautId }: { astronautId: string }) {
                 key={i}
                 className={cn(
                   "relative flex h-14 min-w-0 flex-1 items-center justify-center rounded-md bg-surface-2 transition-colors",
-                  active ? "border-[1.5px] border-accent" : digit ? "border border-line" : "border border-line-subtle",
+                  active
+                    ? cn("border-[1.5px]", error ? "border-critical" : "border-accent")
+                    : error
+                      ? "border border-critical/70"
+                      : digit
+                        ? "border border-line"
+                        : "border border-line-subtle",
                 )}
               >
                 <input
@@ -136,6 +151,8 @@ export function PinForm({ astronautId }: { astronautId: string }) {
                   autoComplete={i === 0 ? "one-time-code" : "off"}
                   autoFocus={i === 0}
                   aria-label={`Chiffre ${i + 1} sur ${LENGTH}`}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={status ? messageId : undefined}
                   value={digit}
                   disabled={submitting}
                   onChange={(e) => onChange(i, e.target.value)}
@@ -178,10 +195,14 @@ export function PinForm({ astronautId }: { astronautId: string }) {
           <ScanLine className="size-4" aria-hidden />
           Utiliser mon badge à la place
         </button>
-        <p role="status" className={cn("text-center text-caption text-fg-2", !message && "sr-only")}>
-          {message}
+        <p
+          id={messageId}
+          role={error ? "alert" : "status"}
+          className={cn("text-center text-caption", error ? "text-critical" : "text-fg-2", !status && "sr-only")}
+        >
+          {status}
         </p>
       </div>
-    </form>
+    </>
   );
 }

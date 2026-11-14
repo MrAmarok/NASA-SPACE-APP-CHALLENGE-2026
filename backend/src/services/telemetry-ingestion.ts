@@ -13,6 +13,7 @@ import {
   telemetryBucket,
   telemetrySubject,
 } from "./infrastructure";
+import { publishPersistedTelemetry } from "./realtime";
 import { telemetryHub } from "./telemetry-hub";
 
 type TelemetryMessage = {
@@ -137,10 +138,14 @@ export class TelemetryIngestion {
         ContentType: "application/json",
       }),
     );
-    telemetryHub.broadcast({
-      type: "telemetry",
-      policy: data.userId ? "authenticated" : "unauthenticated",
-      telemetry: data,
+    // Legacy `telemetry` event, then the typed events (measurement.created,
+    // environment.reading, device.status), scoped for `subscribe` filters.
+    await publishPersistedTelemetry(row, {
+      legacy: {
+        type: "telemetry",
+        policy: data.userId ? "authenticated" : "unauthenticated",
+        telemetry: data,
+      },
     });
   }
 
@@ -176,6 +181,40 @@ export class TelemetryIngestion {
       policy: "authenticated",
       observation: data,
     });
+
+    // The interface routes read `telemetry_event`: mirror the observation as a
+    // personal reading so it shows in /me/* and emits measurement.created.
+    const provenance = (data.provenance ?? {}) as Record<string, unknown>;
+    const deviceId =
+      data.deviceId ?? (typeof provenance.deviceId === "string" ? provenance.deviceId : undefined);
+    const [mirror] = await db
+      .insert(telemetryEvent)
+      .values({
+        anonymousId: deviceId ?? `health:${data.astronautId}`,
+        userId: data.astronautId,
+        name: "metric",
+        missionId: data.missionId ?? null,
+        source: deviceId ?? data.source,
+        metric: data.metric,
+        value: data.value,
+        unit: data.unit,
+        sequence: data.sequence ?? null,
+        occurredAt: data.measuredAt,
+        properties: {
+          ...provenance,
+          origin:
+            typeof provenance.origin === "string"
+              ? provenance.origin
+              : data.synthetic || data.source === "simulated_device"
+                ? "simulated_device"
+                : "real_device",
+          quality: data.quality === "ok" ? "valid" : data.quality,
+          ...(deviceId ? { deviceId } : {}),
+          healthObservationId: data.id,
+        },
+      })
+      .returning();
+    if (mirror) await publishPersistedTelemetry(mirror);
   }
 }
 

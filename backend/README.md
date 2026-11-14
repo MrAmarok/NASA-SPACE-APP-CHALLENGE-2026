@@ -10,7 +10,7 @@ to follow delivery, and `bun run simulation:stop` to stop the stack.
 ```bash
 bun install
 bun run db:migrate
-bun run db:seed
+bun run db:seed   # LUNA-7 demo crew AX-01…AX-06, PIN 123456 (idempotent)
 bun run dev
 ```
 
@@ -19,9 +19,9 @@ object storage from the
 repository root Docker Compose stack. Copy `.env.example` to `.env` before
 starting the services and export those values when running the backend.
 
-API documentation is available at [http://localhost:3000/docs](http://localhost:3000/docs).
+API documentation is available at [http://localhost:3001/docs](http://localhost:3001/docs).
 The raw OpenAPI document is available at
-[http://localhost:3000/docs/json](http://localhost:3000/docs/json).
+[http://localhost:3001/docs/json](http://localhost:3001/docs/json).
 
 The API defines two user policies:
 
@@ -38,12 +38,12 @@ Authenticated dashboard routes:
 - `GET/POST /dashboards`
 - `PUT /dashboards/:id`
 
-Connect to `ws://localhost:3000/events` for live telemetry events. Historical
+Connect to `ws://localhost:3001/events` for live telemetry events. Historical
 telemetry remains available from the database, while new events are broadcast
 to connected clients after persistence.
 
 ```bash
-curl -X POST http://localhost:3000/telemetry \
+curl -X POST http://localhost:3001/telemetry \
   -H 'content-type: application/json' \
   -d '{"anonymousId":"visitor-123","name":"page_view","properties":{"path":"/"}}'
 ```
