@@ -2,6 +2,8 @@ import { chmod, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { client, db } from "./db";
+import { eq } from "drizzle-orm";
+import { apiKey, user } from "./schemas";
 import { apiKeyService } from "./services/api-key";
 
 const envPath = fileURLToPath(new URL("../../.env", import.meta.url));
@@ -17,6 +19,11 @@ try {
   let key = configured;
   if (!key || !(await apiKeyService.resolve(key))) {
     key = (await apiKeyService.create("local-mqtt-simulation")).value;
+  }
+  const resolved = await apiKeyService.resolve(key);
+  if (!resolved?.getUserId()) {
+    const [astronaut] = await db.insert(user).values({ firstname: "Simulation", lastname: "Astronaut" }).returning();
+    await db.update(apiKey).set({ userId: astronaut!.id }).where(eq(apiKey.id, resolved!.getId()));
   }
   const line = `TELEMETRY_API_KEY=${key}`;
   content = /^TELEMETRY_API_KEY=.*$/m.test(content)

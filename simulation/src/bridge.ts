@@ -1,9 +1,9 @@
 import { connectAsync } from "mqtt";
-import { parseReading } from "./telemetry";
+import { ingestionRequest, parseReading } from "./telemetry";
 
 const apiKey = process.env.TELEMETRY_API_KEY;
 if (!apiKey) throw new Error("TELEMETRY_API_KEY is required. Use the ingestion key printed by backend db:seed.");
-const endpoint = `${(process.env.API_URL ?? "http://localhost:3000").replace(/\/$/, "")}/telemetry`;
+const endpoint = `${(process.env.API_URL ?? "http://localhost:3000").replace(/\/$/, "")}`;
 const client = await connectAsync(process.env.MQTT_URL ?? "mqtt://localhost:1883", {
   clientId: "mission-telemetry-bridge",
   clean: false,
@@ -22,13 +22,14 @@ client.handleMessage = (packet, done) => {
     done();
     return;
   }
+  const request = ingestionRequest(data);
   void (async () => {
     while (!stopping) {
       try {
-        const response = await fetch(endpoint, {
+        const response = await fetch(`${endpoint}${request.path}`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-api-key": apiKey },
-          body: JSON.stringify(data),
+          body: JSON.stringify(request.body),
           signal: AbortSignal.timeout(10000),
         });
         await response.arrayBuffer();
