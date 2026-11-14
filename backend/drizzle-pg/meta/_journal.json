@@ -22,6 +22,13 @@
       "when": 1794654167551,
       "tag": "0002_flashy_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794656245919,
+      "tag": "0003_lame_starjammers",
+      "breakpoints": true
     }
   ]
 }

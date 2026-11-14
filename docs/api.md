@@ -200,3 +200,33 @@ After telemetry is persisted, connected clients receive:
 
 Use REST requests for historical data and WebSocket events for live dashboard
 updates.
+
+## Health observations
+
+Health observations are stored separately from generic application telemetry.
+They require either a Bearer session belonging to the astronaut or an API key
+owned by that astronaut. Each observation must include a client-generated
+`idempotencyKey`; retries with the same key are ignored by the worker.
+
+```bash
+curl -X POST http://localhost:3000/health-observations \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{
+    "missionId": "apollo-1",
+    "metric": "heart_rate",
+    "value": 72,
+    "unit": "bpm",
+    "measuredAt": "2026-11-14T10:00:00Z",
+    "source": "device",
+    "synthetic": false,
+    "quality": "ok",
+    "deviceId": "watch-01",
+    "idempotencyKey": "watch-01-000123",
+    "provenance": {"firmware":"1.0.0"}
+  }'
+```
+
+Accepted `source` and `quality` values are intentionally not hard-coded yet;
+the API preserves the vocabulary supplied by simulators and devices for the
+upcoming device/provenance feature.

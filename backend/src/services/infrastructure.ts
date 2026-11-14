@@ -5,6 +5,7 @@ import { logger } from "./logger";
 
 export const telemetrySubject = "telemetry.acquisition";
 export const interactionSubject = "telemetry.interaction";
+export const healthObservationSubject = "health.observation";
 export const telemetryBucket = Bun.env.S3_BUCKET ?? "mission-telemetry";
 
 export class Infrastructure {
