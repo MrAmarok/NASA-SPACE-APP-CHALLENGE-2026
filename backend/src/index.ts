@@ -10,6 +10,7 @@ import {
 import { preferenceRoutes } from "./routes/preferences";
 import { telemetryRoutes } from "./routes/telemetry";
 import { healthObservationRoutes } from "./routes/health-observations";
+import { interfaceRoutes } from "./routes/interface";
 import { authenticatedUser } from "./services/auth";
 import { infrastructure } from "./services/infrastructure";
 import { errorDetails, logger } from "./services/logger";
@@ -68,6 +69,8 @@ const app = new Elysia()
           },
           { name: "Telemetry", description: "Mission telemetry ingestion" },
           { name: "Health", description: "Astronaut health observations" },
+          { name: "Missions", description: "Mission and crew data" },
+          { name: "ASTRA", description: "Astronaut interface data contracts" },
           { name: "Realtime", description: "Live telemetry event streaming" },
         ],
         components: {
@@ -150,6 +153,7 @@ const app = new Elysia()
   .use(dashboardRoutes)
   .use(telemetryRoutes)
   .use(healthObservationRoutes)
+  .use(interfaceRoutes)
   .use(eventRoutes);
 
 await infrastructure.start();

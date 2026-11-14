@@ -230,3 +230,20 @@ curl -X POST http://localhost:3000/health-observations \
 Accepted `source` and `quality` values are intentionally not hard-coded yet;
 the API preserves the vocabulary supplied by simulators and devices for the
 upcoming device/provenance feature.
+
+## ASTRA interface routes
+
+The interface-facing routes are grouped under mission and authenticated
+astronaut resources:
+
+- `GET /health`, `/missions/:missionId`, `/missions/:missionId/crew`,
+  `/missions/:missionId/environment/*`, and `/missions/:missionId/devices`
+  expose mission and telemetry-backed summaries.
+- Authenticated `/me/*` routes expose metrics, measurements, sleep, activity,
+  hydration, questionnaires, radiation, devices, and synchronization.
+- `POST /me/measurements`, `POST /me/hydration`, and
+  `POST /me/questionnaires` use a client ID so outbox retries are idempotent.
+
+The server returns explicit empty collections or `501` responses for domains
+whose persistence model is not yet available, such as medical records,
+reminders, alerts, and exercise sessions.
