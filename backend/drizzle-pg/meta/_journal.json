@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794653923521,
+      "tag": "0000_concerned_thena",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794653930816,
+      "tag": "0001_square_venus",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794654167551,
+      "tag": "0002_flashy_odin",
+      "breakpoints": true
+    }
+  ]
+}

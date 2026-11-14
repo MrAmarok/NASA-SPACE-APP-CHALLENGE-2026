@@ -1,0 +1,44 @@
+# NASA Hackathon API
+
+## Development
+
+```bash
+bun install
+bun run db:migrate
+bun run db:seed
+bun run dev
+```
+
+The backend expects PostgreSQL/TimescaleDB, Redis, NATS, and S3-compatible
+object storage from the
+repository root Docker Compose stack. Copy `.env.example` to `.env` before
+starting the services and export those values when running the backend.
+
+API documentation is available at [http://localhost:3000/docs](http://localhost:3000/docs).
+The raw OpenAPI document is available at
+[http://localhost:3000/docs/json](http://localhost:3000/docs/json).
+
+The API defines two user policies:
+
+- **Authenticated users** use a session token returned by `POST /auth/register`.
+- **Unauthenticated users** can send telemetry with a stable client-generated `anonymousId`.
+
+Machine telemetry is sent to `POST /telemetry` with an `X-API-Key` header.
+Dashboard interaction events are sent to `POST /telemetry/events`; these can be
+anonymous or authenticated and use the `anonymousId` to link activity after sign-in.
+
+Authenticated dashboard routes:
+
+- `GET/PATCH /preferences`
+- `GET/POST /dashboards`
+- `PUT /dashboards/:id`
+
+Connect to `ws://localhost:3000/events` for live telemetry events. Historical
+telemetry remains available from the database, while new events are broadcast
+to connected clients after persistence.
+
+```bash
+curl -X POST http://localhost:3000/telemetry \
+  -H 'content-type: application/json' \
+  -d '{"anonymousId":"visitor-123","name":"page_view","properties":{"path":"/"}}'
+```
