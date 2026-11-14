@@ -94,3 +94,22 @@ The broker allows anonymous connections for local development and its host port
 is bound to loopback. Add broker authentication and TLS before exposing it.
 
 Run `bun test` in this folder to check MQTT delivery and the bridge behavior.
+
+The simulation profile also starts `additional-devices`, which runs the full
+metric catalogue from `docs/Interface_Donnees_API.md`: vitals, sleep, wellbeing,
+activity, hydration, body mass, cabin atmosphere, and personal and ambient radiation.
+Run `bun run fleet` alongside the original three devices for the same coverage
+without Docker. Any catalogue metric name can be used as `DEVICE_PROFILE`.
+The legacy `oxygen_pressure` remains for the existing ML models; explicit
+`o2_partial_pressure` and `cabin_pressure` readings remove its ambiguity.
+Temperature readings use `°C`.
+
+The bridge sends personal measurements to `/health-observations` with
+`synthetic: true`, provenance, and a stable idempotency key for retries.
+Environment and battery readings use `/telemetry`. Run `simulation:setup` again
+to attach an older unowned ingestion key to a simulation user. All personal
+profiles belong to that key's user. Blood pressure stores its systolic value
+as the scalar and both components in provenance. Questionnaire and activity
+values are synthetic observations, not submissions to the planned dedicated APIs.
+The cumulative dose starts at zero on device restart. These are accelerated
+live demo streams, not historical records or clinically validated measurements.

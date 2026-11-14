@@ -56,6 +56,12 @@ services:
       DEVICE_PROFILE: battery
       DEVICE_ID: battery-01
 
+  additional-devices:
+    <<: *simulated-device
+    command: [sh, -c, "bun install --frozen-lockfile && bun run fleet"]
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+
   timescaledb:
     image: timescale/timescaledb:latest-pg16
     restart: unless-stopped

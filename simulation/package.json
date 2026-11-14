@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "fleet": "bun run src/fleet.ts",
     "device": "bun run src/device.ts",
     "bridge": "bun run src/bridge.ts",
     "monitor": "bun run src/monitor.ts",
