@@ -42,7 +42,7 @@ jobs:
     needs: checks
     runs-on: global
     env:
-      DOCKER_HOST: tcp://docker-in-docker:2375
+      DOCKER_HOST: tcp://127.0.0.1:2375
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4

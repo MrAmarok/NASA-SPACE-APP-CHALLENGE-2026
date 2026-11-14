@@ -17,6 +17,28 @@ provided by the DinD service. The runner must therefore be able to reach the
 configured Docker daemon, but Docker does not need to be installed in the
 runner image itself. Configure a repository or organization secret named
 `FORGEJO_TOKEN` with permission to write packages.
+
+## DinD runner configuration
+
+The Compose environment variable on the runner container is not automatically
+forwarded to Forgejo job containers. Add the following to
+`/data/runner-config.yml`:
+
+```yaml
+runner:
+  envs:
+    DOCKER_HOST: tcp://127.0.0.1:2375
+
+container:
+  docker_host: tcp://docker-in-docker:2375
+  network: host
+```
+
+Keep the runner container's existing `DOCKER_HOST=tcp://docker-in-docker:2375`
+environment variable. Restart the runner after changing the configuration.
+`container.network: host` is required because the job container cannot resolve
+the Compose service name `docker-in-docker`; with host networking, its
+`127.0.0.1:2375` endpoint reaches the isolated DinD daemon.
 The workflow uses the Forgejo actor as the registry username and never stores
 the token in an image layer or build argument.
 
