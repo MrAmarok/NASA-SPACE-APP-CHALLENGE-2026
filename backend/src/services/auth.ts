@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "../db";
-import { User } from "../models/user";
+import { AuthUser } from "../models/auth-user";
 import { user, userCredential, userSession } from "../schemas";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
@@ -21,48 +21,46 @@ export class AuthService {
     password: string,
     firstname: string,
     lastname: string,
-  ): Promise<{ user: User; token: string; expiresAt: Date }> {
+  ): Promise<{ user: AuthUser; token: string; expiresAt: Date }> {
+    const credential = await AuthUser.createCredential(email, password);
     const [row] = await db
       .insert(user)
       .values({ firstname, lastname })
       .returning();
-    await db.insert(userCredential).values({
+    const [credentialRow] = await db.insert(userCredential).values({
       userId: row.id,
-      email: email.toLowerCase(),
-      passwordHash: await Bun.password.hash(password),
-    });
-    return this.createSession(User.fromDatabase(row));
+      ...credential,
+    }).returning();
+    return this.createSession(
+      AuthUser.fromCredentialedDatabase(row, credentialRow),
+    );
   }
 
   public async login(
     email: string,
     password: string,
-  ): Promise<{ user: User; token: string; expiresAt: Date }> {
+  ): Promise<{ user: AuthUser; token: string; expiresAt: Date }> {
     const rows = await db
-      .select({ user })
+      .select({ user, credential: userCredential })
       .from(userCredential)
       .innerJoin(user, eq(userCredential.userId, user.id))
-      .where(eq(userCredential.email, email.toLowerCase()))
+      .where(eq(userCredential.email, AuthUser.normalizeEmail(email)))
       .limit(1);
     const account = rows[0];
     if (!account) throw new InvalidCredentialsError();
 
-    const credentials = await db
-      .select({ passwordHash: userCredential.passwordHash })
-      .from(userCredential)
-      .where(eq(userCredential.userId, account.user.id))
-      .limit(1);
-    if (
-      !credentials[0] ||
-      !(await Bun.password.verify(password, credentials[0].passwordHash))
-    ) {
+    const authUser = AuthUser.fromCredentialedDatabase(
+      account.user,
+      account.credential,
+    );
+    if (!(await authUser.verifyPassword(password))) {
       throw new InvalidCredentialsError();
     }
 
-    return this.createSession(User.fromDatabase(account.user));
+    return this.createSession(authUser);
   }
 
-  private async createSession(user: User) {
+  private async createSession(user: AuthUser) {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
@@ -77,13 +75,14 @@ export class AuthService {
 
   public async resolveToken(
     token: string | undefined,
-  ): Promise<User | undefined> {
+  ): Promise<AuthUser | undefined> {
     if (!token) return undefined;
 
     const rows = await db
-      .select({ user })
+      .select({ user, credential: userCredential })
       .from(userSession)
       .innerJoin(user, eq(userSession.userId, user.id))
+      .innerJoin(userCredential, eq(userCredential.userId, user.id))
       .where(
         and(
           eq(userSession.tokenHash, hashToken(token)),
@@ -92,7 +91,12 @@ export class AuthService {
       )
       .limit(1);
 
-    return rows[0] ? User.fromDatabase(rows[0].user) : undefined;
+    return rows[0]
+      ? AuthUser.fromCredentialedDatabase(
+          rows[0].user,
+          rows[0].credential,
+        )
+      : undefined;
   }
 }
 
