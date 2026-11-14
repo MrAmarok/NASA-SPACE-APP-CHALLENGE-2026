@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, or } from "drizzle-orm";
 import { db } from "../db";
 import { AuthUser } from "../models/auth-user";
-import { user, userCredential, userSession } from "../schemas";
+import { astronaut, user, userCredential, userSession } from "../schemas";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 
@@ -71,6 +71,68 @@ export class AuthService {
     });
 
     return { user, token, expiresAt };
+  }
+
+  public async loginCrew(
+    astronautId: string,
+    pin: string,
+  ): Promise<{
+    user: AuthUser;
+    astronaut: typeof astronaut.$inferSelect;
+    token: string;
+    expiresAt: Date;
+  }> {
+    const rows = await db
+      .select({ user, credential: userCredential, astronaut })
+      .from(astronaut)
+      .innerJoin(user, eq(astronaut.userId, user.id))
+      .innerJoin(userCredential, eq(userCredential.userId, user.id))
+      .where(or(eq(astronaut.userId, astronautId), eq(astronaut.code, astronautId)))
+      .limit(1);
+    const account = rows[0];
+    if (!account || !(await Bun.password.verify(pin, account.astronaut.pinHash))) {
+      throw new InvalidCredentialsError();
+    }
+
+    return {
+      ...(await this.createSession(
+        AuthUser.fromCredentialedDatabase(account.user, account.credential),
+      )),
+      astronaut: account.astronaut,
+    };
+  }
+
+  public async loginBadge(
+    badgeUid: string,
+  ): Promise<{
+    user: AuthUser;
+    astronaut: typeof astronaut.$inferSelect;
+    token: string;
+    expiresAt: Date;
+  }> {
+    const rows = await db
+      .select({ user, credential: userCredential, astronaut })
+      .from(astronaut)
+      .innerJoin(user, eq(astronaut.userId, user.id))
+      .innerJoin(userCredential, eq(userCredential.userId, user.id))
+      .where(eq(astronaut.badgeUid, badgeUid))
+      .limit(1);
+    const account = rows[0];
+    if (!account) throw new InvalidCredentialsError();
+
+    return {
+      ...(await this.createSession(
+        AuthUser.fromCredentialedDatabase(account.user, account.credential),
+      )),
+      astronaut: account.astronaut,
+    };
+  }
+
+  public async logout(token: string | undefined): Promise<void> {
+    if (!token) return;
+    await db
+      .delete(userSession)
+      .where(eq(userSession.tokenHash, hashToken(token)));
   }
 
   public async resolveToken(
