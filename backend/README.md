@@ -16,7 +16,7 @@ bun run dev
 
 `bun run db:seed` loads the root `.env`, applies pending migrations and seeds
 all six crew profiles. Every profile has seven days of vital-sign history,
-14 sleep nights and three forecast nights, questionnaire answers, hydration,
+five calendar months of sleep nights and three demo forecast nights, questionnaire answers, hydration,
 exercise sessions, recovery readings, body mass and 42 cumulative radiation
 readings. Medical histories include five exams with lab results, notes and
 demo PDFs. The seed also supplies mission metadata, four habitat modules,
@@ -24,6 +24,15 @@ device states, alerts, reminders, requests, goals, preferences and dashboard
 layouts. Deliberately missing readings and weak/offline sensors remain part
 of the demo. Rerunning replaces seed-owned data and keeps API-created entries
 and saved preferences.
+
+Sleep backfill includes daily duration and quality for each astronaut. Environment
+history covers the same five months at 15-minute intervals for each module and
+metric. Environment readings belong to the mission and have no user owner, so
+all crew members share them. The recent 14-night sleep scenario and environment
+faults are preserved. Older values are deterministic synthetic demo data; this
+history extends before the existing 42-day mission start. Other personal metrics
+keep their original history lengths. The stored sleep forecasts are still demo
+values, not predictions trained on this longer history.
 
 The backend expects PostgreSQL/TimescaleDB, Redis, NATS, and S3-compatible
 object storage from the

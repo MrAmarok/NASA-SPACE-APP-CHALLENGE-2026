@@ -226,7 +226,7 @@ function subtitle(record: MedicalRecord): string {
       ? record.results?.length
         ? "résultats importés du rapport du laboratoire"
         : "document importé"
-      : "saisi dans ASTRA";
+      : "saisi dans OrVitals";
   return [record.preflight ? "Avant le vol" : null, when, how].filter(Boolean).join(" · ");
 }
 

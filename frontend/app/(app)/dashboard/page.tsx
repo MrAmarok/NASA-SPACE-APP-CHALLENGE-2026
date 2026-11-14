@@ -13,7 +13,7 @@ import {
   getHydration,
   getLatestVitals,
   getMe,
-  getMetricHistory,
+  getVitalPeriodSeries,
   getMission,
   getMyAlerts,
   getMyRequests,
@@ -59,8 +59,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
     getHydration(),
     getEnvironment(),
     getRadiation(),
-    getMetricHistory("spo2", 12, period),
-    getMetricHistory("respiratory_rate", 12, period),
+    getVitalPeriodSeries("spo2", period),
+    getVitalPeriodSeries("respiratory_rate", period),
   ]);
 
   const attention = alerts.length + openRequests(requests).length;
@@ -70,12 +70,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
   }`;
 
   const widgets = renderWidgets({
+    period,
+    series: { heart_rate: heartRate7d.points, spo2: spo2History.points, respiratory_rate: respirationHistory.points },
     vitals,
     heartRate7d,
     history: {
       heart_rate: sampleValues(heartRate7d.points.flatMap((p) => (p.value == null ? [] : [p.value]))),
-      spo2: spo2History,
-      respiratory_rate: respirationHistory,
+      spo2: sampleValues(spo2History.points.flatMap((p) => p.value == null ? [] : [p.value])),
+      respiratory_rate: sampleValues(respirationHistory.points.flatMap((p) => p.value == null ? [] : [p.value])),
     },
     sleep,
     forecast,

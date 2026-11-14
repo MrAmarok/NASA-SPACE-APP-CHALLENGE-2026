@@ -20,6 +20,21 @@
   overflow: visible;
 }
 
+/* Two-row cards have 160px of usable height. Keep the numeric value, status
+   and all three period statistics inside that space, including saved layouts. */
+.astra-grid > .grid-stack-item[gs-h="2"] .widget-card {
+  padding: 12px 16px;
+  gap: 6px;
+}
+.astra-grid > .grid-stack-item[gs-h="2"] .widget-value {
+  font-size: 36px;
+  line-height: 40px;
+}
+.astra-grid > .grid-stack-item[gs-h="2"] .widget-period-stats {
+  font-size: 11px;
+  line-height: 14px;
+}
+
 /* Resize handle (se): two accent strokes in the corner, always visible in edit mode. */
 .astra-grid > .grid-stack-item > .ui-resizable-se {
   width: 20px;

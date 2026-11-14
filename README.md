@@ -1,4 +1,4 @@
-# NASA mission monitoring
+# OrVitals
 
 A hackathon prototype for monitoring spacecraft telemetry and astronaut health. The goal is a customizable mission dashboard that brings together sensor readings, personal observations, and local forecasts.
 

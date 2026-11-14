@@ -25,7 +25,7 @@ export function RemindersSection({
       id={id}
       tabId={tabId}
       title="Rappels"
-      description="ASTRA vous prévient quand une mesure ou un questionnaire est attendu."
+      description="OrVitals vous prévient quand une mesure ou un questionnaire est attendu."
     >
       <ul className="flex flex-col">
         {rules.map((rule) => {

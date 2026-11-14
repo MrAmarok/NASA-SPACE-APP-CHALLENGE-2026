@@ -14,7 +14,7 @@ import { PageContainer } from "@/components/layout/page-header";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { getActivity, getHydration } from "@/lib/api";
 
-export const metadata: Metadata = { title: "Activité & Récupération — ASTRA" };
+export const metadata: Metadata = { title: "Activité & Récupération — OrVitals" };
 
 export default async function ActivityPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["today", "14d", "30d"] as const, "14d");

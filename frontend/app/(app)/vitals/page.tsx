@@ -21,7 +21,7 @@ import type { LatestValue, MetricKey, PersonalReference } from "@/lib/types";
 /** The four vitals always have a card: an absent value is shown as such, never hidden. */
 const VITAL_ORDER: MetricKey[] = ["heart_rate", "spo2", "blood_pressure", "respiratory_rate"];
 
-export const metadata: Metadata = { title: "Vitals — ASTRA" };
+export const metadata: Metadata = { title: "Vitals — OrVitals" };
 
 export default async function VitalsPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["24h", "7d", "30d"] as const, "7d");

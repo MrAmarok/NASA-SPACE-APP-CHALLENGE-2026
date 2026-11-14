@@ -229,6 +229,16 @@ export const ENV_CHANNELS: EnvChannel[] = [
 ];
 
 const ENV_STEP_MS = 15 * MINUTE_MS;
+/** Five calendar months, clamped for dates such as July 31 -> February 28. */
+export const historyStart = (anchor: Date) => {
+  const start = new Date(anchor);
+  const day = start.getUTCDate();
+  start.setUTCDate(1);
+  start.setUTCMonth(start.getUTCMonth() - 5);
+  const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+  start.setUTCDate(Math.min(day, lastDay));
+  return start;
+};
 /** Airlock: last packet at mock 11:20, co2/humidity reported missing from 11:35. */
 const AIRLOCK_LAST_VALID = "2026-11-14T11:20:00Z";
 const AIRLOCK_MISSING = "2026-11-14T11:35:00Z";
@@ -275,6 +285,7 @@ export type Scenario = {
 export function buildScenario(options: ScenarioOptions): Scenario {
   const clock = scenarioClock(options.now);
   const anchor = clock.now;
+  const historyFrom = historyStart(anchor);
   const at = clock.at;
   const plus = (date: Date, ms: number) => new Date(date.getTime() + ms);
   const rows: ScenarioRow[] = [];
@@ -833,19 +844,48 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     sync(userId, profile.syncAt);
   }
 
-  /* ----- Environment: 24 h per module, every 15 min ----- */
+  // Backfill sleep before the existing 14-night scenario. Historical demo
+  // records can precede mission.started; recent observations stay unchanged.
+  for (const member of CREW) {
+    const userId = options.userIds[member.code];
+    if (!userId) continue;
+    const n = Number(member.code.slice(-1));
+    const profile = OTHER_CREW.find((item) => item.code === member.code);
+    const baseline = profile?.sleepMin ?? 410;
+    const latestWake = plus(at("2026-11-14T05:00:00Z"), (profile?.wakeShiftMin ?? 0) * MINUTE_MS);
+    for (let ago = 14; latestWake.getTime() - ago * DAY_MS >= historyFrom.getTime(); ago += 1) {
+      const wake = plus(latestWake, -ago * DAY_MS);
+      const durationMin = Math.round(baseline + 18 * Math.sin(ago * 2 * Math.PI / 7 + n)
+        + 12 * Math.sin(ago * 2 * Math.PI / 31 + n) + ((ago * 37 + n * 11) % 19) - 9);
+      fromDevice({
+        userId, source: watch(n), metric: "sleep_duration", value: durationMin, unit: "min",
+        at: wake, delayMs: 2 * MINUTE_MS,
+        extra: { bedAt: plus(wake, -durationMin * MINUTE_MS).toISOString(), wakeAt: wake.toISOString(), historicalDemo: true },
+      });
+      manual({
+        userId, metric: "sleep_quality", value: durationMin < baseline - 15 ? 2 : 3 + ((ago + n) % 2),
+        unit: "/5", at: plus(wake, 20 * MINUTE_MS), label: "Questionnaire on waking",
+        extra: { historicalDemo: true },
+      });
+    }
+  }
+
+  /* ----- Shared environment: five months per module, every 15 min ----- */
   const lastSample = at("2026-11-14T14:05:00Z");
   const airlockLast = at(AIRLOCK_LAST_VALID);
   for (const channel of ENV_CHANNELS) {
     const sensor = MODULE_SENSORS[channel.module];
     const end = channel.module === "airlock" ? airlockLast : lastSample;
-    const first = lastSample.getTime() - DAY_MS;
+    const first = historyFrom.getTime();
     for (let k = 0; end.getTime() - k * ENV_STEP_MS >= first; k += 1) {
       fromDevice({
         userId: null,
         source: sensor,
         metric: channel.metric,
-        value: channelValue(channel, (k * ENV_STEP_MS) / HOUR_MS, k),
+        value: k <= 96
+          ? channelValue(channel, (k * ENV_STEP_MS) / HOUR_MS, k)
+          : roundTo(channelValue(channel, ((k % 96) * ENV_STEP_MS) / HOUR_MS, k)
+            + channel.amplitude * 0.3 * Math.sin(k / (96 * 13)), channel.digits),
         unit: channel.unit,
         at: plus(end, -k * ENV_STEP_MS),
         extra: { module: channel.module },
