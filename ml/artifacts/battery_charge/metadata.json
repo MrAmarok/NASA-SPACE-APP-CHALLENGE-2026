@@ -1,0 +1,137 @@
+{
+  "schema_version": 2,
+  "metric": "battery_charge",
+  "unit": "%",
+  "baseline": 85.0,
+  "amplitude": 5.0,
+  "cadence_seconds": 5,
+  "window": 60,
+  "horizon": 10,
+  "feature_order": "oldest_to_newest",
+  "input_dtype": "float32",
+  "input_name": "history",
+  "input_shape": [
+    null,
+    60
+  ],
+  "output_name": "forecast",
+  "output_shape": [
+    null,
+    10
+  ],
+  "sha256": "9061644633d4ba52ffc03217dcdc428246f2697b1fe4a32f3afd6aca9c718e04",
+  "model_family": "temporal_cnn",
+  "interval": {
+    "nominal_coverage": 0.9,
+    "absolute_bounds": [
+      0.2953338623046875,
+      0.3170013427734375,
+      0.34534454345703125,
+      0.384765625,
+      0.42835235595703125,
+      0.48130035400390625,
+      0.5332183837890625,
+      0.5980987548828125,
+      0.6809234619140625,
+      0.76788330078125
+    ],
+    "method": "split calibration absolute errors with finite-sample rank; dependent windows"
+  },
+  "anomaly": {
+    "residual_scale": 0.4273913502693176,
+    "isolation_scale": 0.5775744299944288,
+    "flatline_tolerance": 0.0001,
+    "persistence": 3,
+    "immediate_multiplier": 2.5,
+    "threshold": 1.1034114080667492,
+    "feature_order": [
+      "level",
+      "last_delta",
+      "short_std",
+      "short_range",
+      "slope",
+      "mean_absolute_delta",
+      "long_std",
+      "residual"
+    ],
+    "input_name": "X",
+    "score_output_name": "score_samples",
+    "sha256": "8309d07bdd0d6cc799179637c030d568a832eb6d1bb45a16429c93f45555c3d8"
+  },
+  "dataset": {
+    "kind": "modulated_harmonic_and_changing_level_synthetic_runs",
+    "seeds": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "samples_per_run": 4800,
+    "chronological_fractions": {
+      "train": [
+        0,
+        0.5
+      ],
+      "validation": [
+        0.5,
+        0.65
+      ],
+      "calibration": [
+        0.65,
+        0.8
+      ],
+      "test": [
+        0.8,
+        1
+      ]
+    },
+    "stress_seeds": [
+      200,
+      201,
+      202,
+      203,
+      204,
+      205
+    ],
+    "fault_seeds": [
+      900,
+      901,
+      902,
+      903,
+      904,
+      905,
+      906,
+      907
+    ],
+    "faults": [
+      "spike",
+      "offset",
+      "drift",
+      "stuck",
+      "noise",
+      "oscillation"
+    ]
+  },
+  "versions": {
+    "numpy": "2.5.4",
+    "scikit-learn": "1.9.1",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "skl2onnx": "1.20.0",
+    "torch": "2.9.1+cu128"
+  },
+  "limitations": [
+    "Synthetic data only",
+    "No guaranteed coverage under temporal dependence or drift",
+    "No operational alert budget approved",
+    "Independent metrics; no cross-sensor diagnosis"
+  ]
+}
