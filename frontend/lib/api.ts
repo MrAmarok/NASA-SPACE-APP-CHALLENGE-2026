@@ -17,6 +17,7 @@
 import "server-only";
 import { cache } from "react";
 import { clockNow } from "./format";
+import { pointsForPeriod, sampleValues } from "./period";
 import * as core from "./mock/core";
 import * as env from "./mock/environment";
 import * as health from "./mock/health";
@@ -282,30 +283,33 @@ export const getLatestVitals = cache(async (): Promise<LatestValue[]> =>
 );
 
 /** GET /me/metrics/heart_rate/series?period=7d&bucket=3h */
-export const getHeartRateSeries = cache(async (): Promise<MetricSeries> =>
+export const getHeartRateSeries = cache(async (period: "24h" | "7d" | "30d" = "7d"): Promise<MetricSeries> =>
   loadPersonal(
     "GET /me/metrics/heart_rate/series",
     async (token) => {
       const [raw, references] = await Promise.all([
-        apiRequest("/me/metrics/heart_rate/series", { token, query: { period: "7d", bucket: "3h" } }),
+        apiRequest("/me/metrics/heart_rate/series", { token, query: { period, bucket: period === "24h" ? "1h" : "3h" } }),
         fetchReferences(token),
       ]);
-      return toSeries(raw, "heart_rate", "7d", references.get("heart_rate"));
+      return toSeries(raw, "heart_rate", period, references.get("heart_rate"));
     },
-    { mock: () => health.heartRate7d, empty: () => toSeries(null, "heart_rate", "7d") },
+    {
+      mock: () => toSeries({ ...health.heartRate7d, period, points: pointsForPeriod(health.heartRate7d.points, period), summary: undefined }, "heart_rate", period),
+      empty: () => toSeries(null, "heart_rate", period),
+    },
   ),
 );
 
 /**
  * Short history of a metric for the dashboard sparklines (oldest first):
- * GET /me/metrics/:metric/series?period=24h, last `limit` values.
+ * GET /me/metrics/:metric/series, sampled across the selected period.
  */
-export async function getMetricHistory(metric: "heart_rate" | "spo2" | "respiratory_rate", limit = 12): Promise<number[]> {
+export async function getMetricHistory(metric: "heart_rate" | "spo2" | "respiratory_rate", limit = 12, period: "24h" | "7d" | "30d" = "24h"): Promise<number[]> {
   return loadPersonal(
     `GET /me/metrics/${metric}/series`,
     async (token) => {
-      const series = toSeries(await apiRequest(`/me/metrics/${metric}/series`, { token, query: { period: "24h" } }), metric, "24h");
-      return series.points.flatMap((p) => (p.value == null ? [] : [p.value])).slice(-limit);
+      const series = toSeries(await apiRequest(`/me/metrics/${metric}/series`, { token, query: { period, bucket: period === "24h" ? "1h" : "3h" } }), metric, period);
+      return sampleValues(series.points.flatMap((p) => (p.value == null ? [] : [p.value])), limit);
     },
     { mock: () => health.sparklines[metric], empty: () => [] },
   );
@@ -335,12 +339,12 @@ export type SleepData = {
 };
 
 /** GET /me/sleep?nights=14 */
-export const getSleep = cache(async (): Promise<SleepData> =>
+export const getSleep = cache(async (nights = 14): Promise<SleepData> =>
   loadPersonal<SleepData>(
     "GET /me/sleep",
     async (token) => {
       const [raw, references] = await Promise.all([
-        apiRequest("/me/sleep", { token, query: { nights: 14 } }),
+        apiRequest("/me/sleep", { token, query: { nights } }),
         fetchReferences(token),
       ]);
       const sleep = toSleep(raw);
@@ -349,7 +353,7 @@ export const getSleep = cache(async (): Promise<SleepData> =>
       return { nights: sleep.nights, stats: { ...sleep.stats, referenceMin }, reference };
     },
     {
-      mock: () => ({ nights: health.sleepNights, stats: health.sleepStats, reference: health.references.sleep_duration }),
+      mock: () => ({ nights: health.sleepNights.slice(-nights), stats: health.sleepStats, reference: health.references.sleep_duration }),
       empty: () => ({ nights: [], stats: { avgAllMin: 0, avgLast5Min: 0, referenceMin: 0 }, reference: null }),
     },
   ),
@@ -467,12 +471,12 @@ const emptyActivity = (): ActivityData => ({
 });
 
 /** GET /me/exercise/daily?days=14 + /me/exercise/sessions + /me/goals (+ recovery and body mass from /me/metrics/latest). */
-export const getActivity = cache(async (): Promise<ActivityData> =>
+export const getActivity = cache(async (dayCount = 14): Promise<ActivityData> =>
   loadPersonal<ActivityData>(
     "GET /me/exercise/*",
     async (token) => {
       const [daily, sessionsRaw, goals, latestRaw] = await Promise.all([
-        apiRequest<Record<string, unknown>>("/me/exercise/daily", { token, query: { days: 14 } }),
+        apiRequest<Record<string, unknown>>("/me/exercise/daily", { token, query: { days: dayCount } }),
         optional(apiRequest("/me/exercise/sessions", { token, query: { limit: 20 } }), null),
         optional(apiRequest("/me/goals", { token }), null),
         optional(apiRequest("/me/metrics/latest", { token, query: { metrics: "recovery_hr_1min,perceived_exertion,body_mass" } }), null),
@@ -482,7 +486,8 @@ export const getActivity = cache(async (): Promise<ActivityData> =>
       const days = compact(asList(daily, "days").map((d) => toExerciseDay(d, today, goalMin))).sort(
         (a, b) => Date.parse(a.date) - Date.parse(b.date),
       );
-      const sessions = compact(asList(sessionsRaw, "sessions").map(toExerciseSession)).sort(
+      const start = Date.parse(`${today}T00:00:00Z`) - (dayCount - 1) * 86400_000;
+      const sessions = compact(asList(sessionsRaw, "sessions").map(toExerciseSession)).filter((session) => Date.parse(session.startedAt) >= start).sort(
         (a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt),
       );
       const latest = compact(asList(latestRaw, "measurements").map((m) => toMeasurement(m)));
@@ -526,7 +531,7 @@ export const getActivity = cache(async (): Promise<ActivityData> =>
     },
     {
       mock: () => ({
-        days: health.exerciseDays,
+        days: health.exerciseDays.slice(-dayCount),
         stats: health.exerciseStats,
         sessions: health.exerciseSessions,
         recovery: health.recovery,

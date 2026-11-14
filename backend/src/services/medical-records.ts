@@ -1,4 +1,4 @@
-import { and, desc, eq, or, sql, SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql, SQL } from "drizzle-orm";
 import { db } from "../db";
 import {
   decodeMedicalCursor,
@@ -152,8 +152,17 @@ export class MedicalRecordService {
       .limit(limit + 1);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    const ids = page.map((row) => row.id);
+    const [results, notes] = ids.length ? await Promise.all([
+      db.select().from(medicalResult).where(inArray(medicalResult.recordId, ids)),
+      db.select().from(medicalNote).where(inArray(medicalNote.recordId, ids)),
+    ]) : [[], []];
     return {
-      records: page.map((row) => MedicalRecord.fromDatabase(row).toJSON()),
+      records: page.map((row) => MedicalRecord.fromDatabase(
+        row,
+        results.filter((result) => result.recordId === row.id),
+        notes.filter((note) => note.recordId === row.id),
+      ).toJSON()),
       counts,
       nextCursor:
         rows.length > limit && last ? encodeMedicalCursor(last.performedAt, last.id) : null,

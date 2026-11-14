@@ -27,6 +27,7 @@ import {
   medicalDocumentStore,
 } from "../services/medical-documents";
 import { dataRequestService } from "../services/reminders";
+import { CREW } from "./scenario";
 
 /**
  * Seed hook for the domains persisted by the alerts / reminders / requests /
@@ -377,33 +378,32 @@ async function seedRemindersAndRequests(
     }
   }
 
-  // History: Elena's last questionnaires and yesterday's blood pressure.
-  const elena = crew.get("AX-01");
-  if (elena) {
-    const wellbeing = new ReminderRule({ ...template("wellbeing"), userId: elena });
-    const bp = new ReminderRule({ ...template("bp"), userId: elena });
+  // Questionnaire history for every personal sleep screen.
+  for (const [code, userId] of crew) {
+    const wellbeing = new ReminderRule({ ...template("wellbeing"), userId });
+    const bp = new ReminderRule({ ...template("bp"), userId });
     const history = [
       ...wellbeingHistory.map((entry) => {
         const day = addDays(today, -entry.daysAgo);
         return {
           rule: wellbeing,
-          id: ruleId("wellbeing", "AX-01"),
+          id: ruleId("wellbeing", code),
           day,
           status: entry.status,
           at: at(day, entry.at),
         };
       }),
-      {
+      ...(code === "AX-01" ? [{
         rule: bp,
         id: ruleId("bp", "AX-01"),
         day: addDays(today, -1),
         status: "completed" as const,
         at: at(addDays(today, -1), "15:02"),
-      },
+      }] : []),
     ];
     await db.insert(dataRequest).values(
       history.map((entry) => ({
-        userId: elena,
+        userId,
         ruleId: entry.id,
         slotKey: entry.day,
         metric: entry.rule.metric,
@@ -648,6 +648,10 @@ const elenaRecords: RecordSeed[] = [
       { parameter: "Créatinine", value: 68, unit: "µmol/L", low: 45, high: 90, text: "45 – 90", flag: "within" },
       { parameter: "Calcium total", value: 2.38, unit: "mmol/L", low: 2.15, high: 2.55, text: "2.15 – 2.55", flag: "within" },
       { parameter: "Vitamine D (25-OH)", value: 52, unit: "nmol/L", low: 75, high: 250, text: "75 – 250", flag: "below" },
+      { parameter: "Sodium", value: 140, unit: "mmol/L", low: 135, high: 145, text: "135 – 145", flag: "within" },
+      { parameter: "Potassium", value: 4.2, unit: "mmol/L", low: 3.5, high: 5.1, text: "3.5 – 5.1", flag: "within" },
+      { parameter: "Ferritine", value: 65, unit: "µg/L", low: 15, high: 150, text: "15 – 150", flag: "within" },
+      { parameter: "Magnésium", value: 0.85, unit: "mmol/L", low: 0.7, high: 1.05, text: "0.70 – 1.05", flag: "within" },
     ],
   },
   {
@@ -724,8 +728,7 @@ async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string
   const plans = [...crew.entries()].map(([code, userId]) => ({
     code,
     userId,
-    // Elena's history is the mock; the rest of the crew has the pre-flight exam.
-    records: code === "AX-01" ? elenaRecords : elenaRecords.filter((record) => record.preflight),
+    records: elenaRecords,
   }));
   const ids = plans.flatMap((plan) =>
     plan.records.map((record) => `mr-${slug(plan.code)}-${record.suffix}`),
@@ -735,6 +738,8 @@ async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string
   await db.delete(medicalRecord).where(inArray(medicalRecord.id, ids));
 
   for (const plan of plans) {
+    const member = CREW.find((member) => member.code === plan.code);
+    const personalAuthor = member ? `${member.firstname[0]}. ${member.lastname}` : "Crew member";
     for (const record of plan.records) {
       const id = `mr-${slug(plan.code)}-${record.suffix}`;
       const documents: MedicalDocument[] = [];
@@ -758,7 +763,7 @@ async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string
         preflight: record.preflight,
         source: record.source,
         sourceLabel: record.sourceLabel,
-        author: record.author,
+        author: record.author === "E. Vasquez" ? personalAuthor : record.author,
         status: record.status,
         readAt: record.status === "read" ? shift(record.performedAt) : null,
         syncStatus: record.syncStatus,
@@ -767,7 +772,7 @@ async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string
         attachments: record.attachments,
         documents,
         details: record.details
-          ? { ...record.details, sampledAt: shift(record.performedAt).toISOString() }
+          ? { ...record.details, importedBy: personalAuthor, sampledAt: shift(record.performedAt).toISOString() }
           : null,
       });
       if (record.results) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { usePeriodNavigation } from "@/lib/use-period";
 import { cn } from "@/lib/cn";
 
 export type PeriodOption = { value: string; label: string };
@@ -10,8 +10,7 @@ export type PeriodOption = { value: string; label: string };
  * "Aujourd’hui / 14 jours / 30 jours"). Same look as components/ui PeriodSelector,
  * whose options are fixed to 24 h / 7 jours / 30 jours.
  *
- * TODO(backend): the selection is local for now; wire it to the `period` query of the
- * category routes (e.g. GET /me/sleep?nights=14) once the API is plugged.
+ * The URL carries the selection so server components reload the selected range.
  */
 export function PeriodTabs({
   options,
@@ -24,7 +23,7 @@ export function PeriodTabs({
   onChange?: (value: string) => void;
   className?: string;
 }) {
-  const [current, setCurrent] = useState(defaultValue);
+  const { current, select } = usePeriodNavigation(defaultValue, options.map((option) => option.value));
   return (
     <div
       role="radiogroup"
@@ -40,7 +39,7 @@ export function PeriodTabs({
             role="radio"
             aria-checked={active}
             onClick={() => {
-              setCurrent(o.value);
+              select(o.value);
               onChange?.(o.value);
             }}
             className={cn(

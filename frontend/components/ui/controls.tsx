@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { Period } from "@/lib/types";
+import { usePeriodNavigation } from "@/lib/use-period";
 
 const PERIODS: { value: Exclude<Period, "custom">; label: string }[] = [
   { value: "24h", label: "24 h" },
@@ -10,7 +11,7 @@ const PERIODS: { value: Exclude<Period, "custom">; label: string }[] = [
   { value: "30d", label: "30 jours" },
 ];
 
-/** Segmented period selector (24 h / 7 jours / 30 jours). Uncontrolled by default. */
+/** Segmented period selector backed by the page's period query parameter. */
 export function PeriodSelector({
   value,
   defaultValue = "7d",
@@ -22,8 +23,8 @@ export function PeriodSelector({
   onChange?: (p: Exclude<Period, "custom">) => void;
   className?: string;
 }) {
-  const [internal, setInternal] = useState(defaultValue);
-  const current = value ?? internal;
+  const { current: selected, select } = usePeriodNavigation(defaultValue, PERIODS.map((period) => period.value));
+  const current = value ?? selected;
   return (
     <div
       role="radiogroup"
@@ -39,7 +40,7 @@ export function PeriodSelector({
             role="radio"
             aria-checked={active}
             onClick={() => {
-              setInternal(p.value);
+              select(p.value);
               onChange?.(p.value);
             }}
             className={cn(

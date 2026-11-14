@@ -1,3 +1,4 @@
+import { selectedPeriod, type PeriodSearchParams } from "@/lib/period";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
@@ -22,10 +23,11 @@ const VITAL_ORDER: MetricKey[] = ["heart_rate", "spo2", "blood_pressure", "respi
 
 export const metadata: Metadata = { title: "Vitals — ASTRA" };
 
-export default async function VitalsPage() {
+export default async function VitalsPage({ searchParams }: { searchParams: PeriodSearchParams }) {
+  const period = selectedPeriod((await searchParams).period, ["24h", "7d", "30d"] as const, "7d");
   const [latest, hrSeries, recent, requests] = await Promise.all([
     getLatestVitals(),
-    getHeartRateSeries(),
+    getHeartRateSeries(period),
     getRecentVitals(),
     getMyRequests(),
   ]);
@@ -101,8 +103,8 @@ export default async function VitalsPage() {
           provenance={heartRate ? provenanceLine(heartRate.origin, shortSource(heartRate.source.label)) : "Simulée · montre"}
         />
       ) : (
-        <EmptyCard title="Fréquence cardiaque sur 7 jours" height={200}>
-          Aucune mesure de fréquence cardiaque reçue sur les 7 derniers jours.
+        <EmptyCard title={`Fréquence cardiaque sur ${period === "24h" ? "24 h" : period === "30d" ? "30 jours" : "7 jours"}`} height={200}>
+          Aucune mesure de fréquence cardiaque reçue sur la période sélectionnée.
         </EmptyCard>
       )}
 
