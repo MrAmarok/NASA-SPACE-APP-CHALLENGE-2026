@@ -29,6 +29,13 @@
       "when": 1794656245919,
       "tag": "0003_lame_starjammers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794661277881,
+      "tag": "0004_loose_sunfire",
+      "breakpoints": true
     }
   ]
 }

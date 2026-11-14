@@ -5,10 +5,17 @@ import { User } from "./models/user";
 import { UserPreference } from "./models/user-preference";
 import { authService } from "./services/auth";
 import { apiKeyService } from "./services/api-key";
-import { apiKey, telemetryEvent, user, userCredential } from "./schemas";
+import {
+  apiKey,
+  astronaut,
+  telemetryEvent,
+  user,
+  userCredential,
+} from "./schemas";
 
 const email = Bun.env.SEED_EMAIL ?? "demo@example.com";
 const password = Bun.env.SEED_PASSWORD ?? `demo-${crypto.randomUUID()}`;
+const pin = Bun.env.SEED_PIN ?? "123456";
 
 const existingCredentials = await db
   .select({ user })
@@ -22,6 +29,22 @@ const account = existingCredentials[0]
   ? User.fromDatabase(existingCredentials[0].user)
   : (await authService.createUser(email, password, "Demo", "Operator")).user;
 const accountId = account.getUuid();
+
+const existingAstronaut = await db
+  .select()
+  .from(astronaut)
+  .where(eq(astronaut.userId, accountId))
+  .limit(1);
+if (existingAstronaut.length === 0) {
+  await db.insert(astronaut).values({
+    userId: accountId,
+    code: "AX-01",
+    role: "Mission operator",
+    missionId: "demo-mission",
+    pinHash: await Bun.password.hash(pin),
+    badgeUid: "demo-badge",
+  });
+}
 
 await UserPreference.forUser(accountId).then((preference) => preference.store());
 
@@ -102,6 +125,7 @@ if (existingTelemetry.length === 0) {
 }
 
 console.log(`Seeded demo account: ${email}`);
+console.log(`Demo astronaut PIN: ${pin}`);
 if (accountWasCreated) {
   console.log(`Demo account password (store it securely): ${password}`);
 }
