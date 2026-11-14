@@ -12,6 +12,15 @@ const layoutItem = t.Object({
   y: t.Number(),
   width: t.Number({ minimum: 1 }),
   height: t.Number({ minimum: 1 }),
+  visible: t.Optional(t.Boolean()),
+  period: t.Optional(
+    t.Union([
+      t.Literal("24h"),
+      t.Literal("7d"),
+      t.Literal("30d"),
+      t.Literal("custom"),
+    ]),
+  ),
 });
 
 const widget = t.Object({
@@ -78,6 +87,30 @@ export const dashboardRoutes = new Elysia({ prefix: "/dashboards" })
       },
     },
   )
+  .get(
+    "/:id",
+    async ({ headers, params, set }) => {
+      const user = await authenticatedUser(headers.authorization);
+      if (!user) {
+        set.status = 401;
+        return { error: "Authentication required" };
+      }
+      const dashboard = await Dashboard.findForUserById(user.getUuid(), params.id);
+      if (!dashboard) {
+        set.status = 404;
+        return { error: "Dashboard not found" };
+      }
+      return { dashboard: dashboard.toJSON() };
+    },
+    {
+      detail: {
+        tags: ["Dashboards"],
+        summary: "Get a dashboard",
+        description: "Returns one dashboard configuration owned by the user.",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
   .put(
     "/:id",
     async ({ headers, params, body, set }) => {
@@ -94,6 +127,16 @@ export const dashboardRoutes = new Elysia({ prefix: "/dashboards" })
         set.status = 404;
         return { error: "Dashboard not found" };
       }
+      if (
+        body.version !== undefined &&
+        body.version !== existing.toJSON().version
+      ) {
+        set.status = 409;
+        return {
+          error: "Dashboard version conflict",
+          currentVersion: existing.toJSON().version,
+        };
+      }
       const dashboard = await new Dashboard({
         id: existing.getId(),
         userId: user.getUuid(),
@@ -109,6 +152,7 @@ export const dashboardRoutes = new Elysia({ prefix: "/dashboards" })
         name: t.String({ minLength: 1, maxLength: 255 }),
         layout: t.Array(layoutItem),
         widgets: t.Array(widget),
+        version: t.Optional(t.Integer({ minimum: 1 })),
       }),
       detail: {
         tags: ["Dashboards"],
