@@ -1,0 +1,84 @@
+/*
+ * gridstack overrides for the personal dashboard, scoped to `.astra-grid`
+ * (Figma "Spécification gridstack" + V2 · 03b). Colours come from the app tokens.
+ */
+
+/* Same CSS variables gridstack writes at init, so the server-rendered layout is already
+   in place before hydration (cellHeight 88, margin 8, 12 columns). */
+.astra-grid {
+  --gs-column-width: calc(100% / 12);
+  --gs-cell-height: 88px;
+  --gs-item-margin-top: 8px;
+  --gs-item-margin-right: 8px;
+  --gs-item-margin-bottom: 8px;
+  --gs-item-margin-left: 8px;
+}
+
+/* The widget card clips its own content: no scrollbars on the item content, and focus
+   rings are not cut off. */
+.astra-grid > .grid-stack-item > .grid-stack-item-content {
+  overflow: visible;
+}
+
+/* Resize handle (se): two accent strokes in the corner, always visible in edit mode. */
+.astra-grid > .grid-stack-item > .ui-resizable-se {
+  width: 20px;
+  height: 20px;
+  right: calc(var(--gs-item-margin-right) + 3px);
+  bottom: calc(var(--gs-item-margin-bottom) + 3px);
+  transform: none;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><path d='M11 3 3 11M11 7 7 11'/></svg>")
+    center / 12px 12px no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'><path d='M11 3 3 11M11 7 7 11'/></svg>")
+    center / 12px 12px no-repeat;
+}
+
+/* Drop placeholder: dashed accent outline, "Déposer ici" + live target coordinates. */
+.astra-grid > .grid-stack-placeholder > .placeholder-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 20px;
+  border: 1px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.astra-grid > .grid-stack-placeholder::after {
+  content: "x " attr(gs-x) " \00B7  y " attr(gs-y) " \00B7  " attr(gs-w) " \00D7  " attr(gs-h);
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 2px);
+  z-index: 1;
+  text-align: center;
+  color: var(--fg-2);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Widget being dragged: lifted, fully opaque, accent outline. */
+.astra-grid > .grid-stack-item.ui-draggable-dragging > .grid-stack-item-content,
+.astra-grid > .grid-stack-item.ui-resizable-resizing > .grid-stack-item-content {
+  opacity: 1;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+}
+.astra-grid > .grid-stack-item.ui-draggable-dragging .widget-card,
+.astra-grid > .grid-stack-item.ui-resizable-resizing .widget-card {
+  border-color: var(--accent);
+}
+
+/* Edit-mode overlay: 1 px row separators every 88 px, between rows only. */
+.astra-grid-rows {
+  background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 100% 88px;
+}
+
+/* The 12-column guide makes no sense once gridstack switched to one column (< 768 px). */
+.astra-grid-wrap:has(> .astra-grid.gs-1) > .astra-grid-overlay {
+  display: none;
+}
