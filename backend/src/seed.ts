@@ -15,6 +15,8 @@
  * the crew and of the mission is replaced). No secret is printed.
  */
 import { eq, inArray, or } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { fileURLToPath } from "node:url";
 import { client, db } from "./db";
 import { telemetryEvent } from "./schemas";
 import { seedPreferences, upsertCrewMember } from "./seed/accounts";
@@ -35,6 +37,7 @@ const password = Bun.env.SEED_PASSWORD || undefined;
 const reset = Bun.env.SEED_RESET === "1" || Bun.env.SEED_RESET === "true";
 
 try {
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle-pg", import.meta.url)) });
   const pinHash = await Bun.password.hash(pin);
   const userIds: Record<string, string> = {};
   let created = 0;

@@ -580,6 +580,13 @@ export function buildScenario(options: ScenarioOptions): Scenario {
         at: plus(wakeAt, 20 * MINUTE_MS),
         label: "Questionnaire au réveil",
       });
+      if (i === 13) {
+        const answeredAt = plus(wakeAt, 20 * MINUTE_MS);
+        push({
+          userId: elena, name: "questionnaire.daily_wellbeing", source: "manual", at: answeredAt,
+          properties: { origin: "manual", clientId: Bun.randomUUIDv7(), requestId: null, dueAt: wakeAt.toISOString(), status: "completed", answers: { fatigue: 4, mood: 2, stress: 3, sleep_quality: SLEEP_QUALITY[i] } },
+        });
+      }
     });
 
     // Experimental sleep forecast (mock sleepForecast), kept apart from observations.
@@ -699,7 +706,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     sync(elena, "2026-11-14T14:02:00Z");
   }
 
-  /* ----- Other crew members: latest vitals, last night, devices ----- */
+  /* ----- Other crew members: complete personal screen histories ----- */
   for (const profile of OTHER_CREW) {
     const userId = options.userIds[profile.code];
     if (!userId) continue;
@@ -715,7 +722,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       source: watch(n),
       metric: "heart_rate",
       unit: "bpm",
-      values: hrOffsets.map((offset) => profile.heartRate + offset),
+      values: Array.from({ length: 56 }, (_, i) => profile.heartRate + hrOffsets[i % hrOffsets.length]),
       samplesPerBucket: 36,
       spread: (value) => ({ min: value - 7, max: value + 9 }),
     });
@@ -724,7 +731,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       source: oximeter(n),
       metric: "spo2",
       unit: "%",
-      values: profile.spo2Trend ?? [0, 1, 0, 0, -1, 0, 1, 0].map((offset) => Math.min(100, profile.spo2 + offset)),
+      values: Array.from({ length: 56 }, (_, i) =>
+        profile.spo2Trend && i >= 48
+          ? profile.spo2Trend[i - 48]
+          : Math.min(100, (profile.spo2Trend ? 98 : profile.spo2) + [0, 1, 0, 0, -1, 0, 1, 0][i % 8])),
       samplesPerBucket: 18,
       spread: (value) => ({ min: value - 1, max: Math.min(100, value + 1) }),
     });
@@ -733,7 +743,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       source: vest(n),
       metric: "respiratory_rate",
       unit: "/min",
-      values: [0, 1, 0, -1, 0, 1, 0, 0].map((offset) => profile.respiratoryRate + offset),
+      values: Array.from({ length: 56 }, (_, i) => profile.respiratoryRate + [0, 1, 0, -1, 0, 1, 0, 0][i % 8]),
       samplesPerBucket: 36,
       spread: (value) => ({ min: value - 2, max: value + 2 }),
     });
@@ -743,17 +753,61 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     fromDevice({ userId, source: vest(n), metric: "respiratory_rate", value: profile.respiratoryRate, unit: "/min", at: vitalsAt });
 
     const wakeAt = plus(at("2026-11-14T05:00:00Z"), profile.wakeShiftMin * MINUTE_MS);
-    const bedAt = plus(wakeAt, -profile.sleepMin * MINUTE_MS);
-    fromDevice({
-      userId,
-      source: watch(n),
-      metric: "sleep_duration",
-      value: profile.sleepMin,
-      unit: "min",
-      at: wakeAt,
-      delayMs: 2 * MINUTE_MS,
-      extra: { bedAt: bedAt.toISOString(), wakeAt: wakeAt.toISOString() },
+    Array.from({ length: 14 }, (_, i) => i).forEach((i) => {
+      const wake = plus(wakeAt, (i - 13) * DAY_MS);
+      const durationMin = profile.sleepMin + (i === 13 ? 0 : [-12, 8, -5, 15, 0, 6, -8][i % 7]);
+      fromDevice({
+        userId, source: watch(n), metric: "sleep_duration", value: durationMin, unit: "min",
+        at: wake, delayMs: 2 * MINUTE_MS,
+        extra: { bedAt: plus(wake, -durationMin * MINUTE_MS).toISOString(), wakeAt: wake.toISOString() },
+      });
+      manual({ userId, metric: "sleep_quality", value: 3 + ((i + n) % 2), unit: "/5", at: plus(wake, 20 * MINUTE_MS), label: "Questionnaire on waking" });
+      if (i === 13) {
+        push({
+          userId, name: "questionnaire.daily_wellbeing", source: "manual", at: plus(wake, 20 * MINUTE_MS),
+          properties: { origin: "manual", clientId: Bun.randomUUIDv7(), requestId: null, dueAt: wake.toISOString(), status: "completed", answers: { fatigue: 2 + ((i + n) % 3), mood: 3 + (i % 2), stress: 2 + (n % 2), sleep_quality: 3 + ((i + n) % 2) } },
+        });
+      }
+      if ([8, 9, 11, 12].includes(i)) {
+        const answeredAt = plus(at("2026-11-14T12:00:00Z"), (i - 13) * DAY_MS);
+        push({
+          userId, name: "questionnaire.daily_wellbeing", source: "manual", at: answeredAt,
+          properties: {
+            origin: "manual", clientId: Bun.randomUUIDv7(), requestId: null,
+            dueAt: answeredAt.toISOString(), status: "completed",
+            answers: { fatigue: 2 + ((i + n) % 3), mood: 3 + (i % 2), stress: 2 + (n % 2), sleep_quality: 3 + ((i + n) % 2) },
+          },
+        });
+      }
     });
+
+    const generatedAt = plus(wakeAt, HOUR_MS);
+    for (let step = 1; step <= 3; step += 1) {
+      push({
+        userId, name: "forecast", source: "forecast-engine", metric: "sleep_duration",
+        value: profile.sleepMin, unit: "min", at: plus(wakeAt, step * DAY_MS), receivedAt: generatedAt,
+        properties: { origin: "predicted", experimental: true, method: "linear_regression", trainingWindow: "14 nights", generatedAt: generatedAt.toISOString(), step, lower: profile.sleepMin - 20 * step, upper: profile.sleepMin + 20 * step },
+      });
+    }
+
+    for (const reading of BLOOD_PRESSURE) {
+      const systolic = reading.systolic + n;
+      manual({ userId, metric: "blood_pressure", value: systolic, unit: "mmHg", at: at(reading.at), extra: { components: { systolic, diastolic: reading.diastolic + n } } });
+    }
+    for (const reading of BODY_MASS) {
+      fromDevice({ userId, source: { id: `mass-${n}`, label: "Inertial scale (simulated)" }, metric: "body_mass", value: Math.round((reading.kg + n * 2) * 10) / 10, unit: "kg", at: at(reading.at) });
+    }
+    for (const recovery of RECOVERY) {
+      fromDevice({ userId, source: watch(n), metric: "recovery_hr_1min", value: recovery.to - recovery.from, unit: "bpm", at: at(recovery.at), extra: { components: { from: recovery.from, to: recovery.to } } });
+    }
+    manual({ userId, metric: "perceived_exertion", value: 5 + (n % 3), unit: "/10", at: at("2026-11-14T10:12:00Z") });
+
+    for (let day = 0; day < 42; day += 1) {
+      fromDevice({ userId, source: dosimeter(n), metric: "radiation_dose_cumulative", value: Math.round(((day + 1) * (17 + n / 2) / 42) * 100) / 100, unit: "mGy", at: day === 41 ? plus(syncAt, -3 * MINUTE_MS) : plus(at("2026-10-03T01:00:00Z"), day * DAY_MS) });
+    }
+    for (let slot = 0; slot < 48; slot += 1) {
+      fromDevice({ userId, source: dosimeter(n), metric: "radiation_dose_rate", value: 9 + n / 10 + (slot % 3) / 10, unit: "µGy/h", at: plus(syncAt, -3 * MINUTE_MS - slot * 30 * MINUTE_MS) });
+    }
 
     reference(userId, "heart_rate", "bpm", profile.heartRateRef[0], profile.heartRateRef[1], "P10–P90 sur 30 jours");
     reference(userId, "spo2", "%", 97, 99, "P10–P90 sur 30 jours");
@@ -763,6 +817,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     if (profile.code === "AX-05") {
       for (const entry of HYDRATION_AX05) {
         manual({ userId, metric: "hydration", value: entry.volumeMl, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
+      }
+    } else {
+      for (const entry of HYDRATION_ELENA) {
+        manual({ userId, metric: "hydration", value: entry.volumeMl + 50, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
       }
     }
 

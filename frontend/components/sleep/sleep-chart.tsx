@@ -32,7 +32,7 @@ export function SleepChart({
 
   const bars: CategoryBar[] = [
     ...nights.map<CategoryBar>((n) => ({
-      key: n.date,
+      key: `observed:${n.date}`,
       value: n.durationMin,
       tone: n.durationMin != null && n.durationMin < personalLowMin ? "caution" : "neutral",
       label: String(new Date(n.date).getUTCDate()),
@@ -42,7 +42,7 @@ export function SleepChart({
           : `Nuit du ${formatDayMonth(n.date)} : aucune donnée reçue`,
     })),
     ...forecast.points.map<CategoryBar>((p) => ({
-      key: p.at,
+      key: `forecast:${p.at}`,
       value: p.value,
       variant: "forecast",
       range: [p.lower, p.upper],

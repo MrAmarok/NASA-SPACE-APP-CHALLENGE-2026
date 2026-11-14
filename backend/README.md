@@ -14,6 +14,17 @@ bun run db:seed   # LUNA-7 demo crew AX-01…AX-06, PIN 123456 (idempotent)
 bun run dev
 ```
 
+`bun run db:seed` loads the root `.env`, applies pending migrations and seeds
+all six crew profiles. Every profile has seven days of vital-sign history,
+14 sleep nights and three forecast nights, questionnaire answers, hydration,
+exercise sessions, recovery readings, body mass and 42 cumulative radiation
+readings. Medical histories include five exams with lab results, notes and
+demo PDFs. The seed also supplies mission metadata, four habitat modules,
+device states, alerts, reminders, requests, goals, preferences and dashboard
+layouts. Deliberately missing readings and weak/offline sensors remain part
+of the demo. Rerunning replaces seed-owned data and keeps API-created entries
+and saved preferences.
+
 The backend expects PostgreSQL/TimescaleDB, Redis, NATS, and S3-compatible
 object storage from the
 repository root Docker Compose stack. Copy `.env.example` to `.env` before

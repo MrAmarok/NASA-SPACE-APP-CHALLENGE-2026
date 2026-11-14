@@ -31,6 +31,26 @@ describe("scenarioClock", () => {
 });
 
 describe("buildScenario", () => {
+  test("every crew profile has data for each personal frontend screen", () => {
+    for (const { code } of CREW) {
+      for (const metric of ["heart_rate", "spo2", "respiratory_rate"]) {
+        expect(of(code, "measurement.aggregate", metric)).toHaveLength(56);
+      }
+      const nights = of(code, "measurement", "sleep_duration");
+      expect(nights).toHaveLength(14);
+      expect(new Set(nights.map((row) => props(row).wakeAt)).size).toBe(14);
+      for (const row of nights) {
+        expect(Date.parse(String(props(row).wakeAt)) - Date.parse(String(props(row).bedAt))).toBe(row.value! * MINUTE_MS);
+      }
+      expect(of(code, "forecast", "sleep_duration")).toHaveLength(3);
+      expect(of(code, "questionnaire.daily_wellbeing").length).toBeGreaterThanOrEqual(4);
+      for (const metric of ["hydration", "blood_pressure", "body_mass", "recovery_hr_1min", "perceived_exertion", "sleep_quality"]) {
+        expect(of(code, "measurement", metric).length).toBeGreaterThan(0);
+      }
+      expect(of(code, "measurement", "radiation_dose_cumulative")).toHaveLength(42);
+      expect(of(code, "measurement", "radiation_dose_rate").length).toBeGreaterThanOrEqual(47);
+    }
+  });
   test("mission started 42 d 13 h 22 before the anchor", () => {
     expect(scenario.anchor.getTime() - scenario.startedAt.getTime()).toBe(
       42 * DAY_MS + 13 * HOUR_MS + 22 * MINUTE_MS,
