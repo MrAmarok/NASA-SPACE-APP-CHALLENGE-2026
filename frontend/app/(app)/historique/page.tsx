@@ -1,7 +1,6 @@
-import { Upload } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
+import { ImportDocumentButton } from "@/components/medical/import-document";
 import { MedicalHistory } from "@/components/medical/medical-history";
-import { Button } from "@/components/ui/button";
 import { getMedicalRecords, getSyncStatus } from "@/lib/api";
 
 export default async function MedicalHistoryPage() {
@@ -15,8 +14,7 @@ export default async function MedicalHistoryPage() {
           title="Historique médical"
           subtitle="Vos examens ponctuels. Ce ne sont pas des mesures en continu."
           actions={
-            // TODO(api): POST /me/medical-records (document import, multipart) — open the import dialog.
-            <Button leadingIcon={<Upload aria-hidden />}>Importer un document</Button>
+            <ImportDocumentButton />
           }
         />
         <MedicalHistory records={sorted} online={sync.online} />

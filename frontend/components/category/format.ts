@@ -1,13 +1,13 @@
 /**
  * Small wording helpers shared by the category screens (Vitals, Sommeil & Mental,
- * Activité & Récupération). They only use the fixed demo instant (NOW), never the clock.
+ * Activité & Récupération). They word times against clockNow(): the real instant for live data, NOW for demo data.
  */
 import { originToLabel } from "@/components/ui/status";
-import { NOW, formatNumber, formatShortDate, formatTime } from "@/lib/format";
+import { clockNow, formatNumber, formatShortDate, formatTime } from "@/lib/format";
 import type { DataOrigin } from "@/lib/types";
 
 /** Whole UTC days between `iso` and `now` (0 = same day, 1 = yesterday). */
-export function daysAgo(iso: string, now: string = NOW): number {
+export function daysAgo(iso: string, now: string = clockNow()): number {
   const d = new Date(iso);
   const n = new Date(now);
   const a = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());

@@ -1,6 +1,6 @@
 import { WifiOff } from "lucide-react";
 import { getMission, getSyncStatus } from "@/lib/api";
-import { formatTime, missionElapsed, NOW } from "@/lib/format";
+import { clockNow, formatTime, missionElapsed } from "@/lib/format";
 import { Logo } from "./brand";
 
 /** V2 top bar used before sign-in (crew selection, identification). */
@@ -21,7 +21,7 @@ export async function AppHeader() {
             <span className="text-caption text-fg-2">· {sync.pendingCount} données à synchroniser</span>
           </span>
         )}
-        <span className="text-body-sm text-fg-2">{formatTime(NOW)} UTC</span>
+        <span className="text-body-sm text-fg-2">{formatTime(clockNow())} UTC</span>
       </div>
     </header>
   );

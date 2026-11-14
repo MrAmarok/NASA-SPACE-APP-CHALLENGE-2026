@@ -1,19 +1,24 @@
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import { EmptyCard } from "@/app/_ui/empty";
 import { CategoryHeader } from "@/components/category/category-header";
 import { listTime, lowerFirst, provenanceLine, shortSource } from "@/components/category/format";
 import { ListCardHeader, ListRow } from "@/components/category/list";
 import { MetricCard, StatusLine } from "@/components/category/metric-card";
 import { PageContainer } from "@/components/layout/page-header";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PeriodSelector } from "@/components/ui/controls";
 import { HeartRateChart } from "@/components/vitals/heart-rate-chart";
+import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { TodoCard } from "@/components/vitals/todo-card";
 import { VITALS, cardStatus, rowStatus, vitalLabel, vitalValue } from "@/components/vitals/vitals-meta";
 import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals } from "@/lib/api";
 import { formatTime, relativeTime } from "@/lib/format";
-import type { MetricKey, PersonalReference } from "@/lib/types";
+import type { LatestValue, MetricKey, PersonalReference } from "@/lib/types";
+
+/** The four vitals always have a card: an absent value is shown as such, never hidden. */
+const VITAL_ORDER: MetricKey[] = ["heart_rate", "spo2", "blood_pressure", "respiratory_rate"];
 
 export const metadata: Metadata = { title: "Vitals — ASTRA" };
 
@@ -25,6 +30,10 @@ export default async function VitalsPage() {
     getMyRequests(),
   ]);
 
+  const cards: { metric: MetricKey; value: LatestValue | undefined }[] = [
+    ...VITAL_ORDER.map((metric) => ({ metric, value: latest.find((v) => v.metric === metric) })),
+    ...latest.filter((v) => !VITAL_ORDER.includes(v.metric)).map((v) => ({ metric: v.metric, value: v })),
+  ];
   const upToDate = latest.filter((v) => v.quality === "valid" && !v.nextExpectedAt).length;
   const expected = latest.find((v) => v.nextExpectedAt);
   const references = new Map<MetricKey, PersonalReference>(
@@ -37,7 +46,7 @@ export default async function VitalsPage() {
     <PageContainer className="@container">
       <CategoryHeader
         title="Vitals"
-        summary={`${upToDate} mesures sur ${latest.length} à jour`}
+        summary={`${upToDate} ${upToDate > 1 ? "mesures" : "mesure"} sur ${cards.length} à jour`}
         attention={
           expected?.nextExpectedAt &&
           `${lowerFirst(vitalLabel(expected.metric))} attendue à ${formatTime(expected.nextExpectedAt)}`
@@ -46,15 +55,27 @@ export default async function VitalsPage() {
           <>
             <PeriodSelector defaultValue="7d" />
             {/* TODO(backend): open the manual entry form → POST /me/measurements (offline outbox). */}
-            <Button leadingIcon={<Plus aria-hidden />}>Ajouter une mesure</Button>
+            <MeasurementEntry />
           </>
         }
       />
 
       <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
-        {latest.map((v) => {
-          const meta = VITALS[v.metric];
+        {cards.map(({ metric, value: v }) => {
+          const meta = VITALS[metric];
           const Icon = meta?.icon;
+          if (!v) {
+            return (
+              <MetricCard
+                key={metric}
+                icon={Icon && <Icon aria-hidden />}
+                label={vitalLabel(metric)}
+                value="—"
+                status={{ tone: "missing", label: "Aucune valeur reçue" }}
+                provenance="Aucune source n’a encore transmis cette mesure"
+              />
+            );
+          }
           const value = vitalValue(v);
           return (
             <MetricCard
@@ -74,10 +95,16 @@ export default async function VitalsPage() {
         })}
       </div>
 
-      <HeartRateChart
-        series={hrSeries}
-        provenance={heartRate ? provenanceLine(heartRate.origin, shortSource(heartRate.source.label)) : "Simulée · montre"}
-      />
+      {hrSeries.points.length > 0 ? (
+        <HeartRateChart
+          series={hrSeries}
+          provenance={heartRate ? provenanceLine(heartRate.origin, shortSource(heartRate.source.label)) : "Simulée · montre"}
+        />
+      ) : (
+        <EmptyCard title="Fréquence cardiaque sur 7 jours" height={200}>
+          Aucune mesure de fréquence cardiaque reçue sur les 7 derniers jours.
+        </EmptyCard>
+      )}
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="flex flex-col">
@@ -91,6 +118,9 @@ export default async function VitalsPage() {
             }
           />
           <ul>
+            {recent.length === 0 && (
+              <li className="border-t border-line-subtle py-4 text-body-sm text-fg-3">Aucune mesure reçue pour le moment.</li>
+            )}
             {recent.slice(0, 5).map((m) => {
               const value = vitalValue(m);
               return (

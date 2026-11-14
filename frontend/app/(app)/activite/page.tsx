@@ -1,5 +1,5 @@
-import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { EmptyCard } from "@/app/_ui/empty";
 import { BodyMassCard } from "@/components/activity/body-mass-card";
 import { ExerciseCard } from "@/components/activity/exercise-card";
 import { ExerciseChart } from "@/components/activity/exercise-chart";
@@ -10,7 +10,7 @@ import { CategoryHeader } from "@/components/category/category-header";
 import { provenanceLine, shortSource } from "@/components/category/format";
 import { PeriodTabs } from "@/components/category/period-tabs";
 import { PageContainer } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
+import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { getActivity, getHydration } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Activité & Récupération — ASTRA" };
@@ -19,7 +19,8 @@ export default async function ActivityPage() {
   const [activity, hydration] = await Promise.all([getActivity(), getHydration()]);
   const { days, stats, sessions, recovery, bodyMass } = activity;
 
-  const today = days.find((d) => d.inProgress) ?? days[days.length - 1];
+  // Today's entry (in progress); no entry today = no data, not zero minutes.
+  const today = days.find((d) => d.inProgress);
   const todayMin = today?.minutes ?? null;
   const exercisePct = todayMin != null ? todayMin / stats.goalMin : 0;
   // Exercise minutes come from the (simulated) watch; the daily total is derived from it.
@@ -44,7 +45,7 @@ export default async function ActivityPage() {
               ]}
             />
             {/* TODO(backend): open the manual entry form (exercise, hydration, effort) → offline outbox. */}
-            <Button leadingIcon={<Plus aria-hidden />}>Ajouter une saisie</Button>
+            <MeasurementEntry metrics={["hydration", "body_mass"]} label="Ajouter une saisie" />
           </>
         }
       />
@@ -68,10 +69,22 @@ export default async function ActivityPage() {
         />
       </div>
 
-      <ExerciseChart days={days} goalMin={stats.goalMin} provenance={provenanceLine("derived", `${watchSource} simulée`)} />
+      {days.length > 0 ? (
+        <ExerciseChart days={days} goalMin={stats.goalMin} provenance={provenanceLine("derived", `${watchSource} simulée`)} />
+      ) : (
+        <EmptyCard title="Minutes d’exercice" height={160}>
+          Aucune séance d’exercice reçue pour le moment.
+        </EmptyCard>
+      )}
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_300px]">
-        <SessionList sessions={sessions} />
+        {sessions.length > 0 ? (
+          <SessionList sessions={sessions} />
+        ) : (
+          <EmptyCard title="Dernières séances" height={96}>
+            Aucune séance enregistrée.
+          </EmptyCard>
+        )}
         <BodyMassCard
           valueKg={bodyMass.valueKg}
           measuredAt={bodyMass.measuredAt}

@@ -1,12 +1,17 @@
 "use client";
 
-import { ChevronDown, LogOut, RefreshCw, WifiOff } from "lucide-react";
+import { ChevronDown, CloudUpload, LogOut, RefreshCw, TriangleExclamationPoint, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
+import { getOutbox, useOutbox, useOutboxSynced } from "@/lib/outbox";
+import { useRealtimeRefresh } from "@/lib/realtime";
+import { logout } from "@/lib/server/auth-actions";
+import { EXPIRED_PARAM, EXPIRED_VALUE } from "@/lib/server/cookies";
 import type { Astronaut, SyncStatus } from "@/lib/types";
 import { Avatar, Logo } from "./brand";
 import { NAV_CATEGORIES, NAV_SETTINGS, type NavEntry } from "./nav";
@@ -29,9 +34,88 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   );
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** "Se déconnecter": last chance to send pending writes with this session, then the Server Action. */
+async function signOut() {
+  const outbox = getOutbox();
+  if (outbox.pendingEntries().length) {
+    await Promise.race([outbox.flush(), new Promise((resolve) => setTimeout(resolve, 1_500))]);
+  }
+  outbox.resetIdentity();
+  await logout();
+}
+
+/**
+ * Offline / sync card: the device's own outbox state once loaded (pending writes, last sync,
+ * session to renew), the server-rendered `sync` before that.
+ */
+function SyncCard({ sync }: { sync: SyncStatus }) {
+  const outbox = useOutbox();
+  const [retrying, setRetrying] = useState(false);
+  const online = outbox.ready ? outbox.online : sync.online;
+  const pending = outbox.ready ? outbox.pending : sync.pendingCount;
+  const lastSyncAt = outbox.lastSyncAt ?? sync.lastSyncAt;
+  if (online && pending === 0 && outbox.failed === 0 && !outbox.authRequired) return null;
+
+  const busy = retrying || outbox.flushing;
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await outbox.retry();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const title = outbox.authRequired ? "Reconnexion requise" : !online ? "Hors ligne" : busy ? "Synchronisation…" : "En attente de synchro";
+  const Icon = outbox.authRequired ? TriangleExclamationPoint : !online ? WifiOff : CloudUpload;
+
+  return (
+    <div role="status" className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3">
+      <span className="flex items-center gap-2">
+        <Icon className={cn("size-4", online && !outbox.authRequired ? "text-fg-2" : "text-caution")} aria-hidden />
+        <span className={cn("text-body-strong", online && !outbox.authRequired ? "text-fg" : "text-caution")}>{title}</span>
+      </span>
+      {pending > 0 && (
+        <span className="text-caption text-fg-2">{plural(pending, "donnée en file d’attente", "données en file d’attente")}</span>
+      )}
+      {outbox.failed > 0 && (
+        <span className="text-caption text-caution">
+          {plural(outbox.failed, "saisie refusée par le serveur", "saisies refusées par le serveur")}
+        </span>
+      )}
+      {lastSyncAt && <span className="text-mono-sm text-fg-3">Dernière synchro {formatTime(lastSyncAt)} UTC</span>}
+      {outbox.authRequired ? (
+        <Link
+          href={`/?${EXPIRED_PARAM}=${EXPIRED_VALUE}`}
+          className="inline-flex h-8 w-full items-center justify-center rounded-md border border-line bg-surface text-caption-strong text-fg hover:bg-surface-3"
+        >
+          Se reconnecter
+        </Link>
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          leadingIcon={<RefreshCw aria-hidden className={cn(busy && "animate-spin")} />}
+          className="w-full"
+          onClick={() => void retry()}
+          disabled={busy}
+        >
+          {busy ? "Synchronisation…" : "Réessayer la synchro"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout. */
 export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
   const pathname = usePathname();
+  const router = useRouter();
+  // Server data changed: after a write was acknowledged, or a live event from the mission server.
+  useOutboxSynced(() => router.refresh());
+  useRealtimeRefresh({ missionId: me.missionId, astronautId: me.id });
   const isActive = (e: NavEntry) =>
     pathname === e.href || pathname.startsWith(`${e.href}/`) || (e.match ?? []).some((m) => pathname.startsWith(m));
 
@@ -66,23 +150,14 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
 
       <NavItem entry={NAV_SETTINGS} active={isActive(NAV_SETTINGS)} />
 
-      {!sync.online && (
-        <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3">
-          <span className="flex items-center gap-2">
-            <WifiOff className="size-4 text-caution" aria-hidden />
-            <span className="text-body-strong text-caution">Hors ligne</span>
-          </span>
-          <span className="text-mono-sm text-fg-3">Dernière synchro {formatTime(sync.lastSyncAt)} UTC</span>
-          <Button variant="secondary" size="sm" leadingIcon={<RefreshCw aria-hidden />} className="w-full">
-            Réessayer la synchro
-          </Button>
-        </div>
-      )}
+      <SyncCard sync={sync} />
 
-      <Link href="/" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
-        <LogOut className="size-4" aria-hidden />
-        Se déconnecter
-      </Link>
+      <form action={signOut}>
+        <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
+          <LogOut className="size-4" aria-hidden />
+          Se déconnecter
+        </button>
+      </form>
     </aside>
   );
 }

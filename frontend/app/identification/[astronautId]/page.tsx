@@ -2,22 +2,26 @@ import { ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AppHeaderBones } from "@/app/_ui/skeletons";
 import { PinForm } from "@/components/identification/pin-form";
 import { AppHeader } from "@/components/layout/app-header";
 import { Avatar } from "@/components/layout/brand";
 import { ButtonLink } from "@/components/ui/button";
-import { getCrew, getCrewMember } from "@/lib/api";
+import { getCrewCodesForBuild, getCrewMember } from "@/lib/api";
 
+/** Build time: live crew codes when the mission server answers, the demo crew otherwise (never empty). */
 export async function generateStaticParams() {
-  const crew = await getCrew();
-  return crew.map((c) => ({ astronautId: c.astronaut.id }));
+  const codes = await getCrewCodesForBuild();
+  return codes.map((astronautId) => ({ astronautId }));
 }
 
 /** V2 · 02 — Identification (PIN). */
 export default function IdentificationPage({ params }: PageProps<"/identification/[astronautId]">) {
   return (
     <div className="flex min-h-screen flex-col">
-      <AppHeader />
+      <Suspense fallback={<AppHeaderBones />}>
+        <AppHeader />
+      </Suspense>
       <main className="relative flex flex-1 flex-col items-center justify-center gap-6 px-6 py-20">
         <ButtonLink
           href="/"

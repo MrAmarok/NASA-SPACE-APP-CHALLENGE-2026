@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import { EmptyCard } from "@/app/_ui/empty";
 import { AirStatus } from "@/components/environment/air-status";
 import { Co2Card } from "@/components/environment/co2-card";
 import { MetricTile } from "@/components/environment/metric-tile";
@@ -27,7 +28,13 @@ export default async function EnvironmentPage() {
           }
         />
 
-        <AirStatus latest={env.latest} modules={env.modules} thresholdsConfigured={env.thresholds.length > 0} />
+        {env.latest.length > 0 ? (
+          <AirStatus latest={env.latest} modules={env.modules} thresholdsConfigured={env.thresholds.length > 0} />
+        ) : (
+          <EmptyCard title="Air de l’habitacle" height={72}>
+            Aucun relevé des capteurs d’air reçu pour le moment.
+          </EmptyCard>
+        )}
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
           {env.latest.map((r) => (
@@ -36,7 +43,13 @@ export default async function EnvironmentPage() {
         </div>
 
         <div className="grid gap-6 xl:grid-cols-2">
-          <RadiationCard status={radiation.status} dosimeterSimulated={dosimeter?.simulated ?? true} />
+          {radiation.available ? (
+            <RadiationCard status={radiation.status} dosimeterSimulated={dosimeter?.simulated ?? true} />
+          ) : (
+            <EmptyCard title="Radiation" height={160}>
+              Aucune donnée de votre dosimètre personnel pour le moment.
+            </EmptyCard>
+          )}
           <Co2Card
             series={env.co2Series}
             unit={co2?.unit ?? "mmHg"}
@@ -45,7 +58,13 @@ export default async function EnvironmentPage() {
           />
         </div>
 
-        <ModulesCard modules={env.modules} />
+        {env.modules.length > 0 ? (
+          <ModulesCard modules={env.modules} />
+        ) : (
+          <EmptyCard title="Modules" height={96}>
+            Aucun module de capteurs déclaré pour cette mission.
+          </EmptyCard>
+        )}
       </div>
     </PageContainer>
   );

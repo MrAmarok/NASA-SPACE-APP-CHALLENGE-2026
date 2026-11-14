@@ -2,10 +2,11 @@
 
 import type { GridStackWidget } from "gridstack";
 import { Bell, Check, LayoutGrid, Lock, Plus, RefreshCw } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { Button, IconButton } from "@/components/ui/button";
 import { PeriodSelector } from "@/components/ui/controls";
+import { useOutbox, writeStatusMessage, type EnqueueResult } from "@/lib/outbox";
 import type { DashboardWidget, Period, WidgetCatalogItem, WidgetId } from "@/lib/types";
 import { DashboardGrid } from "./dashboard-grid";
 import { plural } from "./format";
@@ -14,10 +15,16 @@ import {
   normalizeLayout,
   parseStoredLayout,
   storageKey,
-  toStored,
   type Geometry,
   type LayoutItem,
 } from "./layout";
+import {
+  LAYOUT_EVENT,
+  listenDashboardSync,
+  pullDashboard,
+  rememberCurrentAstronaut,
+  saveDashboardLayout,
+} from "./persist";
 import { SectionHeader } from "./section-header";
 import { WidgetDrawer } from "./widget-drawer";
 
@@ -29,9 +36,8 @@ const PERIOD_LABEL: Record<DisplayPeriod, string> = {
   "30d": "30 derniers jours",
 };
 
-/* ---- saved layout in localStorage, read on the client only (no hydration mismatch) ---- */
-
-const LAYOUT_EVENT = "astra:dashboard-layout";
+/* ---- saved layout: localStorage cache (read on the client only, no hydration mismatch),
+        persisted to the backend dashboard through the outbox (./persist) ---- */
 
 function subscribeStorage(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -50,17 +56,6 @@ function readStorage(key: string): string | null {
   }
 }
 
-/** Returns false when the browser refuses to store (private mode, quota…). */
-function writeStorage(key: string, value: string): boolean {
-  try {
-    window.localStorage.setItem(key, value);
-    window.dispatchEvent(new Event(LAYOUT_EVENT));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function DashboardView({
   astronautId,
   firstname,
@@ -70,6 +65,8 @@ export function DashboardView({
   widgets,
   layout,
   catalog,
+  dashboardId = null,
+  version = null,
 }: {
   astronautId: string;
   firstname: string;
@@ -83,8 +80,12 @@ export function DashboardView({
   /** Layout from the API (Elena's saved layout); also the "Réinitialiser" target. */
   layout: DashboardWidget[];
   catalog: WidgetCatalogItem[];
+  /** Server dashboard behind `layout` (GET /dashboards), when the page knows it. */
+  dashboardId?: string | null;
+  version?: number | null;
 }) {
   const key = storageKey(astronautId);
+  const outbox = useOutbox();
   const stored = useSyncExternalStore(subscribeStorage, () => readStorage(key), () => null);
   // Layout saved in this tab when the browser cannot store it (kept for the session).
   const [sessionSaved, setSessionSaved] = useState<LayoutItem[] | null>(null);
@@ -100,6 +101,14 @@ export function DashboardView({
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [period, setPeriod] = useState<DisplayPeriod>("7d");
   const [storageFailed, setStorageFailed] = useState(false);
+  const [saveResult, setSaveResult] = useState<EnqueueResult | null>(null);
+
+  // Refresh the local cache from the backend dashboard (kept as is while a save is pending).
+  useEffect(() => {
+    rememberCurrentAstronaut(astronautId);
+    listenDashboardSync(catalog);
+    void pullDashboard(astronautId, catalog);
+  }, [astronautId, catalog]);
 
   const editing = draft !== null;
   const items = draft ?? savedLayout;
@@ -114,14 +123,25 @@ export function DashboardView({
   const reset = () => setDraft(defaultLayout);
   const save = () => {
     if (!draft) return;
-    const payload = toStored(draft, astronautId, new Date().toISOString());
-    // TODO(backend): write to Dexie (table dashboardLayouts, key astronautId) and queue an
-    // outbox entry for PUT /dashboards/:id (sent when the mission server answers; the most
-    // recent updatedAt wins on conflict). localStorage is the prototype stand-in.
-    setStorageFailed(!writeStorage(key, JSON.stringify(payload)));
-    setSessionSaved(draft);
+    // Local cache first (instant, offline), then PUT /dashboards/:id via the outbox; on a 409
+    // the most recent updatedAt wins (lib/client-api putDashboardResolving).
+    const { cached, done } = saveDashboardLayout({
+      astronautId,
+      widgets: draft,
+      catalog,
+      remoteHint: dashboardId ? { id: dashboardId, version: version ?? undefined } : null,
+    });
+    setStorageFailed(!cached);
+    setSessionSaved(cached ? null : draft);
+    setSaveResult(null);
     setDraft(null);
+    void done.then(setSaveResult);
   };
+  const saveMessage =
+    saveResult &&
+    (saveResult.status === "sent" || (saveResult.status === "queued" && outbox.ready && outbox.pending === 0)
+      ? "Disposition enregistrée et synchronisée."
+      : writeStatusMessage(saveResult));
 
   const updateDraft = (fn: (d: LayoutItem[]) => LayoutItem[]) => setDraft((d) => (d ? fn(d) : d));
   const onPositionsChange = (saved: GridStackWidget[]) => updateDraft((d) => mergePositions(d, saved, catalog));
@@ -211,6 +231,11 @@ export function DashboardView({
           {storageFailed && !editing && (
             <p role="status" className="text-caption text-caution">
               Disposition appliquée pour cette session : le navigateur n’a pas pu l’enregistrer.
+            </p>
+          )}
+          {saveMessage && !editing && !storageFailed && (
+            <p role="status" className="text-caption text-fg-3">
+              {saveMessage}
             </p>
           )}
           <DashboardGrid

@@ -1,27 +1,39 @@
+import { queueWrite, type EnqueueResult } from "@/lib/outbox";
 import type { QuestionnaireResponse, WellbeingKey } from "@/lib/types";
 
 /**
- * Local-first writes for the daily questionnaire. Both calls only build the record the
- * client outbox would store; nothing is persisted or sent yet.
+ * Local-first writes for the daily questionnaire, through the offline outbox (lib/outbox):
+ * stored on the device first, replayed with the same clientId until the server acknowledges.
  */
 
-/**
- * TODO(api): push to the outbox (Dexie) and replay as POST /me/questionnaires
- * { clientId, requestId, answeredAt, answers, note? } when the station is back online.
- */
+/** POST /me/questionnaires { clientId, requestId, answeredAt, answers, note? } via the outbox. */
 export async function saveQuestionnaire(input: {
   requestId: string | null;
   dueAt: string;
   answeredAt: string;
   answers: Partial<Record<WellbeingKey, number>>;
   note?: string;
-}): Promise<QuestionnaireResponse> {
-  const clientId =
-    typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `q-${input.answeredAt}`;
-  return { id: clientId, syncedAt: null, status: "pending_sync", ...input };
+}): Promise<QuestionnaireResponse & { write: EnqueueResult }> {
+  const write = await queueWrite("questionnaire", {
+    requestId: input.requestId ?? undefined,
+    answeredAt: input.answeredAt,
+    answers: input.answers,
+    note: input.note,
+  });
+  const synced = write.status === "sent";
+  return {
+    id: write.clientId,
+    ...input,
+    syncedAt: synced ? new Date().toISOString() : null,
+    status: synced ? "completed" : "pending_sync",
+    write,
+  };
 }
 
-/** TODO(api): push to the outbox and replay as POST /me/requests/:requestId/skip (request → "skipped"). */
-export async function skipRequest(requestId: string): Promise<{ requestId: string; status: "skipped" }> {
-  return { requestId, status: "skipped" };
+/** POST /me/requests/:requestId/skip (request → "skipped") via the outbox. */
+export async function skipRequest(
+  requestId: string,
+): Promise<{ requestId: string; status: "skipped"; write: EnqueueResult }> {
+  const write = await queueWrite("request.skip", { requestId }, { coalesceKey: `request.skip:${requestId}` });
+  return { requestId, status: "skipped", write };
 }

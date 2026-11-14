@@ -1,9 +1,38 @@
+import { cache } from "react";
+
 /**
- * Formatting helpers (fr-FR, UTC). The demo runs at a fixed instant (NOW) so that
- * server components never read the clock during prerendering (cacheComponents).
+ * Formatting helpers (fr-FR, UTC).
+ *
+ * Clock: the demo data (lib/mock) is anchored on a fixed instant, NOW. Real data from the
+ * mission server is worded against the real current time. The relative helpers below
+ * default to `clockNow()`, which is NOW unless the current server render switched to the
+ * real clock (lib/server/backend does it, after `connection()`, once the server answered).
+ * The switch is request-scoped (React `cache`); in the browser `cache` does not memoize,
+ * so client components keep NOW unless they pass `now` explicitly.
  */
 
+/** Fixed instant of the demo scenario (mock fallback only). */
 export const NOW = "2026-11-14T14:06:00Z";
+
+const requestClock = cache((): { now: string | null } => ({ now: null }));
+
+/**
+ * Uses the real clock for the rest of this server render. Call it only after request data
+ * (`connection()`, cookies, an uncached fetch), never while prerendering.
+ */
+export function setLiveClock(now: string): void {
+  requestClock().now = now;
+}
+
+/** "Now" used by the relative wording: the real instant for live data, NOW for demo data. */
+export function clockNow(): string {
+  return requestClock().now ?? NOW;
+}
+
+/** True when this render shows live data (real clock). */
+export function isLiveClock(): boolean {
+  return requestClock().now !== null;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -47,7 +76,7 @@ export function formatLongDate(iso: string): string {
 }
 
 /** Relative wording used across the UI: "il y a 30 s", "il y a 2 min", "il y a 3 h", "hier 15:02", "08/11". */
-export function relativeTime(iso: string, now: string = NOW): string {
+export function relativeTime(iso: string, now: string = clockNow()): string {
   const diff = (new Date(now).getTime() - new Date(iso).getTime()) / 1000;
   if (diff < 0) return `à ${formatTime(iso)}`;
   if (diff < 60) return `il y a ${Math.round(diff)} s`;
@@ -59,7 +88,7 @@ export function relativeTime(iso: string, now: string = NOW): string {
 }
 
 /** Minutes until a future instant: "dans 54 min". */
-export function untilTime(iso: string, now: string = NOW): string {
+export function untilTime(iso: string, now: string = clockNow()): string {
   const diff = Math.round((new Date(iso).getTime() - new Date(now).getTime()) / 60000);
   if (diff <= 0) return `en retard de ${formatLateness(-diff)}`;
   if (diff < 60) return `dans ${diff} min`;
@@ -91,7 +120,7 @@ export function formatNumber(value: number, digits = 1): string {
 }
 
 /** Mission elapsed time: "T+042j 13:22" and day number. */
-export function missionElapsed(startedAt: string, now: string = NOW) {
+export function missionElapsed(startedAt: string, now: string = clockNow()) {
   const ms = new Date(now).getTime() - new Date(startedAt).getTime();
   const totalMin = Math.floor(ms / 60000);
   const days = Math.floor(totalMin / 1440);

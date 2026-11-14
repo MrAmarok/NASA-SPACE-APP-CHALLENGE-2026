@@ -1,9 +1,10 @@
 import { PageContainer } from "@/components/layout/page-header";
 import { SettingsScreen } from "@/components/settings/settings-screen";
-import { getDashboard, getDevices, getReminderRules, getUserSettings } from "@/lib/api";
+import { getDashboard, getDevices, getMe, getReminderRules, getUserSettings } from "@/lib/api";
 
 export default async function SettingsPage() {
-  const [dashboard, rules, settings, devices] = await Promise.all([
+  const [me, dashboard, rules, settings, devices] = await Promise.all([
+    getMe(),
     getDashboard(),
     getReminderRules(),
     getUserSettings(),
@@ -13,6 +14,9 @@ export default async function SettingsPage() {
   return (
     <PageContainer>
       <SettingsScreen
+        astronautId={me.id}
+        dashboardId={dashboard.dashboardId}
+        version={dashboard.version}
         catalog={dashboard.catalog}
         layout={dashboard.layout}
         rules={rules}
