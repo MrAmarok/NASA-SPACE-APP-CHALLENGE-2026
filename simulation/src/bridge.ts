@@ -2,7 +2,7 @@ import { connectAsync } from "mqtt";
 import { ingestionRequest, parseReading } from "./telemetry";
 
 const apiKey = process.env.TELEMETRY_API_KEY;
-if (!apiKey) throw new Error("TELEMETRY_API_KEY is required. Use the ingestion key printed by backend db:seed.");
+if (!apiKey) throw new Error("TELEMETRY_API_KEY is required. Run bun run simulation:start from the repository root.");
 const endpoint = `${(process.env.API_URL ?? "http://localhost:3000").replace(/\/$/, "")}`;
 const client = await connectAsync(process.env.MQTT_URL ?? "mqtt://localhost:1883", {
   clientId: "mission-telemetry-bridge",
