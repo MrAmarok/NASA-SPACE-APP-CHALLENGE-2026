@@ -2,6 +2,32 @@ Copy `.env.example` to `.env` if you do not have one. Start the infrastructure,
 then run setup to migrate the database and save a valid ingestion key to the
 root `.env`. Setup reuses a valid configured key and never prints its secret.
 
+The simulation includes its own read-only monitoring backoffice, independent
+of `frontend` and the backend. To observe the MQTT broker and simulated devices:
+
+```bash
+cd simulation
+bun install --frozen-lockfile
+bun run monitor
+```
+
+Open http://127.0.0.1:3002. The monitor discovers devices from telemetry and
+retained MQTT online/offline statuses, displays sensor charts and message
+traffic, and supports machine filtering, pausing the table, and JSON export.
+It connects to `mqtt://localhost:1883` by default. Override `MQTT_URL`,
+`MISSION_ID`, `MONITOR_PORT`, or `MONITOR_HOST` when needed. It binds to
+loopback by default and reconnects automatically when the broker returns.
+No ingestion key is required. Start the broker and devices using the steps below.
+
+Status comes from MQTT, not container inspection. If the monitor loses its
+broker connection, device status is shown as unknown. Reading ages remain
+visible even when a device still reports online. Backend ingestion and
+persistence are not measured by this monitor. The last 120 telemetry messages
+are kept in memory and cleared when the monitor restarts; charts show up to
+40 available readings per device. The message rate is a lower bound when the
+120-message buffer fills within a minute. Pause affects only the traffic table;
+export uses the table's current filter and the available live or paused buffer.
+
 ```bash
 # From the repository root. The temporary value is only for Compose validation.
 TELEMETRY_API_KEY=setup-pending docker compose up -d timescaledb redis nats object-storage mqtt

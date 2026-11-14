@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Simulation backoffice</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="console">
+      <aside class="sidebar">
+        <a class="brand" href="#overview"
+          ><span class="brand-mark">⌁</span> simulator<span class="brand-dot"
+            >.</span
+          ></a
+        >
+        <div class="workspace">
+          <span class="mission-icon">◈</span>
+          <div>NASA Hackathon<small>Simulation backoffice</small></div>
+        </div>
+        <nav aria-label="Main navigation">
+          <a class="nav-active" href="#overview"
+            ><span>▦</span> Monitoring overview</a
+          ><a href="#machines"><span>▤</span> Machines</a
+          ><a href="#stream"><span>≋</span> MQTT traffic</a>
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="orbit-decoration">◎</span>
+          <p>Simulation<br />operations.</p>
+          <small>Read-only MQTT monitoring</small>
+          <div class="operator">
+            <span>OP</span>
+            <div>Local operator<small>Simulation environment</small></div>
+          </div>
+        </div>
+      </aside>
+      <main id="overview">
+        <header class="topbar">
+          <div>
+            Simulation <span>/</span> <strong>Monitoring overview</strong>
+          </div>
+          <span class="environment"><i></i> Local backoffice</span>
+        </header>
+        <div class="content">
+          <div class="page-heading">
+            <div>
+              <div class="breadcrumb" id="mission">Mission / connecting</div>
+              <h1>Simulation monitoring</h1>
+              <p>
+                Machine availability, sensor readings, and live MQTT traffic.
+              </p>
+            </div>
+            <span class="environment">Direct MQTT observation</span>
+          </div>
+          <div class="connection-banner" role="status">
+            <span class="status-dot"></span
+            ><span id="connection">Connecting to monitor…</span
+            ><span class="banner-time" id="clock">--:--:--</span>
+          </div>
+          <div class="summary">
+            <div>
+              <span>Machines online</span
+              ><strong id="online">0 <small>/ 0</small></strong>
+              <p>Retained MQTT device status</p>
+            </div>
+            <div>
+              <span>Readings observed</span><strong id="received">0</strong>
+              <p>Since the monitor started</p>
+            </div>
+            <div>
+              <span>Messages / minute</span><strong id="rate">0</strong>
+              <p>Observed in the last 60 seconds</p>
+            </div>
+            <div>
+              <span>Invalid messages</span><strong id="invalid">0</strong>
+              <p>Rejected payloads</p>
+            </div>
+          </div>
+          <section class="flow-panel" aria-label="Observed data flow">
+            <div class="section-title">
+              <h2>Simulation data flow</h2>
+              <span>Read-only observer</span>
+            </div>
+            <div class="pipeline">
+              <div class="flow-step">
+                <div class="flow-node">
+                  <span>▤</span><strong>Simulated machines</strong
+                  ><small>Independent device processes</small>
+                </div>
+                <div class="flow-link">→</div>
+              </div>
+              <div class="flow-step">
+                <div class="flow-node">
+                  <span>⌁</span><strong>MQTT broker</strong
+                  ><small>Telemetry + retained status</small>
+                </div>
+                <div class="flow-link">→</div>
+              </div>
+              <div class="flow-step">
+                <div class="flow-node destination">
+                  <span>◉</span><strong>Monitoring backoffice</strong
+                  ><small>Live subscription</small>
+                </div>
+              </div>
+            </div>
+            <div class="flow-note">
+              <span class="status-dot"></span>The ingestion bridge also consumes
+              telemetry. This monitor observes MQTT delivery, not backend
+              persistence.
+            </div>
+          </section>
+          <div class="section-title machines-heading" id="machines">
+            <h2>Simulated machines</h2>
+            <span>Discovered from MQTT messages</span>
+          </div>
+          <div class="machines" id="device-cards">
+            <div class="empty">
+              No machines discovered. Start the MQTT broker and simulated
+              devices.
+            </div>
+          </div>
+          <section
+            class="stream-panel"
+            id="stream"
+            aria-label="MQTT telemetry stream"
+          >
+            <div class="stream-heading">
+              <div>
+                <h2>MQTT traffic</h2>
+                <p>Latest 30 telemetry messages, newest first</p>
+              </div>
+              <div class="stream-controls">
+                <select id="filter" aria-label="Filter by machine">
+                  <option value="all">All machines</option></select
+                ><button id="pause" type="button">Ⅱ Pause table</button
+                ><button id="export" type="button">Export JSON</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Received</th>
+                    <th>Machine</th>
+                    <th>Topic / metric</th>
+                    <th>Value</th>
+                    <th>Sequence</th>
+                  </tr>
+                </thead>
+                <tbody id="events">
+                  <tr>
+                    <td colspan="5" class="empty">
+                      Waiting for MQTT telemetry…
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <footer class="stream-footer">
+              <span id="table-status">Listening for incoming telemetry</span
+              ><span>Last 120 readings held in memory</span>
+            </footer>
+          </section>
+          <footer class="page-footer">
+            <span>Simulation backoffice</span
+            ><span>Independent of the application frontend</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
