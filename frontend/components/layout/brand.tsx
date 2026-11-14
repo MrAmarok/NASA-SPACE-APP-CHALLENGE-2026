@@ -1,17 +1,19 @@
-import { Orbit } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
-/** ASTRA logo: hairline mark + wordmark. */
+/** Shared OrVitals branding for the dashboard sidebar and app header. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <span className="flex size-[34px] items-center justify-center rounded-sm border border-line-strong text-accent">
-        <Orbit className="size-[18px]" strokeWidth={1.75} aria-hidden />
-      </span>
-      <span className="flex flex-col">
-        <span className="text-h3 tracking-[0.18em] text-fg">ASTRA</span>
-        <span className="text-label-sm text-fg-3">Crew health monitor</span>
-      </span>
+    <div className={cn("flex min-w-0 flex-col items-start gap-1", className)}>
+      <Image
+        src="/branding/orvitals-logo.png"
+        alt="OrVitals"
+        width={180}
+        height={60}
+        className="h-auto max-w-full"
+        unoptimized
+      />
+      <span className="text-label-sm text-fg-3">Crew health monitor</span>
     </div>
   );
 }

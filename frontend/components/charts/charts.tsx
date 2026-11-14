@@ -84,9 +84,11 @@ export function BarChart({
   className?: string;
   label?: string;
 }) {
+  // Reserve most of the width for bars even when a widget displays 30 nights.
+  const columnGap = `${Math.min(6, 35 / Math.max(1, bars.length - 1))}%`;
   return (
     <div className={cn("w-full", className)} role="img" aria-label={label}>
-      <div className="relative flex items-end gap-[6%]" style={{ height }}>
+      <div className="relative flex items-end" style={{ height, columnGap }}>
         {reference != null && (
           <div
             className="pointer-events-none absolute inset-x-0 border-t border-dashed border-fg-3"
@@ -98,7 +100,7 @@ export function BarChart({
           </div>
         )}
         {bars.map((b, i) => (
-          <div key={i} className="relative flex h-full flex-1 items-end">
+          <div key={i} className="relative flex h-full min-w-0 flex-1 items-end">
             {b.range && (
               <div
                 className="absolute inset-x-0 rounded-sm bg-violet/12"
@@ -121,9 +123,9 @@ export function BarChart({
         ))}
       </div>
       {showLabels && (
-        <div className="mt-2 flex gap-[6%]">
+        <div className="mt-2 flex" style={{ columnGap }}>
           {bars.map((b, i) => (
-            <span key={i} className="flex-1 text-center text-mono-sm text-fg-3">
+            <span key={i} className="min-w-0 flex-1 truncate text-center text-mono-sm text-fg-3">
               {b.label}
             </span>
           ))}

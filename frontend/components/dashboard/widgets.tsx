@@ -1,5 +1,8 @@
+import { PeriodStats } from "./period-stats";
+import { pointsForPeriod } from "@/lib/period";
+import type { SeriesPoint } from "@/lib/types";
 import type { ReactNode } from "react";
-import { BarChart, LineChart, Sparkline, type Bar } from "@/components/charts/charts";
+import { LineChart, Sparkline } from "@/components/charts/charts";
 import { ProgressBar, SegmentScale } from "@/components/ui/progress";
 import { originToLabel } from "@/components/ui/status";
 import type {
@@ -15,7 +18,7 @@ import type {
   getSleepForecast,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDuration, formatDurationLong, formatNumber, formatTime, formatWeekday, relativeTime } from "@/lib/format";
+import { formatDayMonth, formatDuration, formatDurationLong, formatNumber, formatTime, relativeTime } from "@/lib/format";
 import type { DataOrigin, LatestValue, MetricKey, WidgetId } from "@/lib/types";
 import { formatWhen } from "./format";
 import { openRequests, progressLabel, requestLabel, requestTiming } from "./requests";
@@ -30,6 +33,8 @@ import { WIDGET_META } from "./widget-meta";
 type Data<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
 
 export type DashboardWidgetData = {
+  period: "24h" | "7d" | "30d";
+  series: Partial<Record<MetricKey, SeriesPoint[]>>;
   vitals: Data<typeof getLatestVitals>;
   heartRate7d: Data<typeof getHeartRateSeries>;
   /** Short history for the sparklines (last readings, oldest first). */
@@ -96,6 +101,8 @@ function VitalWidget({
   unit,
   history,
   within,
+  points,
+  period,
 }: {
   id: WidgetId;
   title: string;
@@ -103,6 +110,8 @@ function VitalWidget({
   unit: string;
   history: number[] | undefined;
   within: string;
+  points: SeriesPoint[];
+  period: string;
 }) {
   return (
     <WidgetCard icon={WIDGET_META[id].icon} title={title} tag={value ? provenance(value.origin) : "aucune source"}>
@@ -111,6 +120,7 @@ function VitalWidget({
         <MiniTrend values={history} label={`${title}, dernières mesures`} />
       </div>
       <ReferenceContext value={value} within={within} />
+      <PeriodStats points={points} unit={unit} changeUnit={unit === "%" ? "pts" : unit} period={period} />
     </WidgetCard>
   );
 }
@@ -162,7 +172,7 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
 
 /* ---------- Sleep & mind ---------- */
 
-function SleepWidget({ sleep }: { sleep: DashboardWidgetData["sleep"] }) {
+function SleepWidget({ sleep, period }: { sleep: DashboardWidgetData["sleep"]; period: string }) {
   const ref = sleep.stats.referenceMin;
   const week = sleep.nights;
   const last = week.at(-1);
@@ -174,11 +184,14 @@ function SleepWidget({ sleep }: { sleep: DashboardWidgetData["sleep"] }) {
     if (d == null || d >= ref) break;
     streak++;
   }
-  const bars: Bar[] = week.map((n) => ({
-    value: n.durationMin,
-    label: formatWeekday(n.date),
-    tone: n.durationMin != null && n.durationMin < ref ? "caution" : "neutral",
-  }));
+  const averages = week.map((night, i) => {
+    const values = week.slice(Math.max(0, i - 6), i + 1)
+      .map((item) => item.durationMin)
+      .filter((value): value is number => value != null);
+    return { value: night.durationMin == null || !values.length
+      ? null : values.reduce((sum, value) => sum + value, 0) / values.length };
+  });
+  const levels = [ref, ...averages.flatMap((point) => point.value == null ? [] : [point.value])];
   return (
     <WidgetCard
       icon={WIDGET_META.sleep.icon}
@@ -200,15 +213,22 @@ function SleepWidget({ sleep }: { sleep: DashboardWidgetData["sleep"] }) {
           Dans votre durée habituelle
         </WidgetContext>
       )}
-      {/* The bars area stretches with the widget height (BarChart's first child is the bars row). */}
-      <BarChart
-        bars={bars}
-        max={480}
-        reference={ref}
-        height={120}
-        label={`Durée de sommeil des ${week.length} dernières nuits`}
-        className="flex min-h-0 flex-1 flex-col [&>div:first-child]:h-auto! [&>div:first-child]:min-h-0 [&>div:first-child]:flex-1"
-      />
+      <PeriodStats points={week.map((night) => ({ value: night.durationMin }))} unit="min" period={period} />
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <span className="text-caption text-fg-3">Moyenne mobile sur 7 nuits</span>
+        <LineChart
+          points={averages}
+          domain={[Math.max(0, Math.min(...levels) - 30), Math.max(...levels) + 30]}
+          reference={ref}
+          height={120}
+          label={`Moyenne mobile sur 7 nuits, période de ${week.length} nuits. Les premiers points utilisent les nuits disponibles.`}
+          className="min-h-0 flex-1 h-auto!"
+        />
+        <div aria-hidden className="flex justify-between text-mono-sm text-fg-3">
+          <span>{week[0] ? formatDayMonth(week[0].date) : ""}</span>
+          <span>{last ? formatDayMonth(last.date) : ""}</span>
+        </div>
+      </div>
       <div className="flex items-center justify-between gap-3 text-caption [@container(max-height:300px)]:hidden">
         <span className="flex min-w-0 items-center gap-1.5 text-fg-3">
           <span aria-hidden className="w-3 shrink-0 border-t border-dashed border-fg-3" />
@@ -280,11 +300,12 @@ function SleepForecastWidget({
 
 /* ---------- Activity & recovery ---------- */
 
-function ExerciseWidget({ stats }: { stats: DashboardWidgetData["activity"]["stats"] }) {
+function ExerciseWidget({ stats, days, period }: { stats: DashboardWidgetData["activity"]["stats"]; days: DashboardWidgetData["activity"]["days"]; period: string }) {
   const left = Math.max(0, stats.goalMin - stats.todayMin);
   return (
     <WidgetCard icon={WIDGET_META.activity.icon} title="Exercice" tag="calculée">
       <WidgetValue value={stats.todayMin} unit={`/ ${stats.goalMin} min`} />
+      <PeriodStats points={days.map((day) => ({ value: day.minutes }))} unit="min" period={period} />
       <ProgressBar value={stats.todayMin} max={stats.goalMin} label="Exercice du jour" />
       <WidgetContext>{left > 0 ? `Il vous reste ${left} min aujourd’hui` : "Objectif du jour atteint"}</WidgetContext>
     </WidgetCard>
@@ -339,11 +360,12 @@ function HabitatWidget({
   );
 }
 
-function RadiationWidget({ status }: { status: DashboardWidgetData["radiation"]["status"] }) {
+function RadiationWidget({ status, points, period }: { status: DashboardWidgetData["radiation"]["status"]; points: SeriesPoint[]; period: string }) {
   const weak = status.dosimeter.status !== "ok";
   return (
     <WidgetCard icon={WIDGET_META.radiation.icon} title="Radiation" tag="simulée">
       <WidgetValue value={formatNumber(status.cumulativeDoseMGy)} unit="mGy cumulés" />
+      <PeriodStats points={points} unit="mGy" period={period} />
       {weak ? (
         <WidgetContext dot="caution" tone="caution">
           Dosimètre : {status.dosimeter.status === "offline" ? "hors ligne" : "signal faible"}
@@ -389,6 +411,7 @@ function PendingRequestsWidget({ requests }: { requests: DashboardWidgetData["re
 /** All catalog widgets, keyed by id. Only the visible ones end up on the board. */
 export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNode> {
   const hr = latest(d.vitals, "heart_rate");
+  const period = d.period === "24h" ? "24 h" : d.period === "7d" ? "7 jours" : "30 jours";
   return {
     "heart-rate": (
       <VitalWidget
@@ -397,6 +420,8 @@ export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNod
         value={hr}
         unit="bpm"
         history={d.history.heart_rate}
+        points={d.series.heart_rate ?? []}
+        period={period}
         within="Dans votre zone habituelle"
       />
     ),
@@ -407,6 +432,8 @@ export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNod
         value={latest(d.vitals, "spo2")}
         unit="%"
         history={d.history.spo2}
+        points={d.series.spo2 ?? []}
+        period={period}
         within="Normal pour vous"
       />
     ),
@@ -418,17 +445,19 @@ export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNod
         value={latest(d.vitals, "respiratory_rate")}
         unit="/min"
         history={d.history.respiratory_rate}
+        points={d.series.respiratory_rate ?? []}
+        period={period}
         within="Dans votre zone habituelle"
       />
     ),
     "hr-trend-7d": <HeartRateTrendWidget series={d.heartRate7d} />,
-    sleep: <SleepWidget sleep={d.sleep} />,
+    sleep: <SleepWidget sleep={d.sleep} period={period} />,
     mood: <MoodWidget q={d.questionnaires} />,
     "forecast-sleep": <SleepForecastWidget forecast={d.forecast} nights={d.sleep.nights} />,
-    activity: <ExerciseWidget stats={d.activity.stats} />,
+    activity: <ExerciseWidget stats={d.activity.stats} days={d.activity.days} period={period} />,
     hydration: <HydrationWidget day={d.hydration} />,
     habitat: <HabitatWidget env={d.environment} radiation={d.radiation.status} />,
-    radiation: <RadiationWidget status={d.radiation.status} />,
+    radiation: <RadiationWidget status={d.radiation.status} points={pointsForPeriod(d.radiation.cumulative, d.period)} period={period} />,
     "pending-requests": <PendingRequestsWidget requests={d.requests} />,
   };
 }

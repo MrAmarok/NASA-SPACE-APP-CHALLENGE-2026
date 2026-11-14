@@ -16,7 +16,7 @@ import { getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForeca
 import { formatDuration, formatDurationLong, formatTime, untilTime } from "@/lib/format";
 import type { PersonalReference, SleepNight } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Sommeil & Mental — ASTRA" };
+export const metadata: Metadata = { title: "Sommeil & Mental — OrVitals" };
 
 const NIGHTS_ANCHOR = "nuits";
 

@@ -70,7 +70,7 @@ export function WidgetValue({
     <div className={cn("flex min-w-0 items-baseline gap-1.5 whitespace-nowrap", className)}>
       <span
         className={cn(
-          "text-value-xl",
+          "widget-value text-value-xl",
           value == null || tone === "muted" ? "text-fg-3" : tone === "caution" ? "text-caution" : tone === "dim" ? "text-fg-2" : "text-fg",
         )}
       >

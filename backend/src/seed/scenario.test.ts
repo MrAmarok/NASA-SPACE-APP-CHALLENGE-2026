@@ -5,6 +5,8 @@ import {
   buildScenario,
   CREW,
   heartRateSlots,
+  historyStart,
+  ENV_CHANNELS,
   MOCK_NOW,
   scenarioClock,
   SEED_ANONYMOUS_ID,
@@ -37,8 +39,8 @@ describe("buildScenario", () => {
         expect(of(code, "measurement.aggregate", metric)).toHaveLength(56);
       }
       const nights = of(code, "measurement", "sleep_duration");
-      expect(nights).toHaveLength(14);
-      expect(new Set(nights.map((row) => props(row).wakeAt)).size).toBe(14);
+      expect(nights.length).toBeGreaterThanOrEqual(150);
+      expect(new Set(nights.map((row) => props(row).wakeAt)).size).toBe(nights.length);
       for (const row of nights) {
         expect(Date.parse(String(props(row).wakeAt)) - Date.parse(String(props(row).bedAt))).toBe(row.value! * MINUTE_MS);
       }
@@ -103,7 +105,8 @@ describe("buildScenario", () => {
   });
 
   test("14 nights with the mock statistics", () => {
-    const nights = of("AX-01", "measurement", "sleep_duration");
+    const nights = of("AX-01", "measurement", "sleep_duration")
+      .filter((row) => !props(row).historicalDemo);
     expect(nights.map((row) => row.value)).toEqual(SLEEP_NIGHTS_MIN);
     const values = SLEEP_NIGHTS_MIN;
     expect(Math.round(values.reduce((a, b) => a + b) / values.length)).toBe(379);
@@ -146,5 +149,34 @@ describe("buildScenario", () => {
     const partial = buildScenario({ now, userIds: { "AX-01": "user-AX-01" } });
     expect(partial.rows.some((row) => row.userId && row.userId !== "user-AX-01")).toBe(false);
     expect(partial.rows.filter((row) => row.name === "crew.status")).toHaveLength(1);
+  });
+
+  test("five calendar months are clamped at month ends", () => {
+    expect(historyStart(new Date("2026-07-31T12:00:00Z")).toISOString()).toBe("2026-02-28T12:00:00.000Z");
+  });
+
+  test("sleep and shared environment histories cover five months without duplicate samples", () => {
+    const start = historyStart(scenario.anchor).getTime();
+    for (const { code } of CREW) {
+      const times = of(code, "measurement", "sleep_duration")
+        .map((row) => (row.occurredAt as Date).getTime()).sort((a, b) => a - b);
+      expect(times[0]).toBeGreaterThanOrEqual(start);
+      expect(times[0] - start).toBeLessThan(DAY_MS);
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i] - times[i - 1]).toBeGreaterThan(23 * HOUR_MS);
+        expect(times[i] - times[i - 1]).toBeLessThan(25 * HOUR_MS);
+      }
+    }
+    for (const channel of ENV_CHANNELS) {
+      const rows = scenario.rows.filter((row) => row.name === "measurement"
+        && row.metric === channel.metric && props(row).module === channel.module
+        && props(row).quality === "valid");
+      const times = rows.map((row) => (row.occurredAt as Date).getTime()).sort((a, b) => a - b);
+      expect(times[0]).toBeGreaterThanOrEqual(start);
+      expect(times[0] - start).toBeLessThan(15 * MINUTE_MS);
+      expect(rows.every((row) => row.userId === null && row.missionId === "luna-7")).toBe(true);
+      expect(new Set(times).size).toBe(times.length);
+      for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBe(15 * MINUTE_MS);
+    }
   });
 });

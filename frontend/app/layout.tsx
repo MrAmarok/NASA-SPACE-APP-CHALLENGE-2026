@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ASTRA — Crew Health Monitor",
+  title: "OrVitals — Crew Health Monitor",
   description: "Suivi de santé de l'équipage — Mission LUNA-7",
 };
 

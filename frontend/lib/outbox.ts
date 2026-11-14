@@ -712,7 +712,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 /* Senders: one per kind, all through the BFF                                                  */
 /* ------------------------------------------------------------------------------------------ */
 
-export const DASHBOARD_NAME = "ASTRA — personnel";
+export const DASHBOARD_NAME = "OrVitals — personnel";
 /** Fired after a dashboard layout was written (or the server copy won a conflict). */
 export const DASHBOARD_SYNCED_EVENT = "astra:dashboard-synced";
 export type DashboardSyncedDetail = { astronautId?: string; dashboard: ApiDashboard; kept: "local" | "server" };
