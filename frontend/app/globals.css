@@ -1,26 +1,172 @@
 @import "tailwindcss";
 
+/*
+ * ASTRA design tokens — Figma "ASTRA Tokens" collection, mode "Simple" (V2).
+ * Page: 🌱 Dashboard UI — V2 simple.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #111216;
+  --surface: #1a1b20;
+  --surface-2: #212329;
+  --surface-3: #2b2d34;
+
+  --line-subtle: #25272d;
+  --line: #30333a;
+  --line-strong: #464a53;
+
+  --fg: #f3f4f6;
+  --fg-2: #b6bac2;
+  --fg-3: #80858f;
+  --on-accent: #06141a;
+
+  --accent: #4cc3e6;
+  --violet: #9d90ff;
+  --nominal: #4cc38a;
+  --caution: #f2b33d;
+  --critical: #f0616d;
+
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line-subtle: var(--line-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-on-accent: var(--on-accent);
+  --color-accent: var(--accent);
+  --color-violet: var(--violet);
+  --color-nominal: var(--nominal);
+  --color-caution: var(--caution);
+  --color-critical: var(--critical);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Text styles — mirror the Figma text styles (Geist / Geist Mono). */
+@utility text-display {
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+@utility text-h1 {
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+@utility text-h2 {
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+@utility text-h3 {
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -0.005em;
+  font-weight: 600;
+}
+@utility text-body {
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 400;
+}
+@utility text-body-strong {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+@utility text-body-sm {
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 400;
+}
+@utility text-caption {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+@utility text-caption-strong {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+@utility text-label {
+  font-family: var(--font-geist-mono);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+@utility text-label-sm {
+  font-family: var(--font-geist-mono);
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+/* Big numbers use Geist Sans with tabular figures: Geist Mono renders the French
+   decimal comma full-width ("2 , 9"). */
+@utility text-value-xl {
+  font-family: var(--font-geist-sans);
+  font-size: 40px;
+  line-height: 44px;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-value-lg {
+  font-family: var(--font-geist-sans);
+  font-size: 28px;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-value {
+  font-family: var(--font-geist-sans);
+  font-size: 20px;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-mono {
+  font-family: var(--font-geist-mono);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-mono-sm {
+  font-family: var(--font-geist-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
