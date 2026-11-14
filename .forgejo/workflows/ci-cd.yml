@@ -61,6 +61,7 @@ jobs:
           curl --fail --silent --show-error --location \
             "https://download.docker.com/linux/static/stable/x86_64/docker-${version}.tgz" |
             tar -xz --strip-components=1 -C "$install_dir" docker/docker
+          export PATH="$install_dir:$PATH"
           echo "$install_dir" >> "$GITHUB_PATH"
           docker version
           docker info
