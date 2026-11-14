@@ -1,0 +1,1 @@
+ALTER TABLE "telemetry_event" ALTER COLUMN "occurred_at" SET NOT NULL;

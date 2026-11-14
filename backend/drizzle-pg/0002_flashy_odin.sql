@@ -1,0 +1,1 @@
+-- The composite primary key is defined in the initial migration for TimescaleDB.
