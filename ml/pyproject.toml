@@ -8,4 +8,13 @@ dependencies = [
   "onnx>=1.17,<2",
   "onnxruntime>=1.20,<2",
   "skl2onnx>=1.18,<2",
+  "torch>=2.9,<2.10",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }

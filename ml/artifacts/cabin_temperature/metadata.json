@@ -1,80 +1,137 @@
 {
-  "schema_version": 1,
-  "versions": {
-    "numpy": "2.5.4",
-    "scikit-learn": "1.9.1",
-    "onnx": "1.23.2",
-    "onnxruntime": "1.32.0",
-    "skl2onnx": "1.20.0"
-  },
+  "schema_version": 2,
   "metric": "cabin_temperature",
   "unit": "C",
+  "baseline": 21.8,
+  "amplitude": 0.8,
   "cadence_seconds": 3,
   "window": 60,
   "horizon": 10,
   "feature_order": "oldest_to_newest",
-  "input_name": "X",
+  "input_dtype": "float32",
+  "input_name": "history",
   "input_shape": [
     null,
     60
   ],
-  "input_dtype": "float32",
-  "output_name": "variable",
+  "output_name": "forecast",
   "output_shape": [
     null,
     10
   ],
-  "residual_thresholds": [
-    0.05595840513706207,
-    0.058400269597768784,
-    0.06076247990131378,
-    0.06244872882962227,
-    0.06653701514005661,
-    0.0693235769867897,
-    0.0716206356883049,
-    0.07538185268640518,
-    0.07843200862407684,
-    0.082198865711689
-  ],
-  "threshold_quantile": 0.99,
-  "alert_rule": "absolute one-step residual exceeds first threshold",
-  "sha256": "e9c5ed766c49d8f4fa406c38c430ce2c08c29eed37e8348b955fde8851a66fe0",
+  "sha256": "20939a9830825b89039bafd850798de80972b59b9173ea8d6856668cd1caea69",
+  "model_family": "temporal_cnn",
+  "interval": {
+    "nominal_coverage": 0.9,
+    "absolute_bounds": [
+      0.04711341857910156,
+      0.05074119567871094,
+      0.05518341064453125,
+      0.06170463562011719,
+      0.06851005554199219,
+      0.0769500732421875,
+      0.0852203369140625,
+      0.09582901000976562,
+      0.10906028747558594,
+      0.12294197082519531
+    ],
+    "method": "split calibration absolute errors with finite-sample rank; dependent windows"
+  },
+  "anomaly": {
+    "residual_scale": 0.06872472912073135,
+    "isolation_scale": 0.5803199122888579,
+    "flatline_tolerance": 0.0001,
+    "persistence": 3,
+    "immediate_multiplier": 2.5,
+    "threshold": 1.0934107917547224,
+    "feature_order": [
+      "level",
+      "last_delta",
+      "short_std",
+      "short_range",
+      "slope",
+      "mean_absolute_delta",
+      "long_std",
+      "residual"
+    ],
+    "input_name": "X",
+    "score_output_name": "score_samples",
+    "sha256": "8da53da2a34a5799ac6efe9ddbbc22cd1e1299ab74786fb83cb8dac00317c9b1"
+  },
   "dataset": {
-    "kind": "synthetic_sinusoid_with_uniform_noise",
-    "samples_per_run": 2400,
-    "train_seeds": [
+    "kind": "modulated_harmonic_and_changing_level_synthetic_runs",
+    "seeds": [
       10,
       11,
       12,
       13,
       14,
-      15
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
     ],
-    "calibration_seeds": [
-      30,
-      31,
-      32
-    ],
-    "test_seeds": [
-      50,
-      51,
-      52
+    "samples_per_run": 4800,
+    "chronological_fractions": {
+      "train": [
+        0,
+        0.5
+      ],
+      "validation": [
+        0.5,
+        0.65
+      ],
+      "calibration": [
+        0.65,
+        0.8
+      ],
+      "test": [
+        0.8,
+        1
+      ]
+    },
+    "stress_seeds": [
+      200,
+      201,
+      202,
+      203,
+      204,
+      205
     ],
     "fault_seeds": [
       900,
       901,
       902,
       903,
-      904
+      904,
+      905,
+      906,
+      907
+    ],
+    "faults": [
+      "spike",
+      "offset",
+      "drift",
+      "stuck",
+      "noise",
+      "oscillation"
     ]
   },
-  "opsets": {
-    "ai.onnx.ml": 1,
-    "ai.onnx": 18
+  "versions": {
+    "numpy": "2.5.4",
+    "scikit-learn": "1.9.1",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "skl2onnx": "1.20.0",
+    "torch": "2.9.1+cu128"
   },
   "limitations": [
-    "Synthetic data only; no real telemetry validation.",
-    "Residual alerts can miss persistent predictable faults.",
-    "No approved operational limits or false-alert budget."
+    "Synthetic data only",
+    "No guaranteed coverage under temporal dependence or drift",
+    "No operational alert budget approved",
+    "Independent metrics; no cross-sensor diagnosis"
   ]
 }
