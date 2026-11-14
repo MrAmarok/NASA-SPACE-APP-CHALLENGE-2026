@@ -8,7 +8,7 @@ import "server-only";
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
 
 /** Base URL of the mission server (Elysia backend). */
-export const API_URL = trimSlash(process.env.ASTRA_API_URL || "http://localhost:3000");
+export const API_URL = trimSlash(process.env.ASTRA_API_URL || "http://localhost:3001");
 
 /** Mission shown on the crew screen and used by the /missions/:missionId routes. */
 export const MISSION_ID = process.env.ASTRA_MISSION_ID || "luna-7";

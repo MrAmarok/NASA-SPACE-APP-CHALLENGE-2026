@@ -32,7 +32,7 @@ function positive(raw: string | undefined, fallback: number): number {
 
 export function configFromEnv(env: Record<string, string | undefined> = process.env): BffConfig {
   return {
-    apiUrl: (env.ASTRA_API_URL || "http://localhost:3000").replace(/\/+$/, ""),
+    apiUrl: (env.ASTRA_API_URL || "http://localhost:3001").replace(/\/+$/, ""),
     sessionCookie: SESSION_COOKIE,
     timeoutMs: positive(env.ASTRA_PROXY_TIMEOUT_MS, 15_000),
     longTimeoutMs: positive(env.ASTRA_PROXY_UPLOAD_TIMEOUT_MS, 120_000),

@@ -1,18 +1,18 @@
 # Mission Monitoring API
 
-The backend runs on `http://localhost:3000` during development.
+The backend runs on `http://localhost:3001` during development.
 
 Interactive documentation is available at:
 
-- Scalar UI: `http://localhost:3000/docs`
-- OpenAPI JSON: `http://localhost:3000/docs/json`
+- Scalar UI: `http://localhost:3001/docs`
+- OpenAPI JSON: `http://localhost:3001/docs/json`
 
 ## Authentication
 
 Register a user and keep the returned session token:
 
 ```bash
-curl -X POST http://localhost:3000/auth/register \
+curl -X POST http://localhost:3001/auth/register \
   -H 'content-type: application/json' \
   -d '{
     "email":"ada@example.com",
@@ -25,14 +25,14 @@ curl -X POST http://localhost:3000/auth/register \
 Send the token on authenticated requests:
 
 ```bash
-curl http://localhost:3000/me \
+curl http://localhost:3001/me \
   -H "authorization: Bearer $TOKEN"
 ```
 
 Existing users can obtain a new session token with:
 
 ```bash
-curl -X POST http://localhost:3000/auth/login \
+curl -X POST http://localhost:3001/auth/login \
   -H 'content-type: application/json' \
   -d '{
     "email":"ada@example.com",
@@ -50,14 +50,14 @@ Authenticated routes return `401` when the token is missing or expired.
 Get the current user's preferences:
 
 ```bash
-curl http://localhost:3000/preferences \
+curl http://localhost:3001/preferences \
   -H "authorization: Bearer $TOKEN"
 ```
 
 Update display and dashboard preferences:
 
 ```bash
-curl -X PATCH http://localhost:3000/preferences \
+curl -X PATCH http://localhost:3001/preferences \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{
@@ -77,14 +77,14 @@ arbitrary `settings` object.
 List dashboards owned by the current user:
 
 ```bash
-curl http://localhost:3000/dashboards \
+curl http://localhost:3001/dashboards \
   -H "authorization: Bearer $TOKEN"
 ```
 
 Create a dashboard with a modular graph widget:
 
 ```bash
-curl -X POST http://localhost:3000/dashboards \
+curl -X POST http://localhost:3001/dashboards \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{
@@ -106,7 +106,7 @@ curl -X POST http://localhost:3000/dashboards \
 Replace a dashboard:
 
 ```bash
-curl -X PUT http://localhost:3000/dashboards/DASHBOARD_ID \
+curl -X PUT http://localhost:3001/dashboards/DASHBOARD_ID \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{
@@ -169,7 +169,7 @@ Unauthenticated clients can submit telemetry using a stable,
 client-generated `anonymousId` and a valid ingestion API key:
 
 ```bash
-curl -X POST http://localhost:3000/telemetry \
+curl -X POST http://localhost:3001/telemetry \
   -H 'content-type: application/json' \
   -H "X-API-Key: $INGESTION_API_KEY" \
   -d '{
@@ -191,7 +191,7 @@ curl -X POST http://localhost:3000/telemetry \
 Dashboard clients can record interaction telemetry without an ingestion key:
 
 ```bash
-curl -X POST http://localhost:3000/telemetry/events \
+curl -X POST http://localhost:3001/telemetry/events \
   -H 'content-type: application/json' \
   -d '{
     "anonymousId": "browser-visitor-123",
@@ -208,7 +208,7 @@ both the anonymous visitor and the authenticated user.
 Connect to:
 
 ```text
-ws://localhost:3000/events
+ws://localhost:3001/events
 ```
 
 The server first sends:
@@ -292,16 +292,27 @@ updates.
 ## Health observations
 
 Health observations are stored separately from generic application telemetry.
-They require either a Bearer session belonging to the astronaut or an API key
-owned by that astronaut. Each observation must include a client-generated
+They require either a Bearer session belonging to the astronaut or an ingestion
+API key (`X-API-Key`). Each observation must include a client-generated
 `idempotencyKey`; retries with the same key are ignored by the worker.
 
+- With a Bearer session, observations are always attributed to the signed-in
+  astronaut (`astronautId`, if sent, must be their user id or crew code).
+- With an ingestion key (station gateway, MQTT bridge, simulated devices),
+  `astronautId` may be any crew member of `missionId`, by user id or crew code
+  (`"AX-01"`); otherwise the request is rejected with `403`. Without
+  `astronautId`, the key owner is used.
+- Once persisted, each observation is also mirrored into `telemetry_event` as a
+  personal reading (`name: "metric"`, `properties.deviceId`, quality `ok` →
+  `valid`), so it appears in the `/me/*` interface routes, updates the device's
+  `lastSeenAt` and emits `measurement.created` on `/events`.
+
 ```bash
-curl -X POST http://localhost:3000/health-observations \
+curl -X POST http://localhost:3001/health-observations \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{
-    "missionId": "apollo-1",
+    "missionId": "luna-7",
     "metric": "heart_rate",
     "value": 72,
     "unit": "bpm",
@@ -362,7 +373,7 @@ additive. Device pairing (`POST /me/devices/pair`) still answers `501`.
   pending/overdue requests, and returns both lists.
 
 ```bash
-curl -X POST http://localhost:3000/alerts/al-sleep-ax01/escalate \
+curl -X POST http://localhost:3001/alerts/al-sleep-ax01/escalate \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"message":"Je dors mal depuis 5 nuits"}'
 ```
@@ -436,7 +447,7 @@ curl -X POST http://localhost:3000/alerts/al-sleep-ax01/escalate \
   `duplicate: true`.
 
 ```bash
-curl -X POST http://localhost:3000/me/medical-records \
+curl -X POST http://localhost:3001/me/medical-records \
   -H "authorization: Bearer $TOKEN" \
   -F "file=@bilan.pdf;type=application/pdf" -F type=lab \
   -F "title=Bilan martial" -F performedAt=2026-11-12T08:00:00Z \

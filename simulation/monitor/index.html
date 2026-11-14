@@ -86,7 +86,7 @@
               <div class="flow-step">
                 <div class="flow-node">
                   <span>▤</span><strong>Simulated machines</strong
-                  ><small>Independent device processes</small>
+                  ><small>One MQTT client per device</small>
                 </div>
                 <div class="flow-link">→</div>
               </div>
@@ -112,12 +112,14 @@
           </section>
           <div class="section-title machines-heading" id="machines">
             <h2>Simulated machines</h2>
-            <span>Discovered from MQTT messages</span>
+            <span>Grouped by crew member and habitat module</span>
           </div>
-          <div class="machines" id="device-cards">
-            <div class="empty">
-              No machines discovered. Start the MQTT broker and simulated
-              devices.
+          <div class="device-groups" id="device-cards">
+            <div class="machines">
+              <div class="empty">
+                No machines discovered. Start the MQTT broker and the simulated
+                fleet.
+              </div>
             </div>
           </div>
           <section
@@ -159,7 +161,7 @@
             </div>
             <footer class="stream-footer">
               <span id="table-status">Listening for incoming telemetry</span
-              ><span>Last 120 readings held in memory</span>
+              ><span>Last 150 readings held in memory</span>
             </footer>
           </section>
           <footer class="page-footer">

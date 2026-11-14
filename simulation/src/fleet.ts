@@ -1,14 +1,34 @@
-import { profiles } from "./telemetry";
+/**
+ * The whole station fleet (LUNA-7 by default) in one process: 4 wearables per crew member plus the
+ * habitat sensors, each with its own MQTT connection and retained status.
+ */
+import { fleetCatalogue, fleetOptionsFromEnv } from "./catalogue";
+import { startDevice } from "./device";
 
-// Keep the three existing devices in their independent Compose containers.
-const children = Object.keys(profiles)
-  .filter((profile) => !["oxygen", "temperature", "battery"].includes(profile))
-  .map((profile) => Bun.spawn([process.execPath, "run", "src/device.ts"], {
-    env: { ...process.env, DEVICE_PROFILE: profile, DEVICE_ID: `${profile}-01` },
-    stdout: "inherit", stderr: "inherit",
-  }));
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => children.forEach((child) => child.kill(signal)));
+const options = fleetOptionsFromEnv(process.env);
+const mqttUrl = process.env.MQTT_URL ?? "mqtt://localhost:1883";
+const catalogue = fleetCatalogue(options);
+
+console.log(`Station fleet: ${catalogue.length} devices on mission ${options.missionId}, crew ${options.crew.join(", ")}`);
+for (const spec of catalogue) {
+  const owner = spec.astronautId ?? spec.module;
+  const metrics = spec.channels.map((channel) => channel.metric).concat(spec.kind === "dosimeter" ? ["radiation_dose_cumulative"] : []);
+  console.log(`  ${spec.id.padEnd(10)} ${owner?.padEnd(10)} every ${spec.intervalMs / 1000} s: ${metrics.join(", ")}${spec.signal ? ` (${spec.signal} signal)` : ""}`);
 }
-const codes = await Promise.all(children.map((child) => child.exited));
-process.exit(codes.some((code) => code !== 0) ? 1 : 0);
+
+const devices = catalogue.map((spec) =>
+  startDevice(spec, {
+    missionId: options.missionId,
+    mqttUrl,
+    // Real devices are not synchronised: stagger the first readings.
+    initialDelayMs: Math.random() * Math.min(spec.intervalMs, 3000),
+    log: console.log,
+  }),
+);
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, async () => {
+    await Promise.all(devices.map((device) => device.stop()));
+    process.exit(0);
+  });
+}

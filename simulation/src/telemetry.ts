@@ -1,77 +1,188 @@
-export const healthProfiles = {
-  heart_rate: { unit: "bpm", baseline: 72, amplitude: 6 },
-  respiratory_rate: { unit: "/min", baseline: 16, amplitude: 2 },
-  spo2: { unit: "%", baseline: 98, amplitude: 1 },
-  blood_pressure: { unit: "mmHg", baseline: 118, amplitude: 5 },
-  body_temperature: { unit: "°C", baseline: 36.7, amplitude: 0.2 },
-  sleep_duration: { unit: "min", baseline: 420, amplitude: 30 },
-  sleep_quality: { unit: "1–5", baseline: 3, amplitude: 1 },
-  fatigue: { unit: "1–5", baseline: 3, amplitude: 1 },
-  mood: { unit: "1–5", baseline: 3, amplitude: 1 },
-  stress: { unit: "1–5", baseline: 3, amplitude: 1 },
-  exercise_duration: { unit: "min", baseline: 45, amplitude: 10 },
-  perceived_exertion: { unit: "1–10", baseline: 5, amplitude: 2 },
-  recovery_hr_1min: { unit: "bpm", baseline: 24, amplitude: 4 },
-  hydration: { unit: "mL", baseline: 250, amplitude: 0 },
-  body_mass: { unit: "kg", baseline: 68.4, amplitude: 0.3 },
-  radiation_dose_cumulative: { unit: "mGy", baseline: 0, amplitude: 0 },
-  radiation_dose_rate: { unit: "µGy/h", baseline: 9.1, amplitude: 0.5 },
-} as const;
+/**
+ * Wire format shared by the simulated devices, the ingestion bridge and the
+ * monitor: device specifications, value sampling, MQTT readings and the
+ * backend ingestion contract.
+ */
 
-const personalProfiles = Object.fromEntries(
-  Object.entries(healthProfiles).map(([metric, sensor]) => [metric, { ...sensor, metric, interval: 5000 }]),
-) as Record<keyof typeof healthProfiles, { metric: string; unit: string; baseline: number; amplitude: number; interval: number }>;
+export const DEVICE_KINDS = ["watch", "vest", "oximeter", "dosimeter", "env_sensor"] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
 
-export const profiles = {
-  oxygen: { metric: "oxygen_pressure", unit: "kPa", baseline: 91.4, amplitude: 1.2, interval: 2000 },
-  temperature: { metric: "cabin_temperature", unit: "°C", baseline: 21.8, amplitude: 0.8, interval: 3000 },
-  battery: { metric: "battery_charge", unit: "%", baseline: 85, amplitude: 5, interval: 5000 },
-  co2: { metric: "co2", unit: "mmHg", baseline: 2.9, amplitude: 0.2, interval: 3000 },
-  o2_partial_pressure: { metric: "o2_partial_pressure", unit: "kPa", baseline: 21.2, amplitude: 0.3, interval: 3000 },
-  cabin_pressure: { metric: "cabin_pressure", unit: "kPa", baseline: 101.3, amplitude: 0.5, interval: 3000 },
-  humidity: { metric: "humidity", unit: "%", baseline: 45, amplitude: 3, interval: 3000 },
-  ambient_radiation_rate: { metric: "ambient_radiation_rate", unit: "µGy/h", baseline: 14.6, amplitude: 1, interval: 5000 },
-  ...personalProfiles,
-} as const;
+/** One sensor channel: a slow sinusoidal drift around `baseline` plus jitter. */
+export type Channel = {
+  metric: string;
+  unit: string;
+  baseline: number;
+  /** Amplitude of the slow drift (period of 6–20 min, per device and metric). */
+  drift: number;
+  /** Uniform jitter amplitude (±) added to each sample. */
+  noise: number;
+  /** Decimal places sent on the wire (0 for integer vitals). */
+  digits: number;
+  min?: number;
+  max?: number;
+};
 
-export type Profile = keyof typeof profiles;
+export type DeviceSpec = {
+  id: string;
+  kind: DeviceKind;
+  /** Source label shown by the app, as in the seeded scenario. */
+  label: string;
+  intervalMs: number;
+  channels: Channel[];
+  /** Crew code (AX-0n) of a wearable's wearer. */
+  astronautId?: string;
+  /** Habitat module of an environment sensor. */
+  module?: string;
+  /** Dosimeters: mission dose already received when the device starts (mGy). */
+  startDoseMGy?: number;
+  signal?: "weak";
+};
 
-export function reading(deviceId: string, missionId: string, profile: Profile, sequence: number) {
-  const sensor = profiles[profile];
-  const rawValue = sensor.baseline + Math.sin(sequence / 20) * sensor.amplitude + (Math.random() - 0.5) * sensor.amplitude * 0.1;
-  const value = ["sleep_quality", "fatigue", "mood", "stress", "perceived_exertion"].includes(profile)
-    ? Math.round(rawValue) : Number(rawValue.toFixed(3));
+export type Reading = {
+  anonymousId: string;
+  name: "metric";
+  missionId: string;
+  source: string;
+  metric: string;
+  value: number;
+  unit: string;
+  sequence: number;
+  timestamp: string;
+  properties: Record<string, unknown>;
+};
+
+export type Sample = { metric: string; unit: string; value: number };
+
+const HOUR_MS = 3_600_000;
+
+export const round = (value: number, digits: number) => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+};
+
+const hash = (text: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+
+/**
+ * Samples a channel `elapsedMs` after the device started. The drift starts at
+ * zero, so the first readings continue the seeded latest values (`baseline`).
+ */
+export function sampleChannel(channel: Channel, key: string, elapsedMs: number, random: () => number = Math.random) {
+  const periodMs = (6 + (hash(key) % 15)) * 60_000;
+  const drift = channel.drift * Math.sin((2 * Math.PI * elapsedMs) / periodMs);
+  const noise = (random() * 2 - 1) * channel.noise;
+  const value = Math.min(channel.max ?? Infinity, Math.max(channel.min ?? -Infinity, channel.baseline + drift + noise));
+  return round(value, channel.digits);
+}
+
+/** Properties carried by every reading of a device. */
+export function deviceProperties(spec: DeviceSpec): Record<string, unknown> {
   return {
-    anonymousId: deviceId,
+    deviceId: spec.id,
+    kind: spec.kind,
+    sourceLabel: spec.label,
+    origin: "simulated_device",
+    simulated: true,
+    quality: "valid",
+    ...(spec.astronautId ? { astronautId: spec.astronautId, observationType: "health" } : {}),
+    ...(spec.module ? { module: spec.module } : {}),
+    ...(spec.signal ? { signal: spec.signal } : {}),
+  };
+}
+
+export function reading(
+  spec: DeviceSpec,
+  missionId: string,
+  sample: Sample,
+  sequence: number,
+  timestamp = new Date().toISOString(),
+): Reading {
+  return {
+    anonymousId: spec.id,
     name: "metric",
     missionId,
-    source: deviceId,
-    metric: sensor.metric,
-    value: profile === "radiation_dose_cumulative" ? Number((sequence * sensor.interval / 3600000 * 9.1 / 1000).toFixed(9)) : value,
-    unit: sensor.unit,
+    source: spec.id,
+    metric: sample.metric,
+    value: sample.value,
+    unit: sample.unit,
     sequence,
-    timestamp: new Date().toISOString(),
-    properties: {
-      simulated: true, origin: "simulated_device", quality: "valid",
-      ...(profile in healthProfiles ? { observationType: "health" } : { module: "habitat" }),
-      ...(profile === "blood_pressure" ? { components: { systolic: value, diastolic: Number((value * 76 / 118).toFixed(1)) } } : {}),
+    timestamp,
+    properties: deviceProperties(spec),
+  };
+}
+
+/**
+ * Stateful generator for one device. Each call to `next` returns one reading
+ * per metric (a dosimeter adds its cumulative dose to the dose rate). The
+ * sequence counts messages, so it is unique per device until a restart.
+ */
+export function createSimulator(spec: DeviceSpec, options: { startedAt?: number; random?: () => number } = {}) {
+  const startedAt = options.startedAt ?? Date.now();
+  const random = options.random ?? Math.random;
+  let sequence = 0;
+  let doseMGy = spec.startDoseMGy ?? 0;
+  let doseAt = startedAt;
+  return {
+    get sequence() {
+      return sequence;
+    },
+    next(missionId: string, now = Date.now()): Reading[] {
+      const samples: Sample[] = spec.channels.map((channel) => ({
+        metric: channel.metric,
+        unit: channel.unit,
+        value: sampleChannel(channel, `${spec.id}:${channel.metric}`, now - startedAt, random),
+      }));
+      if (spec.kind === "dosimeter") {
+        // The dosimeter integrates continuously, including between rare packets.
+        const rate = samples.find((sample) => sample.metric === "radiation_dose_rate")?.value ?? 0;
+        doseMGy += (rate / 1000) * (Math.max(0, now - doseAt) / HOUR_MS);
+        doseAt = now;
+        samples.push({ metric: "radiation_dose_cumulative", unit: "mGy", value: round(doseMGy, 4) });
+      }
+      const timestamp = new Date(now).toISOString();
+      return samples.map((sample) => reading(spec, missionId, sample, sequence++, timestamp));
     },
   };
 }
 
-export function parseReading(topic: string, payload: string) {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Validates a telemetry message against its topic. Throws on any mismatch. */
+export function parseReading(topic: string, payload: string): Reading {
   const parts = topic.split("/");
-  if (parts.length !== 5 || parts[0] !== "missions" || parts[2] !== "devices" || parts[4] !== "telemetry") throw new Error("Invalid telemetry topic");
-  const data = JSON.parse(payload);
-  if (!data || typeof data !== "object" ||
+  if (parts.length !== 5 || parts[0] !== "missions" || parts[2] !== "devices" || parts[4] !== "telemetry") {
+    throw new Error("Invalid telemetry topic");
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(payload);
+  } catch {
+    throw new Error("Invalid telemetry JSON");
+  }
+  if (!isRecord(data)) throw new Error("Invalid telemetry reading");
+  const properties = data.properties ?? {};
+  if (
     data.missionId !== parts[1] || data.source !== parts[3] || data.anonymousId !== parts[3] ||
     data.name !== "metric" || typeof data.metric !== "string" || !data.metric.length ||
-    typeof data.unit !== "string" || typeof data.value !== "number" || !Number.isFinite(data.value) ||
-    !Number.isInteger(data.sequence) || data.sequence < 0 ||
-    typeof data.timestamp !== "string" || !Number.isFinite(Date.parse(data.timestamp))) {
+    typeof data.unit !== "string" || !data.unit.length ||
+    typeof data.value !== "number" || !Number.isFinite(data.value) ||
+    !Number.isInteger(data.sequence) || (data.sequence as number) < 0 ||
+    typeof data.timestamp !== "string" || !Number.isFinite(Date.parse(data.timestamp)) ||
+    !isRecord(properties) ||
+    (properties.deviceId !== undefined && properties.deviceId !== parts[3]) ||
+    (properties.observationType === "health" &&
+      (typeof properties.astronautId !== "string" || !properties.astronautId.length))
+  ) {
     throw new Error("Invalid telemetry reading");
   }
-  return data;
+  return { ...data, properties } as Reading;
 }
 
 export function topicPart(value: string) {
@@ -79,16 +190,61 @@ export function topicPart(value: string) {
   return value;
 }
 
-export function ingestionRequest(data: ReturnType<typeof reading>) {
-  if (!("observationType" in data.properties) || data.properties.observationType !== "health") return { path: "/telemetry", body: data };
+export type HealthObservationBody = {
+  astronautId: string;
+  missionId: string;
+  metric: string;
+  value: number;
+  unit: string;
+  measuredAt: string;
+  source: "simulated_device";
+  synthetic: true;
+  quality: string;
+  deviceId: string;
+  sequence: number;
+  idempotencyKey: string;
+  provenance: Record<string, unknown>;
+};
+
+export type IngestionRequest =
+  | { path: "/telemetry"; body: Reading }
+  | { path: "/health-observations"; body: HealthObservationBody };
+
+/**
+ * Health readings (wearables) become personal observations of the tagged crew
+ * member; environment readings stay mission telemetry.
+ */
+export function ingestionRequest(data: Reading): IngestionRequest {
+  const properties = data.properties;
+  if (properties.observationType !== "health") return { path: "/telemetry", body: data };
   return {
     path: "/health-observations",
     body: {
-      missionId: data.missionId, metric: data.metric, value: data.value, unit: data.unit,
-      measuredAt: data.timestamp, source: "simulated_device", synthetic: true,
-      quality: "valid", deviceId: data.source, sequence: data.sequence,
-      idempotencyKey: `${data.missionId}:${data.source}:${data.timestamp}:${data.sequence}`,
-      provenance: data.properties,
+      astronautId: String(properties.astronautId),
+      missionId: data.missionId,
+      metric: data.metric,
+      value: data.value,
+      unit: data.unit,
+      measuredAt: data.timestamp,
+      source: "simulated_device",
+      synthetic: true,
+      quality: typeof properties.quality === "string" ? properties.quality : "valid",
+      deviceId: data.source,
+      sequence: data.sequence,
+      // The metric keeps the dosimeter's two messages of one packet distinct.
+      idempotencyKey: `${data.missionId}:${data.source}:${data.metric}:${data.timestamp}:${data.sequence}`,
+      provenance: properties,
     },
   };
+}
+
+/**
+ * What the bridge does with an API response: retry outages and fixable
+ * configuration errors, drop readings the API will never accept so one bad
+ * message cannot stall the ordered MQTT session.
+ */
+export function deliveryOutcome(status: number): "delivered" | "retry" | "discard" {
+  if ((status >= 200 && status < 300) || status === 409) return "delivered";
+  if (status >= 500 || [401, 408, 425, 429].includes(status)) return "retry";
+  return "discard";
 }

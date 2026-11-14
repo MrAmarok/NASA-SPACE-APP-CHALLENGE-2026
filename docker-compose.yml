@@ -19,7 +19,7 @@ services:
       object-storage:
         condition: service_healthy
     healthcheck:
-      test: [CMD, bun, -e, "const r = await fetch('http://127.0.0.1:3000'); process.exit(r.ok ? 0 : 1)"]
+      test: [CMD, bun, -e, "const r = await fetch('http://127.0.0.1:3001'); process.exit(r.ok ? 0 : 1)"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -47,7 +47,7 @@ services:
     command: [sh, -c, "bun install --frozen-lockfile && bun run bridge"]
     environment:
       MQTT_URL: mqtt://127.0.0.1:${MQTT_PORT:-1883}
-      API_URL: http://127.0.0.1:3000
+      API_URL: http://127.0.0.1:3001
       TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?Run cd backend && bun run simulation:setup first}
     network_mode: host
     depends_on:
@@ -57,41 +57,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  oxygen-device: &simulated-device
+  # LUNA-7 station fleet: wearables (watch, vest, oximeter, dosimeter) for each
+  # crew member and the habitat sensors, in one process (see simulation/README.md).
+  station-devices:
     image: oven/bun:1
     profiles: [simulation]
     working_dir: /app
     volumes:
       - ./simulation:/app
       - simulation-deps:/app/node_modules
-    command: [sh, -c, "bun install --frozen-lockfile && bun run device"]
+    command: [sh, -c, "bun install --frozen-lockfile && exec bun run fleet"]
     environment:
       MQTT_URL: mqtt://mqtt:1883
-      DEVICE_PROFILE: oxygen
-      DEVICE_ID: oxygen-01
+      MISSION_ID: luna-7
+      CREW: AX-01,AX-02,AX-03,AX-04,AX-05,AX-06
+      # Optional: ENABLE_AIRLOCK, START_DOSE_MGY, WATCH_INTERVAL_MS, ENV_INTERVAL_MS…
     depends_on: [mqtt-bridge]
     restart: unless-stopped
     networks: [mission-monitoring]
-
-  temperature-device:
-    <<: *simulated-device
-    environment:
-      MQTT_URL: mqtt://mqtt:1883
-      DEVICE_PROFILE: temperature
-      DEVICE_ID: temperature-01
-
-  battery-device:
-    <<: *simulated-device
-    environment:
-      MQTT_URL: mqtt://mqtt:1883
-      DEVICE_PROFILE: battery
-      DEVICE_ID: battery-01
-
-  additional-devices:
-    <<: *simulated-device
-    command: [sh, -c, "bun install --frozen-lockfile && bun run fleet"]
-    environment:
-      MQTT_URL: mqtt://mqtt:1883
 
   timescaledb:
     image: timescale/timescaledb:latest-pg16

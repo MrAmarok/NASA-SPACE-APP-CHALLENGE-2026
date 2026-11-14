@@ -1,5 +1,30 @@
 import { connect } from "mqtt";
-import { parseReading, topicPart } from "./telemetry";
+import { CREW_BASELINES, DEFAULT_MISSION_ID, HABITAT_SENSORS, MODULES, describeDeviceId } from "./catalogue";
+import { parseReading, topicPart, type Reading } from "./telemetry";
+
+/** Telemetry messages kept for the traffic table (the fleet sends ~2 per second). */
+export const EVENT_LIMIT = 150;
+/** Points kept per device and metric for the card charts. */
+export const HISTORY_LIMIT = 40;
+
+export type MonitoredDevice = {
+  status: string;
+  statusAt?: number;
+  lastReceived?: number;
+  kind?: string;
+  astronautId?: string;
+  module?: string;
+  label?: string;
+  signal?: string;
+  latest?: Reading;
+  /** Latest value per metric (environment sensors and dosimeters send several). */
+  metrics: Record<string, { value: number; unit: string; sequence: number; receivedAt: number }>;
+  history: Record<string, { at: number; value: number }[]>;
+};
+
+const newDevice = (id: string): MonitoredDevice => ({ status: "unknown", ...describeDeviceId(id), metrics: {}, history: {} });
+
+const text = (value: unknown) => (typeof value === "string" && value.length ? value : undefined);
 
 export function startMonitor(
   options: {
@@ -10,7 +35,7 @@ export function startMonitor(
   } = {},
 ) {
   const missionId = topicPart(
-    options.missionId ?? process.env.MISSION_ID ?? "demo-mission",
+    options.missionId ?? process.env.MISSION_ID ?? DEFAULT_MISSION_ID,
   );
   const state = {
     missionId,
@@ -18,25 +43,27 @@ export function startMonitor(
     received: 0,
     invalid: 0,
     startedAt: Date.now(),
-    devices: Object.create(null) as Record<
-      string,
-      {
-        status: string;
-        statusAt?: number;
-        lastReceived?: number;
-        latest?: ReturnType<typeof parseReading>;
-      }
-    >,
-    events: [] as {
-      topic: string;
-      receivedAt: number;
-      data: ReturnType<typeof parseReading>;
-    }[],
+    eventLimit: EVENT_LIMIT,
+    /** Display names for grouping: crew members, then habitat modules. */
+    crew: Object.fromEntries(
+      Object.entries(CREW_BASELINES).map(([code, member]) => [code, member.name]),
+    ) as Record<string, string>,
+    modules: Object.fromEntries(
+      MODULES.map((module) => [module, HABITAT_SENSORS[module].label.replace(" (simulé)", "")]),
+    ) as Record<string, string>,
+    devices: Object.create(null) as Record<string, MonitoredDevice>,
+    events: [] as { topic: string; receivedAt: number; data: Reading }[],
   };
   const listeners = new Set<(payload: string) => void>();
+  // Coalesce snapshots: the fleet publishes dozens of devices.
+  let pending: ReturnType<typeof setTimeout> | undefined;
   const publish = () => {
-    const payload = `data: ${JSON.stringify(state)}\n\n`;
-    for (const listener of listeners) listener(payload);
+    if (pending) return;
+    pending = setTimeout(() => {
+      pending = undefined;
+      const payload = `data: ${JSON.stringify(state)}\n\n`;
+      for (const listener of listeners) listener(payload);
+    }, 200);
   };
   const client = connect(
     options.mqttUrl ?? process.env.MQTT_URL ?? "mqtt://localhost:1883",
@@ -72,21 +99,26 @@ export function startMonitor(
         const status = payload.toString();
         if (status !== "online" && status !== "offline")
           throw new Error("Invalid status");
-        state.devices[id] = {
-          ...state.devices[id],
-          status,
-          statusAt: receivedAt,
-        };
+        const device = (state.devices[id] ??= newDevice(id));
+        device.status = status;
+        device.statusAt = receivedAt;
       } else if (parts[4] === "telemetry") {
         const data = parseReading(topic, payload.toString());
-        state.devices[id] = {
-          status: "unknown",
-          ...state.devices[id],
-          latest: data,
-          lastReceived: receivedAt,
-        };
+        const device = (state.devices[id] ??= newDevice(id));
+        const properties = data.properties;
+        device.kind = text(properties.kind) ?? device.kind;
+        device.astronautId = text(properties.astronautId) ?? device.astronautId;
+        device.module = text(properties.module) ?? device.module;
+        device.label = text(properties.sourceLabel) ?? device.label;
+        device.signal = text(properties.signal);
+        device.latest = data;
+        device.lastReceived = receivedAt;
+        device.metrics[data.metric] = { value: data.value, unit: data.unit, sequence: data.sequence, receivedAt };
+        const history = (device.history[data.metric] ??= []);
+        history.push({ at: receivedAt, value: data.value });
+        if (history.length > HISTORY_LIMIT) history.splice(0, history.length - HISTORY_LIMIT);
         state.events.push({ topic, receivedAt, data });
-        state.events = state.events.slice(-120);
+        state.events = state.events.slice(-EVENT_LIMIT);
         state.received++;
       } else return;
       publish();
@@ -162,6 +194,7 @@ export function startMonitor(
   return {
     server,
     async close() {
+      clearTimeout(pending);
       server.stop(true);
       await client.endAsync(true);
     },

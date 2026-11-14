@@ -6,13 +6,13 @@
  * stays on request-time data (reconnects with backoff, up to 1 min).
  *
  * The browser connects directly (WebSockets are not subject to CORS; the stream carries no
- * token). URL: NEXT_PUBLIC_ASTRA_WS_URL, default ws://localhost:3000/events.
+ * token). URL: NEXT_PUBLIC_ASTRA_WS_URL, default ws://localhost:3001/events.
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
 import { getOutbox } from "./outbox";
 
-export const WS_URL = process.env.NEXT_PUBLIC_ASTRA_WS_URL || "ws://localhost:3000/events";
+export const WS_URL = process.env.NEXT_PUBLIC_ASTRA_WS_URL || "ws://localhost:3001/events";
 
 /** Server events that change what the screens show. */
 export const REFRESH_EVENTS = ["measurement.created", "alert.created", "alert.updated", "request.updated"] as const;

@@ -1,38 +1,80 @@
-import { connectAsync } from "mqtt";
-import { profiles, reading, topicPart, type Profile } from "./telemetry";
+import { connect } from "mqtt";
+import { deviceFromEnv } from "./catalogue";
+import { createSimulator, type DeviceSpec, type Reading } from "./telemetry";
 
-const profile = process.env.DEVICE_PROFILE ?? "oxygen";
-if (!(profile in profiles) || !Object.hasOwn(profiles, profile)) throw new Error(`Unknown DEVICE_PROFILE: ${profile}`);
-const sensor = profiles[profile as Profile];
-const deviceId = topicPart(process.env.DEVICE_ID ?? `${profile}-01`);
-const missionId = topicPart(process.env.MISSION_ID ?? "demo-mission");
-const interval = Number(process.env.INTERVAL_MS ?? sensor.interval);
-if (!Number.isFinite(interval) || interval < 100) throw new Error("INTERVAL_MS must be at least 100");
-const base = `missions/${missionId}/devices/${deviceId}`;
-const client = await connectAsync(process.env.MQTT_URL ?? "mqtt://localhost:1883", {
-  clientId: `device-${deviceId}`,
-  reconnectPeriod: 1000,
-  will: { topic: `${base}/status`, payload: Buffer.from("offline"), qos: 1, retain: true },
-});
-client.on("error", (error) => console.error("MQTT device error:", error.message));
-const online = () => client.publish(`${base}/status`, "online", { qos: 1, retain: true });
-client.on("connect", online);
-online();
-let stopped = false;
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, async () => {
-    stopped = true;
-    await client.publishAsync(`${base}/status`, "offline", { qos: 1, retain: true }).catch(() => {});
-    await client.endAsync(true);
-    process.exit(0);
+export type DeviceOptions = {
+  missionId: string;
+  mqttUrl: string;
+  /** Delay before the first reading; the fleet staggers its devices. */
+  initialDelayMs?: number;
+  log?: (line: string) => void;
+};
+
+export const formatReading = (data: Reading) =>
+  `${data.source} ${data.metric}=${data.value} ${data.unit} #${data.sequence}` +
+  ` (${String(data.properties.astronautId ?? data.properties.module ?? "")}${data.properties.signal ? `, ${String(data.properties.signal)} signal` : ""})`;
+
+/**
+ * Runs one simulated device on its own MQTT connection, so it keeps its own
+ * retained `…/status` (online/offline) and last will.
+ */
+export function startDevice(spec: DeviceSpec, options: DeviceOptions) {
+  const base = `missions/${options.missionId}/devices/${spec.id}`;
+  const client = connect(options.mqttUrl, {
+    clientId: `device-${options.missionId}-${spec.id}`,
+    reconnectPeriod: 1000,
+    will: { topic: `${base}/status`, payload: Buffer.from("offline"), qos: 1, retain: true },
   });
+  client.on("error", (error) => console.error(`MQTT ${spec.id} error:`, error.message));
+  client.on("connect", () => {
+    client.publish(`${base}/status`, "online", { qos: 1, retain: true });
+  });
+  const simulator = createSimulator(spec);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tick = async () => {
+    if (stopped) return;
+    if (client.connected) {
+      for (const data of simulator.next(options.missionId)) {
+        try {
+          await client.publishAsync(`${base}/telemetry`, JSON.stringify(data), { qos: 1 });
+          options.log?.(formatReading(data));
+        } catch (error) {
+          if (!stopped) console.error(`MQTT ${spec.id} publish failed:`, String(error));
+        }
+      }
+    }
+    if (!stopped) timer = setTimeout(tick, spec.intervalMs);
+  };
+  timer = setTimeout(tick, options.initialDelayMs ?? 0);
+  return {
+    spec,
+    async stop() {
+      stopped = true;
+      clearTimeout(timer);
+      if (client.connected) {
+        await Promise.race([
+          client.publishAsync(`${base}/status`, "offline", { qos: 1, retain: true }).catch(() => {}),
+          Bun.sleep(2000),
+        ]);
+      }
+      await client.endAsync(true);
+    },
+  };
 }
-let sequence = 0;
-while (!stopped) {
-  if (client.connected) {
-    const data = reading(deviceId, missionId, profile as Profile, sequence++);
-    await client.publishAsync(`${base}/telemetry`, JSON.stringify(data), { qos: 1 });
-    console.log(JSON.stringify(data));
+
+if (import.meta.main) {
+  const { missionId, spec } = deviceFromEnv(process.env);
+  const device = startDevice(spec, {
+    missionId,
+    mqttUrl: process.env.MQTT_URL ?? "mqtt://localhost:1883",
+    log: console.log,
+  });
+  console.log(`Device ${spec.id} (${spec.kind}) publishing to missions/${missionId}/devices/${spec.id} every ${spec.intervalMs} ms`);
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, async () => {
+      await device.stop();
+      process.exit(0);
+    });
   }
-  await Bun.sleep(interval);
 }

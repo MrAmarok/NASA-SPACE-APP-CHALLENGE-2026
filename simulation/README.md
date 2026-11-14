@@ -1,39 +1,194 @@
-Run `bun run simulation:start` from the repository root to connect the full
-simulation to the backend. It creates `.env` when missing, waits for the
-infrastructure, migrates the database, saves an ingestion key, and starts the
-backend before the bridge and devices. Follow delivery with
-`docker compose logs -f mqtt-bridge backend`. Stop with `bun run simulation:stop`.
+# Station device simulation
 
-For a backend running directly on the host, use the manual steps below.
-Copy `.env.example` to `.env` if you do not have one. Start the infrastructure,
-then run setup to migrate the database and save a valid ingestion key to the
-root `.env`. Setup reuses a valid configured key and never prints its secret.
+Simulated MQTT devices for the LUNA-7 demo mission. They carry on the seeded
+scenario (`backend/src/seed/scenario.ts`, `frontend/lib/mock/*`) without
+contradicting it. They use the same mission (`luna-7`), crew codes
+(AX-01…AX-06), device ids, units and latest values, so the live readings
+continue the seeded history in the app.
 
-The simulation includes its own read-only monitoring backoffice, independent
-of `frontend` and the backend. To observe the MQTT broker and simulated devices:
+Only real sensor metrics are simulated. Declared data is entered by people
+through the app and is never streamed by a device: questionnaires (fatigue,
+mood, stress), sleep quality, hydration, blood pressure, body mass and
+perceived exertion. Sleep duration and recovery heart rate are also left to the
+seed, because they are daily or per-session summaries, not live streams.
+
+## Quick start
+
+Run `bun run simulation:start` from the repository root. It creates `.env` when
+missing, waits for the infrastructure, migrates and seeds the database, saves an
+ingestion key, and starts the backend, the bridge and the fleet. Follow delivery
+with `docker compose logs -f mqtt-bridge backend`. Stop with
+`bun run simulation:stop`.
+
+## Device catalogue
+
+The fleet runs in **one process** (`bun run fleet`), with one MQTT client per
+device. Each device keeps its own retained `…/status` (`online`/`offline`) and
+last will.
+
+### Wearables, per crew member AX-0n
+
+| Device | Kind | Metric (unit) | Interval | Baseline |
+|---|---|---|---|---|
+| `watch-0n` | watch | `heart_rate` (`bpm`) | 10 s | crew latest value, ±3 bpm |
+| `vest-0n` | vest | `respiratory_rate` (`/min`) | 30 s | crew latest value, ±1 |
+| `oxi-0n` | oximeter | `spo2` (`%`) | 60 s | crew latest value, ±1, ≤ 100 |
+| `DP-0n` | dosimeter | `radiation_dose_rate` (`µGy/h`) and `radiation_dose_cumulative` (`mGy`) | 60 s | 9.1 µGy/h ± 0.25; dose = start dose + rate × elapsed time |
+
+Latest seeded values per crew member:
+
+| Crew | HR (bpm) | SpO₂ (%) | RR (/min) |
+|---|---|---|---|
+| AX-01 Elena Vasquez | 74 | 97 | 14 |
+| AX-02 Kenji Mori | 66 | 98 | 13 |
+| AX-03 Amara Okafor | 88 | **91** | 17 |
+| AX-04 Lukas Brandt | 70 | 98 | 14 |
+| AX-05 Sofia Lindqvist | 79 | 97 | 15 |
+| AX-06 Rahul Desai | 68 | 99 | 12 |
+
+- Amara (AX-03) stays around 91 % SpO₂, so the "SpO₂ à revérifier" alert story
+  holds.
+- AX-01's dosimeter keeps the scenario's weak signal. `DP-01` sends rare
+  packets (every 5 min) tagged `properties.signal: "weak"`.
+- The cumulative dose continues the mission dose (18.4 mGy on day 42) instead of
+  restarting at 0. It integrates the dose rate over the whole elapsed time, so
+  it stays correct between rare packets. It restarts from the configured start
+  dose when the fleet restarts.
+- Vitals are integers, like the seed. Each value drifts slowly (6–20 min
+  period) around its baseline, with a little jitter. The first readings equal
+  the seeded latest values.
+
+### Habitat sensors
+
+These publish every 15 s, one message per metric, tagged with
+`properties.module`.
+
+| Device | Module | Metrics (baseline) |
+|---|---|---|
+| `ENV-LAB-1` | `laboratory` | co2 2.9 mmHg, cabin_temperature 22.4 °C, humidity 44 % |
+| `ENV-HAB-1` | `habitat` | co2 2.9 mmHg, o2_partial_pressure 21.3 kPa, cabin_pressure 101.2 kPa, cabin_temperature 22.1 °C, humidity 45 %, ambient_radiation_rate 14.6 µGy/h |
+| `ENV-N2-1` | `node_2` | co2 3.0 mmHg, cabin_temperature 21.8 °C, humidity 47 % |
+| `ENV-SAS-1` | `airlock` | co2 3.1 mmHg, cabin_temperature 19.6 °C, humidity 49 %. **Silent by default**, so the scenario's "no data since 11:20" stays true. Set `ENABLE_AIRLOCK=true` to start it. |
+
+The default fleet has 24 wearables and 3 habitat sensors. It sends about
+110 messages per minute.
+
+## Environment variables
+
+### Fleet (`bun run fleet`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MQTT_URL` | `mqtt://localhost:1883` | Broker |
+| `MISSION_ID` | `luna-7` | Mission in the topics and payloads |
+| `CREW` | `AX-01,AX-02,AX-03,AX-04,AX-05,AX-06` | Crew codes; 4 wearables each (`AX-07` → `watch-07`…) |
+| `WATCH_INTERVAL_MS` | `10000` | Heart rate |
+| `VEST_INTERVAL_MS` | `30000` | Respiratory rate |
+| `OXIMETER_INTERVAL_MS` | `60000` | SpO₂ |
+| `DOSIMETER_INTERVAL_MS` | `60000` | Dosimeters |
+| `WEAK_DOSIMETER_INTERVAL_MS` | `300000` | Dosimeters with a weak signal |
+| `WEAK_SIGNAL_CREW` | `AX-01` | Crew whose dosimeter has a weak signal (empty: none) |
+| `ENV_INTERVAL_MS` | `15000` | Habitat sensors |
+| `START_DOSE_MGY` | `18.4` | Mission dose when the dosimeters start |
+| `ENABLE_AIRLOCK` | `false` | Also run `ENV-SAS-1` |
+
+Intervals must be at least 100 ms.
+
+### Single device (`bun run device`)
+
+The same catalogue runs as one standalone device. It accepts the variables
+above plus the following.
+
+| Variable | Meaning |
+|---|---|
+| `DEVICE_KIND` | Required: `watch`, `vest`, `oximeter`, `dosimeter` or `env_sensor` |
+| `ASTRONAUT_ID` | Crew code of a wearable, e.g. `AX-02` |
+| `MODULE` | Module of an `env_sensor`: `laboratory`, `habitat`, `node_2` or `airlock` |
+| `DEVICE_ID` | Overrides the catalogue id. It must not be the id of a device the fleet already runs |
+| `INTERVAL_MS` | Overrides the catalogue interval |
 
 ```bash
 cd simulation
-bun install --frozen-lockfile
-bun run monitor
+DEVICE_KIND=watch ASTRONAUT_ID=AX-02 bun run device      # watch-02
+DEVICE_KIND=env_sensor MODULE=airlock bun run device     # ENV-SAS-1
 ```
 
-Open http://127.0.0.1:3002. The monitor discovers devices from telemetry and
-retained MQTT online/offline statuses, displays sensor charts and message
-traffic, and supports machine filtering, pausing the table, and JSON export.
-It connects to `mqtt://localhost:1883` by default. Override `MQTT_URL`,
-`MISSION_ID`, `MONITOR_PORT`, or `MONITOR_HOST` when needed. It binds to
-loopback by default and reconnects automatically when the broker returns.
-No ingestion key is required. Start the broker and devices using the steps below.
+`DEVICE_PROFILE` (`oxygen`, `temperature`, `battery`…) no longer exists.
 
-Status comes from MQTT, not container inspection. If the monitor loses its
-broker connection, device status is shown as unknown. Reading ages remain
-visible even when a device still reports online. Backend ingestion and
-persistence are not measured by this monitor. The last 120 telemetry messages
-are kept in memory and cleared when the monitor restarts; charts show up to
-40 available readings per device. The message rate is a lower bound when the
-120-message buffer fills within a minute. Pause affects only the traffic table;
-export uses the table's current filter and the available live or paused buffer.
+### Bridge (`bun run bridge`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TELEMETRY_API_KEY` | required | Ingestion key saved by `simulation:setup` |
+| `API_URL` | `http://localhost:3001` | Backend |
+| `MQTT_URL` | `mqtt://localhost:1883` | Broker |
+
+### Monitor (`bun run monitor`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MQTT_URL` | `mqtt://localhost:1883` | Broker |
+| `MISSION_ID` | `luna-7` | Mission to observe |
+| `MONITOR_PORT` | `3002` | HTTP port |
+| `MONITOR_HOST` | `127.0.0.1` | Bind address |
+
+## MQTT contract
+
+- Topics: `missions/<missionId>/devices/<deviceId>/telemetry` (QoS 1, not
+  retained) and `missions/<missionId>/devices/<deviceId>/status`
+  (`online`/`offline`, retained, also the last will).
+- Each message holds one metric. A dosimeter packet is two messages: dose rate
+  and cumulative dose. `sequence` counts messages per device and restarts when
+  the device restarts.
+
+```json
+{
+  "anonymousId": "oxi-03", "name": "metric", "missionId": "luna-7", "source": "oxi-03",
+  "metric": "spo2", "value": 91, "unit": "%", "sequence": 12,
+  "timestamp": "2026-11-14T14:12:00.000Z",
+  "properties": {
+    "deviceId": "oxi-03", "kind": "oximeter", "sourceLabel": "Oxymètre (simulé)",
+    "origin": "simulated_device", "simulated": true, "quality": "valid",
+    "astronautId": "AX-03", "observationType": "health"
+  }
+}
+```
+
+- Every reading carries `properties.deviceId`. The backend's device registry
+  computes "last seen" from it.
+- Wearable readings carry `astronautId` and `observationType: "health"`.
+- Habitat readings carry `module` instead.
+- `sourceLabel` matches the seeded measurement labels.
+
+## Bridge routing
+
+The bridge subscribes to `missions/+/devices/+/telemetry` with a persistent
+session and validates every message (`parseReading`). Then:
+
+- Health readings (`observationType: "health"`) go to `POST /health-observations`
+  as `{ astronautId: "AX-0n", missionId, metric, value, unit, measuredAt,
+  source: "simulated_device", synthetic: true, quality, deviceId, sequence,
+  idempotencyKey, provenance: <all properties> }`. The ingestion key may post
+  for any crew member of the mission by crew code.
+- Habitat readings go to `POST /telemetry` unchanged.
+
+Both requests send `X-API-Key`. The idempotency key is
+`<mission>:<device>:<metric>:<timestamp>:<sequence>`.
+
+Network errors, 5xx, 401, 408 and 429 are retried every 2 seconds. Messages are
+forwarded in order, so during an outage they wait in the broker. A reading the API rejects permanently (400, 403, 404, 422) is logged and
+dropped, so it cannot stall the session. For example, a crew code that the
+mission does not know is rejected this way.
+
+Delivery is at least once. Broker offline queues have Mosquitto's default
+limits, so this is not a lossless archive. These are live demo streams, not
+clinically validated measurements.
+
+## Manual run
+
+For a backend running directly on the host, copy `.env.example` to `.env` if you
+do not have one. Then start the infrastructure, migrate, save an ingestion key,
+seed LUNA-7 and start the backend:
 
 ```bash
 # From the repository root. The temporary value is only for Compose validation.
@@ -41,82 +196,60 @@ TELEMETRY_API_KEY=setup-pending docker compose up -d timescaledb redis nats obje
 cd backend
 bun install
 bun run simulation:setup
+bun run db:seed
 bun run simulation:backend
 ```
 
-The database URL in `.env` must match the PostgreSQL credentials. If you copied
-an older example containing `mission:change-me`, replace `change-me` with your
-configured `POSTGRES_PASSWORD`.
+The database URL in `.env` must match the PostgreSQL credentials.
 
-In another terminal at the repository root, start the bridge and three independent device containers:
+In other terminals, from `simulation/`:
 
 ```bash
-docker compose --profile simulation up -d --no-deps mqtt-bridge oxygen-device temperature-device battery-device additional-devices
-docker compose logs -f mqtt-bridge
+bun install --frozen-lockfile
+TELEMETRY_API_KEY=your-saved-key bun run bridge
+bun run fleet
+bun run monitor   # optional, http://127.0.0.1:3002
+```
+
+With Docker, the bridge and the fleet run as the `mqtt-bridge` and
+`station-devices` services of the `simulation` profile:
+
+```bash
+docker compose --profile simulation up -d --no-deps mqtt-bridge station-devices
+docker compose stop station-devices   # every device publishes offline
+docker compose start station-devices
 ```
 
 On Linux/NixOS the bridge uses host networking to reach the backend and the
-loopback-bound MQTT port. This avoids routing requests through the host firewall
-from Docker's bridge network. Device containers use the Compose network.
+loopback-bound MQTT port. This avoids routing requests through the host
+firewall. The fleet uses the Compose network.
 
-The oxygen device publishes every 2 seconds, cabin temperature every 3 seconds,
-and battery charge every 5 seconds. Each has its own MQTT connection, sequence
-counter, and process. Readings fluctuate around a baseline and use mission
-`demo-mission`, matching the seeded oxygen and temperature dashboard widgets.
-Sequences restart when a device restarts.
+The simulator `.env` is ignored by Git. Bun reads it when running in this
+folder; Docker Compose reads the root `.env`. The broker allows anonymous
+connections for local development and its host port is bound to loopback. Add
+broker authentication and TLS before exposing it.
+
+## Monitor
+
+`bun run monitor` serves a read-only backoffice on http://127.0.0.1:3002. It
+does not depend on the frontend or the backend, and needs no ingestion key. It
+discovers devices from telemetry and retained statuses. It groups them by crew
+member (AX-01…) and then by habitat module.
+
+- Each card shows the main metric with a chart, plus the other metrics of the
+  device (habitat sensors, dosimeter dose) and its weak-signal tag.
+- The traffic table can be filtered by device or by group, paused, and exported
+  as JSON.
+
+Status comes from MQTT, not container inspection. When the monitor loses the
+broker, statuses show as unknown. Backend ingestion is not measured by the
+monitor. It keeps the last 150 messages and 40 points per device and metric in
+memory, and clears them on restart. The message rate is a lower bound when that
+buffer fills within a minute.
+
+## Tests
 
 ```bash
-docker compose stop oxygen-device
-docker compose start oxygen-device
+bun test            # catalogue, units, tagging, dose, routing, parsing, MQTT end to end, monitor
+bun run typecheck
 ```
-
-The other devices keep publishing when one stops. Devices publish retained
-`online`/`offline` status and an MQTT last will for unexpected disconnections.
-Telemetry uses QoS 1 and is not retained. The bridge subscribes with a persistent
-MQTT session, validates readings, and sends them to `POST /telemetry` using
-`X-API-Key`. The backend then uses its existing NATS, database, Redis, S3, and
-WebSocket pipeline. API failures retry every 2 seconds. Delivery is at least once;
-an ambiguous HTTP failure can produce duplicate readings. Broker offline queues
-have Mosquitto's default limits, so this is not a lossless telemetry archive.
-
-To run a device or the bridge directly on NixOS with Bun installed:
-
-```bash
-cd simulation
-bun install --frozen-lockfile
-TELEMETRY_API_KEY=your-saved-key bun run bridge
-# In separate terminals, from simulation/:
-DEVICE_PROFILE=oxygen DEVICE_ID=oxygen-01 bun run device
-DEVICE_PROFILE=temperature DEVICE_ID=temperature-01 bun run device
-DEVICE_PROFILE=battery DEVICE_ID=battery-01 bun run device
-```
-
-Override `MQTT_URL`, `API_URL` for the bridge, or `MISSION_ID`, `DEVICE_ID`,
-`DEVICE_PROFILE`, and `INTERVAL_MS` for a device. Use unique device IDs.
-Topics are `missions/<missionId>/devices/<deviceId>/telemetry` and `/status`.
-The simulator `.env` is ignored by Git. Bun reads it when running in that folder;
-Docker Compose reads the root `.env`.
-
-The broker allows anonymous connections for local development and its host port
-is bound to loopback. Add broker authentication and TLS before exposing it.
-
-Run `bun test` in this folder to check MQTT delivery and the bridge behavior.
-
-The simulation profile also starts `additional-devices`, which runs the full
-metric catalogue from `docs/Interface_Donnees_API.md`: vitals, sleep, wellbeing,
-activity, hydration, body mass, cabin atmosphere, and personal and ambient radiation.
-Run `bun run fleet` alongside the original three devices for the same coverage
-without Docker. Any catalogue metric name can be used as `DEVICE_PROFILE`.
-The legacy `oxygen_pressure` remains for the existing ML models; explicit
-`o2_partial_pressure` and `cabin_pressure` readings remove its ambiguity.
-Temperature readings use `°C`.
-
-The bridge sends personal measurements to `/health-observations` with
-`synthetic: true`, provenance, and a stable idempotency key for retries.
-Environment and battery readings use `/telemetry`. Run `simulation:setup` again
-to attach an older unowned ingestion key to a simulation user. All personal
-profiles belong to that key's user. Blood pressure stores its systolic value
-as the scalar and both components in provenance. Questionnaire and activity
-values are synthetic observations, not submissions to the planned dedicated APIs.
-The cumulative dose starts at zero on device restart. These are accelerated
-live demo streams, not historical records or clinically validated measurements.

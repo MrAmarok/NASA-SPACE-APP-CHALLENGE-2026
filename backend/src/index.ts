@@ -22,7 +22,7 @@ import { interfaceData } from "./services/interface-data";
 import { errorDetails, logger } from "./services/logger";
 import { telemetryIngestion } from "./services/telemetry-ingestion";
 
-const port = Number(Bun.env.PORT ?? 3000);
+const port = Number(Bun.env.PORT ?? 3001);
 
 const requestStartedAt = new WeakMap<Request, number>();
 
