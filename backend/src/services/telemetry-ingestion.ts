@@ -1,20 +1,29 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { consumerOpts, createInbox, StorageType } from "nats";
 import { db } from "../db";
+import { HealthObservation } from "../models/health-observation";
 import { Telemetry } from "../models/telemetry";
-import { telemetryEvent } from "../schemas";
+import { healthObservation, telemetryEvent } from "../schemas";
 import { logger } from "./logger";
 import {
   Infrastructure,
   infrastructure,
   interactionSubject,
+  healthObservationSubject,
   telemetryBucket,
   telemetrySubject,
 } from "./infrastructure";
 import { telemetryHub } from "./telemetry-hub";
 
 type TelemetryMessage = {
+  kind: "telemetry";
   telemetry: ReturnType<Telemetry["toJSON"]>;
+  raw: Record<string, unknown>;
+};
+
+type HealthObservationMessage = {
+  kind: "health-observation";
+  observation: ReturnType<HealthObservation["toJSON"]>;
   raw: Record<string, unknown>;
 };
 
@@ -28,6 +37,7 @@ export class TelemetryIngestion {
   ): Promise<void> {
     if (!this.services.nats) throw new Error("NATS is not connected");
     const message: TelemetryMessage = {
+      kind: "telemetry",
       telemetry: telemetry.toJSON(),
       raw,
     };
@@ -37,15 +47,37 @@ export class TelemetryIngestion {
     );
   }
 
+  public async publishHealthObservation(
+    observation: HealthObservation,
+    raw: Record<string, unknown>,
+  ): Promise<void> {
+    if (!this.services.nats) throw new Error("NATS is not connected");
+    const message: HealthObservationMessage = {
+      kind: "health-observation",
+      observation: observation.toJSON(),
+      raw,
+    };
+    await this.services.jetstream.publish(
+      healthObservationSubject,
+      this.services.codec.encode(JSON.stringify(message)),
+    );
+  }
+
   public async start(): Promise<void> {
     if (!this.services.nats) throw new Error("NATS is not connected");
     const manager = await this.services.nats.jetstreamManager();
     try {
-      await manager.streams.info("TELEMETRY");
+      const stream = await manager.streams.info("TELEMETRY");
+      if (!stream.config.subjects.includes("health.>")) {
+        await manager.streams.update("TELEMETRY", {
+          ...stream.config,
+          subjects: [...stream.config.subjects, "health.>"],
+        });
+      }
     } catch {
       await manager.streams.add({
         name: "TELEMETRY",
-        subjects: ["telemetry.>"],
+        subjects: ["telemetry.>", "health.>"],
         storage: StorageType.File,
       });
     }
@@ -56,13 +88,20 @@ export class TelemetryIngestion {
     options.deliverAll();
     options.ackExplicit();
     const subscription = await this.services.jetstream.subscribe(
-      "telemetry.>",
+      ">",
       options,
     );
 
     for await (const message of subscription) {
       try {
-        await this.persist(JSON.parse(this.services.codec.decode(message.data)));
+        const payload = JSON.parse(this.services.codec.decode(message.data)) as
+          | TelemetryMessage
+          | HealthObservationMessage;
+        if (payload.kind === "health-observation") {
+          await this.persistHealthObservation(payload);
+        } else {
+          await this.persist(payload);
+        }
         message.ack();
       } catch (error) {
         logger.error("telemetry.persist.failed", {
@@ -102,6 +141,40 @@ export class TelemetryIngestion {
       type: "telemetry",
       policy: data.userId ? "authenticated" : "unauthenticated",
       telemetry: data,
+    });
+  }
+
+  private async persistHealthObservation(
+    message: HealthObservationMessage,
+  ): Promise<void> {
+    const observation = new HealthObservation(message.observation);
+    const [row] = await db
+      .insert(healthObservation)
+      .values(observation.toDatabase())
+      .onConflictDoNothing()
+      .returning();
+    if (!row) return;
+
+    const data = HealthObservation.fromDatabase(row).toJSON();
+    if (data.missionId) {
+      await this.services.redis.set(
+        `health:latest:${data.astronautId}:${data.metric}`,
+        JSON.stringify(data),
+      );
+    }
+
+    await this.services.s3.send(
+      new PutObjectCommand({
+        Bucket: telemetryBucket,
+        Key: `health/${data.receivedAt?.toISOString() ?? Date.now()}-${data.id}.json`,
+        Body: JSON.stringify(message.raw),
+        ContentType: "application/json",
+      }),
+    );
+    telemetryHub.broadcast({
+      type: "health-observation",
+      policy: "authenticated",
+      observation: data,
     });
   }
 }
