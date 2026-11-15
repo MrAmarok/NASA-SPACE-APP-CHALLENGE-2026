@@ -14,7 +14,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<SidebarBones />}>
         <AppSidebar />
       </Suspense>
-      <main className="min-w-0 flex-1">{children}</main>
+      <main className="relative isolate min-w-0 flex-1">
+        <div aria-hidden className="page-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px]" />
+        {children}
+      </main>
     </div>
   );
 }
