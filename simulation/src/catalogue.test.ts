@@ -76,11 +76,11 @@ describe("catalogue", () => {
     for (const device of fleetCatalogue(fleetOptionsFromEnv({ ENABLE_AIRLOCK: "1" }))) {
       for (const data of readingsOf(device)) expect(declared).not.toContain(data.metric);
     }
-    expect(byId["watch-03"].intervalMs).toBe(10_000);
-    expect(byId["vest-03"].intervalMs).toBe(30_000);
+    expect(byId["watch-03"].intervalMs).toBe(60_000);
+    expect(byId["vest-03"].intervalMs).toBe(60_000);
     expect(byId["oxi-03"].intervalMs).toBe(60_000);
     expect(byId["DP-03"].intervalMs).toBe(60_000);
-    expect(byId["ENV-HAB-1"].intervalMs).toBe(15_000);
+    expect(byId["ENV-HAB-1"].intervalMs).toBe(60_000);
   });
 
   test("AX-01's dosimeter keeps the weak-signal story", () => {
@@ -295,7 +295,7 @@ describe("environment variables", () => {
   test("a standalone device is described by its kind and owner", () => {
     const watch = deviceFromEnv({ DEVICE_KIND: "watch", ASTRONAUT_ID: "AX-02" });
     expect(watch.missionId).toBe(MISSION);
-    expect(watch.spec).toMatchObject({ id: "watch-02", astronautId: "AX-02", intervalMs: 10_000 });
+    expect(watch.spec).toMatchObject({ id: "watch-02", astronautId: "AX-02", intervalMs: 60_000 });
     expect(watch.spec.channels[0].baseline).toBe(66);
     const airlock = deviceFromEnv({ DEVICE_KIND: "env_sensor", MODULE: "airlock", INTERVAL_MS: "1000", MISSION_ID: "luna-8" });
     expect(airlock).toMatchObject({ missionId: "luna-8", spec: { id: "ENV-SAS-1", module: "airlock", intervalMs: 1000 } });

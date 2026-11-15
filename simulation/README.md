@@ -30,8 +30,8 @@ last will.
 
 | Device | Kind | Metric (unit) | Interval | Baseline |
 |---|---|---|---|---|
-| `watch-0n` | watch | `heart_rate` (`bpm`) | 10 s | crew latest value, ±3 bpm |
-| `vest-0n` | vest | `respiratory_rate` (`/min`) | 30 s | crew latest value, ±1 |
+| `watch-0n` | watch | `heart_rate` (`bpm`) | 60 s | crew latest value, ±3 bpm |
+| `vest-0n` | vest | `respiratory_rate` (`/min`) | 60 s | crew latest value, ±1 |
 | `oxi-0n` | oximeter | `spo2` (`%`) | 60 s | crew latest value, ±1, ≤ 100 |
 | `DP-0n` | dosimeter | `radiation_dose_rate` (`µGy/h`) and `radiation_dose_cumulative` (`mGy`) | 60 s | 9.1 µGy/h ± 0.25; dose = start dose + rate × elapsed time |
 
@@ -60,7 +60,7 @@ Latest seeded values per crew member:
 
 ### Habitat sensors
 
-These publish every 15 s, one message per metric, tagged with
+These publish every 60 s, one message per metric, tagged with
 `properties.module`.
 
 | Device | Module | Metrics (baseline) |
@@ -71,7 +71,11 @@ These publish every 15 s, one message per metric, tagged with
 | `ENV-SAS-1` | `airlock` | co2 3.1 mmHg, cabin_temperature 19.6 °C, humidity 49 %. **Silent by default**, so the scenario's "no data since 11:20" stays true. Set `ENABLE_AIRLOCK=true` to start it. |
 
 The default fleet has 24 wearables and 3 habitat sensors. It sends about
-110 messages per minute.
+40 messages per minute: about one reading a minute per device, like a real
+wearable syncing. Each reading reaches the open app within seconds over the
+backend's WebSocket (`/events`), so the dashboard, Vitals and Environment cards
+update live, about once a minute, without reloading the page. Lower the
+intervals below for a faster demo (e.g. `WATCH_INTERVAL_MS=10000`).
 
 ## Environment variables
 
@@ -82,13 +86,13 @@ The default fleet has 24 wearables and 3 habitat sensors. It sends about
 | `MQTT_URL` | `mqtt://localhost:1883` | Broker |
 | `MISSION_ID` | `artemis-5` | Mission in the topics and payloads |
 | `CREW` | `AX-01,AX-02,AX-03,AX-04,AX-05,AX-06` | Crew codes; 4 wearables each (`AX-07` → `watch-07`…) |
-| `WATCH_INTERVAL_MS` | `10000` | Heart rate |
-| `VEST_INTERVAL_MS` | `30000` | Respiratory rate |
+| `WATCH_INTERVAL_MS` | `60000` | Heart rate |
+| `VEST_INTERVAL_MS` | `60000` | Respiratory rate |
 | `OXIMETER_INTERVAL_MS` | `60000` | SpO₂ |
 | `DOSIMETER_INTERVAL_MS` | `60000` | Dosimeters |
 | `WEAK_DOSIMETER_INTERVAL_MS` | `300000` | Dosimeters with a weak signal |
 | `WEAK_SIGNAL_CREW` | `AX-01` | Crew whose dosimeter has a weak signal (empty: none) |
-| `ENV_INTERVAL_MS` | `15000` | Habitat sensors |
+| `ENV_INTERVAL_MS` | `60000` | Habitat sensors |
 | `START_DOSE_MGY` | `18.4` | Mission dose when the dosimeters start |
 | `ENABLE_AIRLOCK` | `false` | Also run `ENV-SAS-1` |
 

@@ -55,13 +55,21 @@ const record = (value: unknown): Record<string, unknown> =>
     : {};
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
+/**
+ * A typed event and, when it differs from the sender's, its audience. Cabin air and
+ * mission devices concern the whole mission, whoever sent the row: the station's
+ * ingestion key belongs to a service user, whose scope would hide these events from
+ * every signed-in astronaut (their subscription names their own code).
+ */
+export type TypedEvent = { type: string; payload: Record<string, unknown>; scope?: EventScope };
+
+const missionWide = (missionId: string | null): EventScope => ({ missionId, astronautIds: [] });
+
 /** Pure mapping from a persisted telemetry row to the §4 typed events. */
-export const typedEventsFor = (
-  row: TelemetryRow,
-  ref: AstronautRef | null = null,
-): { type: string; payload: Record<string, unknown> }[] => {
-  const events: { type: string; payload: Record<string, unknown> }[] = [];
+export const typedEventsFor = (row: TelemetryRow, ref: AstronautRef | null = null): TypedEvent[] => {
+  const events: TypedEvent[] = [];
   const properties = record(row.properties);
+  const missionId = row.missionId ?? ref?.missionId ?? null;
   const isReading = (EVENT_NAMES.measurement as readonly string[]).includes(row.name) && !!row.metric;
 
   if (isReading && isEnvironmentMetric(row.metric)) {
@@ -84,12 +92,13 @@ export const typedEventsFor = (
           quality: measurement.quality,
         },
       },
+      scope: missionWide(missionId),
     });
   } else if (isReading && row.userId) {
     events.push({
       type: "measurement.created",
       payload: {
-        missionId: row.missionId ?? ref?.missionId ?? null,
+        missionId,
         astronautId: ref?.code ?? row.userId,
         measurement: measurementFor(row, ref?.code),
       },
@@ -97,10 +106,11 @@ export const typedEventsFor = (
   }
 
   if (row.name === EVENT_NAMES.deviceStatus && row.source) {
+    const assigned = text(properties.assignedAstronautId) ?? ref?.code;
     events.push({
       type: "device.status",
       payload: {
-        missionId: row.missionId ?? ref?.missionId ?? null,
+        missionId,
         device: {
           id: row.source,
           kind: text(properties.kind) ?? "env_sensor",
@@ -108,12 +118,12 @@ export const typedEventsFor = (
           simulated: properties.simulated !== false,
           status: text(properties.status) ?? "connected",
           lastSeenAt: row.occurredAt.toISOString(),
-          ...(text(properties.assignedAstronautId) ?? ref?.code
-            ? { assignedAstronautId: text(properties.assignedAstronautId) ?? ref?.code }
-            : {}),
+          ...(assigned ? { assignedAstronautId: assigned } : {}),
           ...(text(properties.module) ? { module: text(properties.module) } : {}),
         },
       },
+      // A wearable's status goes to its wearer (and the mission screens); a station device's to everyone.
+      scope: assigned ? { missionId, astronautIds: [assigned] } : missionWide(missionId),
     });
   }
   return events;
@@ -132,7 +142,7 @@ export const publishPersistedTelemetry = async (
     const scope = scopeFor(ref, { missionId: row.missionId, userId: row.userId });
     if (options.legacy) telemetryHub.broadcast(options.legacy, scope);
     for (const event of typedEventsFor(row, ref)) {
-      telemetryHub.publish(event.type, event.payload, scope);
+      telemetryHub.publish(event.type, event.payload, event.scope ?? scope);
     }
   } catch {
     // Real-time delivery is best effort; REST stays the source of truth.

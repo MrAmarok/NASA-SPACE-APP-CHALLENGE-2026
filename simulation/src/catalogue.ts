@@ -33,12 +33,14 @@ const FALLBACK_BASELINE: CrewBaseline = { name: "", heartRate: 72, spo2: 98, res
 export type IntervalKey = DeviceKind | "weak_dosimeter";
 
 export const DEFAULT_INTERVALS: Record<IntervalKey, number> = {
-  watch: 10_000,
-  vest: 30_000,
+  // About one reading a minute per device, like a real wearable syncing: the app's
+  // cards update live at that pace (WebSocket `measurement.created` / `environment.reading`).
+  watch: 60_000,
+  vest: 60_000,
   oximeter: 60_000,
   dosimeter: 60_000,
   weak_dosimeter: 300_000,
-  env_sensor: 15_000,
+  env_sensor: 60_000,
 };
 
 export const INTERVAL_ENV: Record<IntervalKey, string> = {
