@@ -16,6 +16,7 @@ export const reminderRules: ReminderRule[] = [
 
 export const userSettings: UserSettings = {
   defaultPeriod: "7d",
+  sleepSchedule: null,
   privacy: {
     questionnaireVisibility: "me_and_medical_team",
     shareReadinessWithCommand: true,

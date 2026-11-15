@@ -157,6 +157,9 @@ export type MeasurementInput = {
   quality?: "valid" | "suspect" | "missing";
   qualityReason?: string;
   requestId?: string;
+  /** sleep_duration: the night's bedtime and wake-up (ISO, UTC). */
+  bedAt?: string;
+  wakeAt?: string;
 };
 
 export type PreferencesPatch = {

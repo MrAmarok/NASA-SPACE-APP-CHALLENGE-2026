@@ -1,4 +1,4 @@
-import type { DashboardWidget, ReminderRule, UserSettings, WidgetCatalogItem } from "@/lib/types";
+import type { DashboardWidget, ReminderRule, SleepSchedule, UserSettings, WidgetCatalogItem } from "@/lib/types";
 import { sizeKeyOf, sizePresets, type SizeKey } from "./widget-sizes";
 
 export type WidgetPref = { visible: boolean; size: SizeKey };
@@ -16,6 +16,8 @@ export type Prefs = {
   widgets: Record<string, WidgetPref>;
   reminders: Record<string, boolean>;
   privacy: PrivacyPrefs;
+  /** Usual sleep hours; null while not set. */
+  sleepSchedule: SleepSchedule | null;
 };
 
 export function initialPrefs({
@@ -45,6 +47,7 @@ export function initialPrefs({
       shareReadinessWithCommand: settings.privacy.shareReadinessWithCommand,
       sessionLock: settings.privacy.sessionLockMinutes > 0,
     },
+    sleepSchedule: settings.sleepSchedule,
   };
 }
 
@@ -62,5 +65,7 @@ export function countChanges(saved: Prefs, draft: Prefs): number {
   for (const key of Object.keys(draft.privacy) as (keyof PrivacyPrefs)[]) {
     if (saved.privacy[key] !== draft.privacy[key]) n += 1;
   }
+  if (saved.sleepSchedule?.bedtime !== draft.sleepSchedule?.bedtime) n += 1;
+  if (saved.sleepSchedule?.wakeTime !== draft.sleepSchedule?.wakeTime) n += 1;
   return n;
 }

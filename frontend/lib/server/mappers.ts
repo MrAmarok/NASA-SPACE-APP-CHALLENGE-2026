@@ -11,6 +11,7 @@
  * shapes the server returns today (null fields, missing objects): they never throw on a
  * missing field, they produce an explicit absence instead.
  */
+import { isSleepSchedule } from "../sleep-schedule";
 import type {
   Alert,
   Astronaut,
@@ -846,8 +847,10 @@ export function toUserSettings(raw: unknown, defaults: UserSettings): UserSettin
   const prefs = isObj(raw) && isObj(raw.preferences) ? raw.preferences : isObj(raw) ? raw : {};
   const s = isObj(prefs.settings) ? prefs.settings : {};
   const privacy = isObj(s.privacy) ? s.privacy : {};
+  const schedule = isObj(s.sleepSchedule) ? s.sleepSchedule : null;
   return {
     defaultPeriod: oneOf(s.defaultPeriod, ["24h", "7d", "30d"] as const, defaults.defaultPeriod),
+    sleepSchedule: schedule && isSleepSchedule(schedule) ? { bedtime: schedule.bedtime, wakeTime: schedule.wakeTime } : defaults.sleepSchedule,
     privacy: {
       questionnaireVisibility: "me_and_medical_team",
       shareReadinessWithCommand:
