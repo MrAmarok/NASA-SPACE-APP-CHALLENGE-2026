@@ -87,15 +87,19 @@ The steps below are an alternative for running the backend directly on the host.
 
 Machine readings use `POST /telemetry` with an `X-API-Key` header. Dashboard interaction events use `POST /telemetry/events` and can be anonymous or associated with a user session. Authenticated users can store dashboard layouts and preferences. Use the generated API documentation for request schemas and authentication requirements.
 
-To work on the application frontend, run it on port 3001 so it can coexist with the API.
+Run the application frontend on port 3000. Port 3001 is reserved for the API;
+running the frontend there prevents the backend from starting and breaks crew login.
 
 ```bash
 cd frontend
 bun install --frozen-lockfile
-bun run dev --port 3001
+bun run dev --port 3000
 ```
 
-Open [localhost:3001](http://localhost:3001). This currently displays the starter page; dashboard rendering and API integration remain to be implemented.
+Open [localhost:3000](http://localhost:3000). With the simulation stack running,
+select a LUNA-7 crew profile and sign in with PIN `123456`, unless `SEED_PIN` was
+set during seeding. The frontend calls the API at `http://localhost:3001` by
+default. Copy `frontend/.env.example` to `frontend/.env.local` to change it.
 
 The ML package forecasts the next 10 values from 60 consecutive measurements of a single metric. It compares Ridge regression with a temporal convolutional network and combines forecast errors with Isolation Forest scores for anomaly detection. Checked-in ONNX artifacts support local CPU inference without a remote API.
 
