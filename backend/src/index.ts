@@ -11,6 +11,7 @@ import { preferenceRoutes } from "./routes/preferences";
 import { telemetryRoutes } from "./routes/telemetry";
 import { healthObservationRoutes } from "./routes/health-observations";
 import { interfaceRoutes } from "./routes/interface";
+import { crewVitalsRoutes } from "./routes/crew-vitals";
 import { alertRoutes } from "./routes/alerts";
 import { reminderRoutes } from "./routes/reminders";
 import { requestRoutes } from "./routes/requests";
@@ -178,6 +179,7 @@ const app = new Elysia()
   .use(telemetryRoutes)
   .use(healthObservationRoutes)
   .use(interfaceRoutes)
+  .use(crewVitalsRoutes)
   .use(alertRoutes)
   .use(reminderRoutes)
   .use(requestRoutes)

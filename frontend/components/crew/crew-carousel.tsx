@@ -104,7 +104,7 @@ export function CrewCarousel({ intro, total, children }: { intro: ReactNode; tot
 
   return (
     <>
-      <div className="flex items-end justify-between gap-6 px-10 pb-8 pt-10">
+      <div className="flex items-end justify-between gap-6 px-10 pb-6 pt-10">
         {intro}
         <div className="flex shrink-0 items-center gap-4">
           <p className="text-body-sm text-fg-2" aria-live="polite">
@@ -137,13 +137,15 @@ export function CrewCarousel({ intro, total, children }: { intro: ReactNode; tot
         role="region"
         aria-roledescription="carousel"
         aria-label="Crew profiles"
-        className="relative flex snap-x snap-mandatory scroll-px-10 gap-6 overflow-x-auto scroll-smooth px-10 [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
+        // pt/pb: room for the hover lift and shadow (overflow-x clips both axes).
+        // Edge mask: cards fade out in the side gutters while they scroll past.
+        className="relative flex snap-x snap-mandatory scroll-px-10 gap-6 overflow-x-auto scroll-smooth px-10 pb-6 pt-2 [mask-image:linear-gradient(to_right,transparent,#000_40px,#000_calc(100%_-_40px),transparent)] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>
 
       {pages > 1 && (
-        <div className="flex items-center justify-center px-10 pt-4">
+        <div className="flex items-center justify-center px-10">
           {Array.from({ length: pages }, (_, page) => {
             const active = page === activePage;
             return (

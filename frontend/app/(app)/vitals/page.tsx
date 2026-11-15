@@ -16,6 +16,8 @@ import { LiveRecentList } from "@/components/vitals/live-recent-list";
 import { LiveTodoCard } from "@/components/vitals/live-todo-card";
 import { LiveVitalCard } from "@/components/vitals/live-vital-card";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
+import { CrewVitalsEditor } from "@/components/vitals/crew-vitals-editor";
+import { getMe, getCrew } from "@/lib/api";
 import { VITALS, vitalLabel } from "@/components/vitals/vitals-meta";
 import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals } from "@/lib/api";
 import { PAGE_RISKS } from "@/lib/hrp";
@@ -29,6 +31,12 @@ export const metadata: Metadata = { title: "Vitals — OrVitals" };
 
 export default async function VitalsPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["24h", "7d", "30d"] as const, "7d");
+  const me = await getMe();
+  const isDoctor = /^(medecin|doctor|physician|medical officer)(\s|$)/.test(me.role.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim());
+  const crew = isDoctor ? (await getCrew()).filter((member) => member.astronaut.id !== me.id).map((member) => ({
+    id: member.astronaut.id,
+    name: `${member.astronaut.firstname} ${member.astronaut.lastname}`,
+  })) : [];
   const [latest, hrSeries, recent, requests] = await Promise.all([
     getLatestVitals(),
     getHeartRateSeries(period),
@@ -64,7 +72,8 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
             <PeriodSelector defaultValue="7d" />
             <ExportPdfButton report={{ title: "Vitals", period, data: { "Latest values": latest, "Heart rate history": hrSeries, "Recent readings": recent } }} />
             {/* TODO(backend): open the manual entry form → POST /me/measurements (offline outbox). */}
-            <MeasurementEntry />
+            <MeasurementEntry crew={crew} />
+            {isDoctor && <CrewVitalsEditor />}
           </>
         }
       />
