@@ -80,7 +80,7 @@
 .astra-grid > .grid-stack-item.ui-draggable-dragging > .grid-stack-item-content,
 .astra-grid > .grid-stack-item.ui-resizable-resizing > .grid-stack-item-content {
   opacity: 1;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  box-shadow: var(--shadow-lift);
 }
 .astra-grid > .grid-stack-item.ui-draggable-dragging .widget-card,
 .astra-grid > .grid-stack-item.ui-resizable-resizing .widget-card {

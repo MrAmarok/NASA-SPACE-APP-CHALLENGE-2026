@@ -2,6 +2,7 @@ import { TriangleExclamationPoint } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ProvenanceTag } from "@/components/ui/status";
 import { formatNumber, formatTime } from "@/lib/format";
+import { SOURCES } from "@/lib/hrp";
 import type { RadiationStatus } from "@/lib/types";
 
 const DOSIMETER_NOTICE: Record<Exclude<RadiationStatus["dosimeter"]["status"], "ok">, string> = {
@@ -48,6 +49,20 @@ export function RadiationCard({ status, dosimeterSimulated }: { status: Radiatio
           </p>
         </div>
       </div>
+
+      <p className="border-t border-line-subtle pt-4 text-caption text-fg-3">
+        À bord de l’ISS, les neutrons représentent environ 30 % de la radiation ; des spectromètres dédiés comme le CANS de
+        l’Agence spatiale canadienne les mesurent en continu.{" "}
+        <a
+          href={SOURCES["csa-radiation"].url}
+          target="_blank"
+          rel="noreferrer"
+          className="whitespace-nowrap underline decoration-line-strong underline-offset-2 transition-colors hover:text-fg-2"
+        >
+          Source ASC
+          <span className="sr-only"> (nouvel onglet)</span>
+        </a>
+      </p>
 
       {dosimeter.status !== "ok" && (
         <div role="status" className="flex items-start gap-3 rounded-md bg-caution/8 p-4">

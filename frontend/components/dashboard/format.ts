@@ -1,4 +1,6 @@
+import { originToLabel } from "@/components/ui/status";
 import { clockNow, formatTime } from "@/lib/format";
+import type { DataOrigin } from "@/lib/types";
 
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MONTHS = [
@@ -38,3 +40,6 @@ export function formatWhen(iso: string, now: string = clockNow()): string {
 
 /** "1 alerte", "3 mesures" */
 export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** Widget provenance tag in lower case: "simulée", "déclarée"… */
+export const provenance = (origin: DataOrigin) => originToLabel(origin).toLowerCase();

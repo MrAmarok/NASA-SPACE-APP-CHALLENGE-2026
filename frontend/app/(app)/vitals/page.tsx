@@ -3,19 +3,22 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
 import { CategoryHeader } from "@/components/category/category-header";
-import { listTime, lowerFirst, provenanceLine, shortSource } from "@/components/category/format";
-import { ListCardHeader, ListRow } from "@/components/category/list";
-import { MetricCard, StatusLine } from "@/components/category/metric-card";
+import { lowerFirst, provenanceLine, shortSource } from "@/components/category/format";
+import { ListCardHeader } from "@/components/category/list";
+import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PeriodSelector } from "@/components/ui/controls";
 import { HeartRateChart } from "@/components/vitals/heart-rate-chart";
+import { LiveRecentList } from "@/components/vitals/live-recent-list";
+import { LiveTodoCard } from "@/components/vitals/live-todo-card";
+import { LiveVitalCard } from "@/components/vitals/live-vital-card";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
-import { TodoCard } from "@/components/vitals/todo-card";
-import { VITALS, cardStatus, rowStatus, vitalLabel, vitalValue } from "@/components/vitals/vitals-meta";
+import { VITALS, vitalLabel } from "@/components/vitals/vitals-meta";
 import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals } from "@/lib/api";
-import { formatTime, relativeTime } from "@/lib/format";
+import { PAGE_RISKS } from "@/lib/hrp";
+import { clockNow, formatTime } from "@/lib/format";
 import type { LatestValue, MetricKey, PersonalReference } from "@/lib/types";
 
 /** The four vitals always have a card: an absent value is shown as such, never hidden. */
@@ -38,11 +41,13 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
   ];
   const upToDate = latest.filter((v) => v.quality === "valid" && !v.nextExpectedAt).length;
   const expected = latest.find((v) => v.nextExpectedAt);
-  const references = new Map<MetricKey, PersonalReference>(
+  const references: Partial<Record<MetricKey, PersonalReference>> = Object.fromEntries(
     latest.flatMap((v) => (v.reference ? [[v.metric, v.reference] as const] : [])),
   );
   const heartRate = latest.find((v) => v.metric === "heart_rate");
   const vitalRequests = requests.filter((r) => r.metric in VITALS);
+  // Request-time "now" for the relative times of the live (client) leaves.
+  const now = clockNow();
 
   return (
     <PageContainer className="@container">
@@ -63,38 +68,9 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
       />
 
       <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
-        {cards.map(({ metric, value: v }) => {
-          const meta = VITALS[metric];
-          const Icon = meta?.icon;
-          if (!v) {
-            return (
-              <MetricCard
-                key={metric}
-                icon={Icon && <Icon aria-hidden />}
-                label={vitalLabel(metric)}
-                value="—"
-                status={{ tone: "missing", label: "Aucune valeur reçue" }}
-                provenance="Aucune source n’a encore transmis cette mesure"
-              />
-            );
-          }
-          const value = vitalValue(v);
-          return (
-            <MetricCard
-              key={v.id}
-              icon={Icon && <Icon aria-hidden />}
-              label={vitalLabel(v.metric)}
-              value={value ?? "—"}
-              unit={value ? v.unit : undefined}
-              status={cardStatus(v)}
-              provenance={provenanceLine(
-                v.origin,
-                v.source.kind !== "manual" && shortSource(v.source.label),
-                relativeTime(v.measuredAt),
-              )}
-            />
-          );
-        })}
+        {cards.map(({ metric, value }) => (
+          <LiveVitalCard key={metric} metric={metric} initial={value} serverNow={now} />
+        ))}
       </div>
 
       {hrSeries.points.length > 0 ? (
@@ -119,26 +95,12 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
               </ButtonLink>
             }
           />
-          <ul>
-            {recent.length === 0 && (
-              <li className="border-t border-line-subtle py-4 text-body-sm text-fg-3">Aucune mesure reçue pour le moment.</li>
-            )}
-            {recent.slice(0, 5).map((m) => {
-              const value = vitalValue(m);
-              return (
-                <ListRow
-                  key={m.id}
-                  time={listTime(m.measuredAt)}
-                  item={vitalLabel(m.metric)}
-                  value={value ? `${value} ${m.unit}` : "—"}
-                  status={<StatusLine {...rowStatus(m, references.get(m.metric))} />}
-                />
-              );
-            })}
-          </ul>
+          <LiveRecentList initial={recent} references={references} serverNow={now} />
         </Card>
-        <TodoCard requests={vitalRequests} />
+        <LiveTodoCard initial={vitalRequests} serverNow={now} />
       </div>
+
+      <WhyWeTrack riskIds={PAGE_RISKS.vitals} />
     </PageContainer>
   );
 }

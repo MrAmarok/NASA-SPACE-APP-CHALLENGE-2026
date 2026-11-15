@@ -7,8 +7,11 @@ import type { DataRequest, MetricKey } from "@/lib/types";
 import { MeasurementEntry } from "./measurement-entry";
 import { VITALS, vitalLabel } from "./vitals-meta";
 
-/** "À faire aujourd’hui": the vitals measurements still expected today (Figma "À faire"). */
-export function TodoCard({ requests }: { requests: DataRequest[] }) {
+/**
+ * "À faire aujourd’hui": the vitals measurements still expected today (Figma "À faire").
+ * `now` words the delays ("dans 54 min"); client callers pass it (see `useNow`).
+ */
+export function TodoCard({ requests, now }: { requests: DataRequest[]; now?: string }) {
   const open = requests.filter((r) => r.status === "pending" || r.status === "overdue");
   return (
     <Card className={cn("flex flex-col gap-4", open.length > 0 && "border-caution/35")}>
@@ -25,7 +28,7 @@ export function TodoCard({ requests }: { requests: DataRequest[] }) {
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-body-strong text-fg">Mesurer votre {lowerFirst(vitalLabel(r.metric as MetricKey))}</p>
                 <p className="text-caption text-caution">
-                  Prévu à {formatTime(r.dueAt)} · {untilTime(r.dueAt)}
+                  Prévu à {formatTime(r.dueAt)} · {untilTime(r.dueAt, now)}
                 </p>
               </div>
             </div>

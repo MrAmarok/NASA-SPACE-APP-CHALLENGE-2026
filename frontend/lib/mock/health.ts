@@ -163,18 +163,33 @@ export const recentVitals: Measurement[] = [
 
 /* ---------- Sleep & mind ---------- */
 
-const NIGHT_HOURS = [7.1, 6.8, 7.0, 6.9, 7.2, 6.6, 6.9, 7.0, 6.9, 5.6, 5.4, 5.2, 5.0, 4.8];
-const QUALITY = [4, 4, 3, 4, 4, 3, 4, 4, 3, 3, 3, 2, 3, 2];
+/**
+ * 40 nights ending on the mornings of 6 oct. … 14 nov. The last 14 are the reference
+ * scenario (mirrored by backend/src/seed SLEEP_NIGHTS_MIN): a stable habit around 6 h 50,
+ * then 5 short nights in a row. The earlier ones only give the 30-day view its weeks.
+ */
+const EARLIER_NIGHT_HOURS = [
+  7.0, 6.9, 7.3, 6.8, 7.1, 7.4, 7.6, 6.9, 7.0, 6.7, 7.2, 6.8, 7.3, 7.5, 7.0, 6.6, 6.9, 7.1, 6.8, 7.2, 7.4, 7.1, 6.8, 7.0, 6.9, 7.3,
+];
+const NIGHT_HOURS = [...EARLIER_NIGHT_HOURS, 7.1, 6.8, 7.0, 6.9, 7.2, 6.6, 6.9, 7.0, 6.9, 5.6, 5.4, 5.2, 5.0, 4.8];
+const QUALITY = [
+  4, 4, 4, 3, 4, 4, 5, 4, 4, 3, 4, 4, 4, 5, 4, 3, 4, 4, 3, 4, 4, 4, 3, 4, 4, 4,
+  4, 4, 3, 4, 4, 3, 4, 4, 3, 3, 3, 2, 3, 2,
+];
+const LAST_NIGHT_MS = Date.parse("2026-11-14T05:00:00Z");
+/** One night is missing (watch not worn): drawn as an explicit absence, never as zero. */
+const MISSING_NIGHT = 8;
 
 export const sleepNights: SleepNight[] = NIGHT_HOURS.map((h, i) => {
-  const date = `2026-11-${String(i + 1).padStart(2, "0")}T05:00:00Z`;
-  const durationMin = i === 13 ? 312 : Math.round(h * 60);
+  const last = i === NIGHT_HOURS.length - 1;
+  const date = new Date(LAST_NIGHT_MS - (NIGHT_HOURS.length - 1 - i) * 86_400_000).toISOString().replace(".000Z", "Z");
+  const durationMin = last ? 312 : i === MISSING_NIGHT ? null : Math.round(h * 60);
   return {
     date,
     durationMin,
-    bedAt: i === 13 ? "2026-11-13T23:48:00Z" : null,
-    wakeAt: i === 13 ? "2026-11-14T05:00:00Z" : null,
-    perceivedQuality: QUALITY[i],
+    bedAt: last ? "2026-11-13T23:48:00Z" : null,
+    wakeAt: last ? "2026-11-14T05:00:00Z" : null,
+    perceivedQuality: i === MISSING_NIGHT ? null : QUALITY[i],
     origin: "simulated_device",
     source: "Montre (simulée)",
   };

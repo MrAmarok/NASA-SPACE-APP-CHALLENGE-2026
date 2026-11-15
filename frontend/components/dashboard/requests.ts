@@ -17,9 +17,9 @@ export function requestLabel(r: DataRequest): string {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "En retard de 2 h" / "À 15:00". */
-export function requestTiming(r: DataRequest): { text: string; late: boolean } {
-  if (r.status === "overdue") return { text: capitalize(untilTime(r.dueAt)), late: true };
+/** "En retard de 2 h" / "À 15:00". Client leaves pass `now` (see `useNow`). */
+export function requestTiming(r: DataRequest, now?: string): { text: string; late: boolean } {
+  if (r.status === "overdue") return { text: capitalize(untilTime(r.dueAt, now)), late: true };
   return { text: `À ${formatTime(r.dueAt)}`, late: false };
 }
 

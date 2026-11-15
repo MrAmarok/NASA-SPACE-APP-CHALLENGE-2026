@@ -118,7 +118,7 @@ export function SidebarBones() {
         </div>
       </div>
       <div aria-hidden className="flex flex-col gap-2 pt-2">
-        {Array.from({ length: 6 }, (_, i) => (
+        {Array.from({ length: 7 }, (_, i) => (
           <Bone key={i} className="h-9 w-full rounded-md" />
         ))}
       </div>

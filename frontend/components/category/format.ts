@@ -17,11 +17,11 @@ export function daysAgo(iso: string, now: string = clockNow()): number {
 
 /**
  * Time column of the V2 list rows: "14:05" (or "Auj. 14:05" with `todayLabel`),
- * "Hier 21:00", "12/11 21:05".
+ * "Hier 21:00", "12/11 21:05". Client components pass `now` (see `useNow` in lib/live-store).
  */
-export function listTime(iso: string, todayLabel?: string): string {
+export function listTime(iso: string, todayLabel?: string, now: string = clockNow()): string {
   const time = formatTime(iso);
-  const ago = daysAgo(iso);
+  const ago = daysAgo(iso, now);
   if (ago === 0) return todayLabel ? `${todayLabel} ${time}` : time;
   if (ago === 1) return `Hier ${time}`;
   return `${formatShortDate(iso)} ${time}`;

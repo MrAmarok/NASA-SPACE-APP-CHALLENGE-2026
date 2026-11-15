@@ -25,8 +25,11 @@ export function ChartHeader({
 
 export type LegendItem = {
   label: ReactNode;
-  /** "fill" = solid dot, "dashed" = dashed outline (forecast / in progress), "line" = reference line. */
-  swatch: "fill" | "dashed" | "line";
+  /**
+   * "fill" = solid dot, "dashed" = dashed outline (forecast / in progress), "line" = solid
+   * line (e.g. a mean), "dashed-line" = dashed reference line (personal habit, goal).
+   */
+  swatch: "fill" | "dashed" | "line" | "dashed-line";
   /** Colour classes of the swatch, e.g. "bg-caution" or "border-violet bg-violet/8". */
   color?: string;
   labelClassName?: string;
@@ -44,8 +47,9 @@ export function ChartLegend({ items, className }: { items: LegendItem[]; classNa
               "shrink-0",
               it.swatch === "fill" && "size-3 rounded-sm",
               it.swatch === "dashed" && "size-3 rounded-sm border-[1.5px] border-dashed",
-              it.swatch === "line" && "h-0.5 w-4 bg-fg-2",
-              it.color,
+              it.swatch === "line" && "h-0.5 w-4",
+              it.swatch === "dashed-line" && "w-4 border-t-[1.5px] border-dashed",
+              it.color ?? (it.swatch === "line" ? "bg-fg-2" : it.swatch === "dashed-line" ? "border-fg-2" : undefined),
             )}
           />
           <span className={cn("text-caption text-fg-2", it.labelClassName)}>{it.label}</span>

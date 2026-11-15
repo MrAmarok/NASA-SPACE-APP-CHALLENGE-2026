@@ -48,7 +48,7 @@ export function Dialog({
         if (e.target === e.currentTarget) onClose();
       }}
       className={cn(
-        "m-auto w-[min(480px,calc(100vw-32px))] rounded-lg border border-line-subtle bg-surface p-0 text-fg backdrop:bg-black/60",
+        "m-auto w-[min(480px,calc(100vw-32px))] rounded-lg border border-line-subtle bg-surface p-0 text-fg backdrop:bg-(--backdrop)",
         className,
       )}
     >
