@@ -18,6 +18,7 @@ import { publishPersistedTelemetry } from "../services/realtime";
 import { dataRequestService, HYDRATION_GOAL_ML } from "../services/reminders";
 import { UserPreference } from "../models/user-preference";
 import { EXERCISE_GOAL_MIN } from "../models/exercise-session";
+import { canEditCrewVitals } from "../models/medical-permissions";
 
 const authError = { error: "Authentication required" };
 const metricList = (value?: string) =>
@@ -53,6 +54,7 @@ const insertMeasurement = async (
     components?: Record<string, number>;
     drink?: string;
   },
+  recordedBy?: string,
 ) => {
   const [event] = await db
     .insert(telemetryEvent)
@@ -75,6 +77,7 @@ const insertMeasurement = async (
         components: body.components,
         deviceId: body.source?.deviceId,
         drink: body.drink,
+        recordedBy,
       },
     })
     .onConflictDoNothing()
@@ -277,12 +280,34 @@ export const interfaceRoutes = new Elysia()
         set.status = 401;
         return authError;
       }
-      const measurement = await insertMeasurement(user.getUuid(), body);
+      let targetUserId = user.getUuid();
+      if (body.astronautId) {
+        const actor = await interfaceData.astronautProfile(user.getUuid());
+        if (body.astronautId !== actor?.code && body.astronautId !== user.getUuid()) {
+          if (!actor || !canEditCrewVitals(actor, actor.missionId)) {
+            set.status = 403;
+            return { error: "Only a mission doctor may add another astronaut's vitals" };
+          }
+          const target = (await interfaceData.crew(actor.missionId!)).find((member) =>
+            member.astronaut.code === body.astronautId || member.user.id === body.astronautId);
+          if (!target) {
+            set.status = 403;
+            return { error: "The astronaut must belong to your mission" };
+          }
+          if (!metricsInCategory("vitals").includes(body.metric) || body.requestId) {
+            set.status = 422;
+            return { error: "Crew entry supports vitals without a personal request reference" };
+          }
+          targetUserId = target.user.id;
+        }
+      }
+      const measurement = await insertMeasurement(targetUserId, body, user.getUuid());
       return { measurement: measurement ?? null, duplicate: !measurement };
     },
     {
       body: t.Object({
         clientId: t.String({ minLength: 1 }),
+        astronautId: t.Optional(t.String({ minLength: 1 })),
         metric: t.String({ minLength: 1 }),
         value: t.Nullable(t.Number()),
         unit: t.String({ minLength: 1 }),

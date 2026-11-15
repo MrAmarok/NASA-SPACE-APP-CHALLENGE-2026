@@ -1,11 +1,7 @@
 import type { PdfReport } from "./pdf-export";
 
-export type ChartPoint = { at: string; value: number | null; lower?: number; upper?: number };
-export type ReportBlock =
-  | { kind: "metrics"; title: string; items: { label: string; value: string }[] }
-  | { kind: "chart"; title: string; points: ChartPoint[]; unit: string; duration?: boolean; reference?: number; note?: string }
-  | { kind: "table"; title: string; columns: string[]; rows: string[][] }
-  | { kind: "text"; title: string; text: string };
+import type { ChartPoint, ReportBlock } from "../../backend/src/pdf/report";
+export type { ChartPoint, ReportBlock } from "../../backend/src/pdf/report";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => v != null && typeof v === "object" && !Array.isArray(v) ? v as Obj : {};

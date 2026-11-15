@@ -1,3 +1,5 @@
+import { PDFDocument } from "pdf-lib";
+import { createDemoMedicalPdf } from "../pdf/medical-document";
 import { and, eq, gte, inArray, like, lt, or } from "drizzle-orm";
 import { db } from "../db";
 import {
@@ -605,7 +607,7 @@ type RecordSeed = {
   summary: string;
   reference?: string;
   details?: MedicalRecordDetails;
-  pdfPages?: string[][];
+  pdf?: boolean;
   results?: {
     parameter: string;
     value: number;
@@ -634,11 +636,7 @@ const elenaRecords: RecordSeed[] = [
     summary: "PDF 3 p. · 12 paramètres",
     reference: "LAB-2026-1108-01",
     details: { analyzer: "Analyseur hématologique de bord", importedBy: "E. Vasquez" },
-    pdfPages: [
-      ["Bilan sanguin - LAB-2026-1108-01", "Document de démonstration (valeurs fictives)", "Page 1 / 3 : hématologie"],
-      ["Page 2 / 3 : biochimie"],
-      ["Page 3 / 3 : vitamines et minéraux"],
-    ],
+    pdf: true,
     results: [
       { parameter: "Hémoglobine", value: 13.6, unit: "g/dL", low: 12, high: 16, text: "12.0 – 16.0", flag: "within" },
       { parameter: "Hématocrite", value: 40.2, unit: "%", low: 36, high: 46, text: "36 – 46", flag: "within" },
@@ -684,7 +682,7 @@ const elenaRecords: RecordSeed[] = [
     ],
     syncStatus: "synced",
     summary: "Compte rendu + 12 images",
-    pdfPages: [["Échographie cardiaque - compte rendu", "Document de démonstration"]],
+    pdf: true,
   },
   {
     suffix: "1015",
@@ -720,7 +718,7 @@ const elenaRecords: RecordSeed[] = [
     attachments: [{ kind: "pdf", count: 1 }],
     syncStatus: "synced",
     summary: "Examen de référence pré-vol",
-    pdfPages: [["Densitométrie osseuse (DXA) - examen de référence pré-vol", "Document de démonstration"]],
+    pdf: true,
   },
 ];
 
@@ -740,16 +738,21 @@ async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string
   for (const plan of plans) {
     const member = CREW.find((member) => member.code === plan.code);
     const personalAuthor = member ? `${member.firstname[0]}. ${member.lastname}` : "Crew member";
-    for (const record of plan.records) {
+    for (let record of plan.records) {
       const id = `mr-${slug(plan.code)}-${record.suffix}`;
       const documents: MedicalDocument[] = [];
-      if (record.pdfPages) {
+      if (record.pdf) {
         const filename = `${record.reference ?? id}.pdf`;
-        const bytes = demoPdf(record.pdfPages);
+        const bytes = await createDemoMedicalPdf({ ...record,
+          performedAt: shift(record.performedAt).toISOString(),
+          author: record.author === "E. Vasquez" ? personalAuthor : record.author,
+        }, member ? `${member.firstname} ${member.lastname} · ${plan.code}` : plan.code);
+        const pages = (await PDFDocument.load(bytes)).getPageCount();
         const key = MedicalDocumentStore.keyFor(plan.userId, id, 0, filename);
         try {
           await medicalDocumentStore.put(key, bytes, "application/pdf");
           documents.push({ key, kind: "pdf", filename, contentType: "application/pdf", sizeBytes: bytes.byteLength });
+          record = { ...record, summary: record.summary.replace(/PDF \d+ p\./, `PDF ${pages} p.`), attachments: record.attachments.map((attachment) => attachment.kind === "pdf" ? { ...attachment, pages, sizeBytes: bytes.byteLength } : attachment) };
         } catch (error) {
           console.warn(`Medical document upload skipped for ${id}: ${error instanceof Error ? error.message : error}`);
         }
@@ -806,33 +809,3 @@ async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string
   }
 }
 
-/** Minimal valid PDF (Helvetica, one text block per page) for the demo documents. */
-function demoPdf(pages: string[][]): Uint8Array {
-  const escape = (text: string) => text.replace(/[\\()]/g, (char) => `\\${char}`);
-  const objects: string[] = [];
-  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
-  objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
-  const pageIds: number[] = [];
-  let next = 4;
-  for (const lines of pages) {
-    const pageId = next++;
-    const contentId = next++;
-    pageIds.push(pageId);
-    const stream = ["BT", "/F1 14 Tf", "20 TL", "56 790 Td", ...lines.map((line) => `(${escape(line)}) '`), "ET"].join("\n");
-    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`;
-    objects[contentId] = `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`;
-  }
-  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
-  let output = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  for (let id = 1; id < objects.length; id++) {
-    offsets.push(Buffer.byteLength(output, "latin1"));
-    output += `${id} 0 obj\n${objects[id]}\nendobj\n`;
-  }
-  const xref = Buffer.byteLength(output, "latin1");
-  output +=
-    `xref\n0 ${objects.length}\n0000000000 65535 f \n` +
-    offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("") +
-    `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new Uint8Array(Buffer.from(output, "latin1"));
-}
