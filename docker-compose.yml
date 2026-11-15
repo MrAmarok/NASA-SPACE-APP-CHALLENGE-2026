@@ -57,7 +57,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # LUNA-7 station fleet: wearables (watch, vest, oximeter, dosimeter) for each
+  # ARTEMIS-5 station fleet: wearables (watch, vest, oximeter, dosimeter) for each
   # crew member and the habitat sensors, in one process (see simulation/README.md).
   station-devices:
     image: oven/bun:1
@@ -69,7 +69,7 @@ services:
     command: [sh, -c, "bun install --frozen-lockfile && exec bun run fleet"]
     environment:
       MQTT_URL: mqtt://mqtt:1883
-      MISSION_ID: luna-7
+      MISSION_ID: artemis-5
       CREW: AX-01,AX-02,AX-03,AX-04,AX-05,AX-06
       # Optional: ENABLE_AIRLOCK, START_DOSE_MGY, WATCH_INTERVAL_MS, ENV_INTERVAL_MS…
     depends_on: [mqtt-bridge]

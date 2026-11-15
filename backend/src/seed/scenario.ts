@@ -1,5 +1,5 @@
 /**
- * LUNA-7 demo scenario, generated as `telemetry_event` rows.
+ * ARTEMIS-5 demo scenario, generated as `telemetry_event` rows.
  *
  * The values mirror the frontend mocks (frontend/lib/mock/*), which are written
  * for the instant MOCK_NOW. Every mock timestamp is shifted by the same offset
@@ -13,10 +13,10 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "../services/metric-math";
 
 export type ScenarioRow = typeof telemetryEvent.$inferInsert;
 
-export const MISSION_ID = "luna-7";
-export const MISSION_NAME = "LUNA-7";
+export const MISSION_ID = "artemis-5";
+export const MISSION_NAME = "ARTEMIS-5";
 /** Marks every row owned by this seed so a re-run replaces them. */
-export const SEED_ANONYMOUS_ID = "seed:luna-7";
+export const SEED_ANONYMOUS_ID = "seed:artemis-5";
 /** Instant the frontend mocks are written for (frontend/lib/format.ts NOW). */
 export const MOCK_NOW = "2026-11-14T14:06:00Z";
 export const MOCK_MISSION_START = "2026-10-03T00:44:00Z";
@@ -39,7 +39,7 @@ export const CREW: CrewSeed[] = [
   { code: "AX-06", firstname: "Rahul", lastname: "Desai", role: "Ingénieur de vol" },
 ].map((member) => ({
   ...member,
-  email: `${member.code.toLowerCase()}@luna-7.astra.local`,
+  email: `${member.code.toLowerCase()}@artemis-5.astra.local`,
   badgeUid: `LUNA7-${member.code}`,
 }));
 

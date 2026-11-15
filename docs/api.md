@@ -124,7 +124,7 @@ Machine telemetry acquisition requires an API key in the `X-API-Key` header.
 `bun run simulation:setup` creates one and saves it as `TELEMETRY_API_KEY` in
 the gitignored root `.env` without printing it.
 
-### Demo scenario (LUNA-7)
+### Demo scenario (ARTEMIS-5)
 
 ```bash
 cd backend
@@ -133,9 +133,9 @@ bun --env-file=../.env run src/seed.ts
 
 The seed is idempotent and prints no secret. It creates:
 
-- mission `luna-7` ("LUNA-7"), started 42 d 13 h 22 before the seed time;
+- mission `artemis-5` ("ARTEMIS-5"), started 42 d 13 h 22 before the seed time;
 - crew AX-01…AX-06 (Elena Vasquez, Kenji Mori, Amara Okafor, Lukas Brandt,
-  Sofia Lindqvist, Rahul Desai), emails `ax-0N@luna-7.astra.local`, badge
+  Sofia Lindqvist, Rahul Desai), emails `ax-0N@artemis-5.astra.local`, badge
   UIDs `LUNA7-AX-0N`. Sign in with
   `POST /auth/crew-login {"astronautId":"AX-01","pin":"123456"}`. The PIN
   comes from `SEED_PIN` (default `123456`). Email/password login is only
@@ -149,7 +149,7 @@ The seed is idempotent and prints no secret. It creates:
   (`src/seed/domains.ts`).
 
 Re-running re-anchors the scenario on the new time and replaces only the
-seeded rows (`anonymous_id = 'seed:luna-7'`). Entries created through the API
+seeded rows (`anonymous_id = 'seed:artemis-5'`). Entries created through the API
 are kept. To also wipe them, use `SEED_RESET=1`.
 
 Scenario rows use these `telemetry_event.name` values:
@@ -222,11 +222,11 @@ Each new `subscribe` replaces the previous one; an empty one clears the
 filter:
 
 ```json
-{"type":"subscribe","missionId":"luna-7","astronautId":"AX-01"}
+{"type":"subscribe","missionId":"artemis-5","astronautId":"AX-01"}
 ```
 
 The server replies with
-`{"type":"subscribed","missionId":"luna-7","astronautId":"AX-01"}`. An invalid
+`{"type":"subscribed","missionId":"artemis-5","astronautId":"AX-01"}`. An invalid
 message gets `{"type":"error","error":"…"}`. `astronautId` accepts the
 astronaut code (`AX-01`) or the user id. Delivery rules:
 
@@ -254,7 +254,7 @@ Example:
 ```json
 {
   "type": "measurement.created",
-  "missionId": "luna-7",
+  "missionId": "artemis-5",
   "astronautId": "AX-01",
   "measurement": {
     "id": "…", "astronautId": "AX-01", "metric": "heart_rate", "value": 74,
@@ -267,7 +267,7 @@ Example:
 ```
 
 A device or bridge reports a status change through `POST /telemetry`:
-`{"name":"device.status","missionId":"luna-7","source":"DP-01","properties":{"kind":"dosimeter","label":"Dosimètre personnel","status":"weak_signal"}}`.
+`{"name":"device.status","missionId":"artemis-5","source":"DP-01","properties":{"kind":"dosimeter","label":"Dosimètre personnel","status":"weak_signal"}}`.
 
 Server-side publishing (`backend/src/services`):
 
@@ -312,7 +312,7 @@ curl -X POST http://localhost:3001/health-observations \
   -H 'content-type: application/json' \
   -H "authorization: Bearer $TOKEN" \
   -d '{
-    "missionId": "luna-7",
+    "missionId": "artemis-5",
     "metric": "heart_rate",
     "value": 72,
     "unit": "bpm",
@@ -476,7 +476,7 @@ curl -X POST http://localhost:3001/me/medical-records \
 ### Demo seed
 
 `seedPersistenceDomains` (`src/seed/domains.ts`, called by `src/seed.ts`)
-recreates the LUNA-7 scenario of `frontend/lib/mock` for AX-01…AX-06. It is
+recreates the ARTEMIS-5 scenario of `frontend/lib/mock` for AX-01…AX-06. It is
 idempotent and keyed by deterministic ids:
 
 - the three crew alerts, timed relative to the seed time;

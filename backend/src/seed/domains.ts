@@ -32,7 +32,7 @@ import { CREW } from "./scenario";
 /**
  * Seed hook for the domains persisted by the alerts / reminders / requests /
  * medical records / exercise sessions work. `src/seed.ts` calls it after the
- * LUNA-7 crew and telemetry are seeded. Implementations must be idempotent.
+ * ARTEMIS-5 crew and telemetry are seeded. Implementations must be idempotent.
  */
 export type SeedContext = {
   missionId: string;
