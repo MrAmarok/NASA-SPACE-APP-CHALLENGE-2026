@@ -15,6 +15,7 @@ import {
 } from "../services/interface-data";
 import { parseDuration, resolveRange } from "../services/metric-math";
 import { publishPersistedTelemetry } from "../services/realtime";
+import { sleepWindowError } from "../services/sleep-nights";
 import { dataRequestService, HYDRATION_GOAL_ML } from "../services/reminders";
 import { UserPreference } from "../models/user-preference";
 import { EXERCISE_GOAL_MIN } from "../models/exercise-session";
@@ -52,6 +53,9 @@ const insertMeasurement = async (
     requestId?: string;
     components?: Record<string, number>;
     drink?: string;
+    /** Sleep entries: the night's bedtime and wake-up (ISO), read back by GET /me/sleep. */
+    bedAt?: string;
+    wakeAt?: string;
   },
 ) => {
   const [event] = await db
@@ -75,6 +79,8 @@ const insertMeasurement = async (
         components: body.components,
         deviceId: body.source?.deviceId,
         drink: body.drink,
+        bedAt: body.bedAt,
+        wakeAt: body.wakeAt,
       },
     })
     .onConflictDoNothing()
@@ -277,6 +283,11 @@ export const interfaceRoutes = new Elysia()
         set.status = 401;
         return authError;
       }
+      const windowError = sleepWindowError(body.bedAt, body.wakeAt);
+      if (windowError) {
+        set.status = 422;
+        return { error: windowError };
+      }
       const measurement = await insertMeasurement(user.getUuid(), body);
       return { measurement: measurement ?? null, duplicate: !measurement };
     },
@@ -293,6 +304,8 @@ export const interfaceRoutes = new Elysia()
         qualityReason: t.Optional(t.String()),
         requestId: t.Optional(t.String()),
         components: t.Optional(t.Record(t.String(), t.Number())),
+        bedAt: t.Optional(t.String()),
+        wakeAt: t.Optional(t.String()),
       }),
     },
   )
