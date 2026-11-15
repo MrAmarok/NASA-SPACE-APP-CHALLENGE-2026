@@ -1,4 +1,4 @@
-import { PeriodStats } from "./period-stats";
+import { PeriodStats, periodStats } from "./period-stats";
 import { pointsForPeriod } from "@/lib/period";
 import type { SeriesPoint } from "@/lib/types";
 import type { ReactNode } from "react";
@@ -83,11 +83,11 @@ function ReferenceContext({ value, within }: { value: LatestValue | undefined; w
   );
 }
 
-function MiniTrend({ values, label }: { values: number[] | undefined; label: string }) {
+function MiniTrend({ values, label, unit }: { values: number[] | undefined; label: string; unit: string }) {
   if (!values || values.length < 2) return null;
   return (
-    <div className="w-[72px] shrink-0 @max-[14rem]:hidden">
-      <Sparkline values={values} height={28} label={label} />
+    <div className="w-[112px] shrink-0 @max-[20rem]:hidden">
+      <Sparkline values={values} height={28} label={label} unit={unit} />
     </div>
   );
 }
@@ -117,7 +117,7 @@ function VitalWidget({
     <WidgetCard icon={WIDGET_META[id].icon} title={title} tag={value ? provenance(value.origin) : "aucune source"}>
       <div className="flex items-center justify-between gap-3">
         <WidgetValue value={value?.value ?? null} unit={unit} />
-        <MiniTrend values={history} label={`${title}, dernières mesures`} />
+        <MiniTrend values={history} label={`${title}, dernières mesures`} unit={unit} />
       </div>
       <ReferenceContext value={value} within={within} />
       <PeriodStats points={points} unit={unit} changeUnit={unit === "%" ? "pts" : unit} period={period} />
@@ -149,12 +149,13 @@ function BloodPressureWidget({ value }: { value: LatestValue | undefined }) {
 
 function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRate7d"] }) {
   const ref = series.reference;
+  const stats = periodStats(series.points);
   const note = series.annotations?.[0]?.label;
   return (
     <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`Tendance cardiaque ${series.period === "24h" ? "24 h" : series.period === "30d" ? "30 j" : "7 j"}`} tag="simulée · montre">
       <WidgetValue value={series.summary.avg} unit="bpm en moyenne" />
-      <WidgetContext dot={ref ? "nominal" : "neutral"} keepWhenEditing hideWhenShort>
-        Entre {series.summary.min} et {series.summary.max} bpm
+      <WidgetContext dot="neutral" keepWhenEditing hideWhenShort>
+        Entre {stats?.min ?? "—"} et {stats?.max ?? "—"} bpm
         {ref ? ` · zone habituelle ${ref.low}–${ref.high}` : ""}
       </WidgetContext>
       <LineChart
@@ -163,6 +164,7 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
         height={96}
         band={ref ? [ref.low, ref.high] : undefined}
         label={`Fréquence cardiaque, période ${series.period}`}
+          unit="bpm"
         className="shrink-0"
       />
       {note && <p className="truncate text-caption text-fg-3 [@container(max-height:300px)]:hidden">{note}</p>}
@@ -213,13 +215,14 @@ function SleepWidget({ sleep, period }: { sleep: DashboardWidgetData["sleep"]; p
           Dans votre durée habituelle
         </WidgetContext>
       )}
-      <PeriodStats points={week.map((night) => ({ value: night.durationMin }))} unit="min" period={period} />
+      <PeriodStats points={week.map((night) => ({ value: night.durationMin }))} unit="min" period={period} duration />
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         <span className="text-caption text-fg-3">Moyenne mobile sur 7 nuits</span>
         <LineChart
           points={averages}
           domain={[Math.max(0, Math.min(...levels) - 30), Math.max(...levels) + 30]}
           reference={ref}
+          duration
           height={120}
           label={`Moyenne mobile sur 7 nuits, période de ${week.length} nuits. Les premiers points utilisent les nuits disponibles.`}
           className="min-h-0 flex-1 h-auto!"
@@ -285,6 +288,7 @@ function SleepForecastWidget({
           <LineChart
             points={nights.slice(-4).map((n) => ({ value: n.durationMin }))}
             forecast={forecast.points}
+            duration
             domain={[200, 460]}
             height={64}
             label={`Durée de sommeil : ${Math.min(4, nights.length)} dernières nuits puis prévision expérimentale avec sa marge d’incertitude`}

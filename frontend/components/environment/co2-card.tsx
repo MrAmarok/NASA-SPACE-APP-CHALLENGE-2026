@@ -83,6 +83,7 @@ function Plot({ series, min, max, unit }: { series: SeriesPoint[]; min: number; 
           ))}
           <div className="absolute inset-x-0" style={{ top: PLOT_INSET }}>
             <LineChart
+              showYAxis={false}
               points={series}
               domain={[lo, hi]}
               height={inner}
