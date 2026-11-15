@@ -1,3 +1,4 @@
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import type { Metadata } from "next";
 import { ImportDocumentButton } from "@/components/medical/import-document";
@@ -17,7 +18,10 @@ export default async function MedicalHistoryPage() {
           title="Medical history"
           subtitle="Your one-off exams. These are not continuous readings."
           actions={
-            <ImportDocumentButton />
+            <>
+              <ExportPdfButton report={{ title: "Medical history", data: { "Exams": sorted } }} />
+              <ImportDocumentButton />
+            </>
           }
         />
         <MedicalHistory records={sorted} online={sync.online} />

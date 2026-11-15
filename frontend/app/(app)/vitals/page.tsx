@@ -1,3 +1,4 @@
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { selectedPeriod, type PeriodSearchParams } from "@/lib/period";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
@@ -61,6 +62,7 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
         actions={
           <>
             <PeriodSelector defaultValue="7d" />
+            <ExportPdfButton report={{ title: "Vitals", period, data: { "Latest values": latest, "Heart rate history": hrSeries, "Recent readings": recent } }} />
             {/* TODO(backend): open the manual entry form → POST /me/measurements (offline outbox). */}
             <MeasurementEntry />
           </>

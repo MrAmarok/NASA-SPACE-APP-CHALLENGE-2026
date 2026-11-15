@@ -4,6 +4,8 @@ import type { GridStackWidget } from "gridstack";
 import { Check, LayoutGrid, Lock, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
+import type { PdfReport } from "@/lib/pdf-export";
 import { Button } from "@/components/ui/button";
 import { PeriodSelector } from "@/components/ui/controls";
 import { useOutbox, writeStatusMessage, type EnqueueResult } from "@/lib/outbox";
@@ -60,6 +62,7 @@ export function DashboardView({
   astronautId,
   firstname,
   subtitle,
+  report,
   todo,
   widgets,
   layout,
@@ -71,6 +74,7 @@ export function DashboardView({
   astronautId: string;
   firstname: string;
   subtitle: ReactNode;
+  report: PdfReport;
   /** Server-rendered "À faire aujourd'hui" block (outside the grid). */
   todo: ReactNode;
   /** Server-rendered body of every catalog widget. */
@@ -189,6 +193,7 @@ export function DashboardView({
             actions={
               <>
                 <PeriodSelector value={period} />
+                <ExportPdfButton report={report} />
                 <Button variant="secondary" leadingIcon={<LayoutGrid aria-hidden />} onClick={startEditing}>
                   Customize
                 </Button>

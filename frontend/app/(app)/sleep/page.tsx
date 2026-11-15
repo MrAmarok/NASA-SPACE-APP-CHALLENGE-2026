@@ -1,3 +1,4 @@
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { selectedPeriod, periodDays, type PeriodSearchParams } from "@/lib/period";
 import { ArrowRight, ClipboardList, Lock, Moon } from "lucide-react";
 import type { Metadata } from "next";
@@ -84,6 +85,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
                 { value: "30d", label: "30 days" },
               ]}
             />
+            <ExportPdfButton report={{ title: "Sleep & Mind", period, data: { "Sleep": { ...sleep, nights: sleep.nights.slice(-periodDays(period)) }, "Experimental forecast": forecast, "Questionnaires": questionnaires.history } }} />
             <ButtonLink href="/questionnaire" trailingIcon={<ArrowRight aria-hidden />}>
               Answer the questionnaire
             </ButtonLink>
