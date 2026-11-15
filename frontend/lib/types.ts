@@ -74,6 +74,9 @@ export type EnvironmentThreshold = {
   validatedAt: string;
 };
 
+/** The four vitals (Figma V2 · 04), the trend grid of the vitals screen. */
+export type VitalMetric = "heart_rate" | "spo2" | "blood_pressure" | "respiratory_rate";
+
 export type Source = {
   kind: "device" | "manual" | "import";
   deviceId?: string;

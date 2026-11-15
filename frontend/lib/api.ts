@@ -87,6 +87,7 @@ import type {
   QuestionnaireResponse,
   RadiationStatus,
   ReminderRule,
+  VitalMetric,
   SeriesPoint,
   SleepNight,
   SyncStatus,
@@ -317,8 +318,7 @@ export async function getMetricHistory(metric: "heart_rate" | "spo2" | "respirat
 }
 
 /** Full period series for statistics; do not compute extrema from a sampled sparkline. */
-export async function getVitalPeriodSeries(metric: VitalMetric, period: "24h" | "7d" | "30d") {
-  return loadPersonal(
+export async function getVitalPeriodSeries(metric: VitalMetric, period: "24h" | "7d" | "30d") {  return loadPersonal(
     `GET /me/metrics/${metric}/series`,
     async (token) => toSeries(await apiRequest(`/me/metrics/${metric}/series`, {
       token, query: { period, bucket: period === "24h" ? "1h" : "3h" },
@@ -334,9 +334,6 @@ export async function getVitalPeriodSeries(metric: VitalMetric, period: "24h" | 
     },
   );
 }
-
-/** The four vitals (Figma V2 · 04), the sparkline grid of the vitals screen. */
-export type VitalMetric = "heart_rate" | "spo2" | "blood_pressure" | "respiratory_rate";
 
 /** GET /me/measurements?category=vitals — newest first, vitals only. */
 export const getRecentVitals = cache(async (): Promise<Measurement[]> =>

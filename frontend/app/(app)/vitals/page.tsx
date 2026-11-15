@@ -2,7 +2,6 @@ import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { selectedPeriod, type PeriodSearchParams } from "@/lib/period";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import { EmptyCard } from "@/app/_ui/empty";
 import { CategoryHeader } from "@/components/category/category-header";
 import { lowerFirst, provenanceLine, shortSource } from "@/components/category/format";
 import { ListCardHeader } from "@/components/category/list";
@@ -11,7 +10,6 @@ import { PageContainer } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PeriodSelector } from "@/components/ui/controls";
-import { HeartRateChart } from "@/components/vitals/heart-rate-chart";
 import { LiveRecentList } from "@/components/vitals/live-recent-list";
 import { LiveTodoCard } from "@/components/vitals/live-todo-card";
 import { LiveVitalCard } from "@/components/vitals/live-vital-card";
@@ -24,7 +22,7 @@ import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals, ge
 import { VitalSparklines } from "@/components/vitals/vitals-sparklines";
 import { PAGE_RISKS } from "@/lib/hrp";
 import { clockNow, formatTime } from "@/lib/format";
-import type { LatestValue, MetricKey, PersonalReference } from "@/lib/types";
+import type { LatestValue, MetricKey, PersonalReference, VitalMetric } from "@/lib/types";
 
 /** The four vitals always have a card: an absent value is shown as such, never hidden. */
 const VITAL_ORDER: MetricKey[] = ["heart_rate", "spo2", "blood_pressure", "respiratory_rate"];
@@ -54,6 +52,13 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     blood_pressure: bloodSeries,
     respiratory_rate: respiratorySeries,
   };
+  /** Provenance of each vital's trend, from the latest value's source. */
+  const provenance = Object.fromEntries(
+    VITAL_ORDER.map((metric) => {
+      const value = latest.find((v) => v.metric === metric);
+      return [metric, value ? provenanceLine(value.origin, shortSource(value.source.label)) : "Simulated device"];
+    }),
+  ) as Partial<Record<VitalMetric, string>>;
 
   const cards: { metric: MetricKey; value: LatestValue | undefined }[] = [
     ...VITAL_ORDER.map((metric) => ({ metric, value: latest.find((v) => v.metric === metric) })),
@@ -64,7 +69,6 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
   const references: Partial<Record<MetricKey, PersonalReference>> = Object.fromEntries(
     latest.flatMap((v) => (v.reference ? [[v.metric, v.reference] as const] : [])),
   );
-  const heartRate = latest.find((v) => v.metric === "heart_rate");
   const vitalRequests = requests.filter((r) => r.metric in VITALS);
   // Request-time "now" for the relative times of the live (client) leaves.
   const now = clockNow();
@@ -95,18 +99,7 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
         ))}
       </div>
 
-      <VitalSparklines series={sparklines} period={period} />
-
-      {hrSeries.points.length > 0 ? (
-        <HeartRateChart
-          series={hrSeries}
-          provenance={heartRate ? provenanceLine(heartRate.origin, shortSource(heartRate.source.label)) : "Simulated · watch"}
-        />
-      ) : (
-        <EmptyCard title={`Heart rate over ${period === "24h" ? "24 h" : period === "30d" ? "30 days" : "7 days"}`} height={200}>
-          No heart rate readings received for the selected period.
-        </EmptyCard>
-      )}
+      <VitalSparklines series={sparklines} provenance={provenance} period={period} />
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="flex flex-col">
