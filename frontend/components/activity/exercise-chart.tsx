@@ -2,23 +2,34 @@ import { ChartHeader, ChartLegend } from "@/components/category/chart";
 import { plural } from "@/components/category/format";
 import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/card";
+import { zeroBasedScale } from "@/lib/chart-scale";
 import { formatDayMonth } from "@/lib/format";
 import type { ExerciseDay } from "@/lib/types";
 
+/** Beyond two weeks, only Mondays (and today) are labelled under the axis. */
+const DAILY_LABELS_MAX = 14;
+
 /**
  * "Exercise minutes over 14 days": goal reached = green, not reached = neutral grey,
- * Rest days break the line instead of counting as zero; today and the goal are dashed.
+ * Rest days break the line instead of counting as zero (a dashed ring on the axis); today
+ * and the goal are dashed. Round ticks from zero; every day is labelled up to two weeks,
+ * Mondays only beyond (30 labels would be truncated).
  */
 export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay[]; goalMin: number; provenance: string }) {
   const counted = days.filter((d) => !d.restDay && !d.inProgress && d.minutes != null);
   const reached = counted.filter((d) => (d.minutes ?? 0) >= goalMin).length;
   const restDays = days.filter((d) => d.restDay).length;
-  const max = Math.max(goalMin * 1.5, ...days.map((d) => d.minutes ?? 0));
+  const { domain, ticks } = zeroBasedScale(Math.max(goalMin * 1.5, ...days.map((d) => d.minutes ?? 0)));
+  const max = domain[1];
+  const sparseLabels = days.length > DAILY_LABELS_MAX;
+  /** Day number, or "Nov 2" on Mondays only when the period is long. */
+  const dayText = (iso: string) =>
+    sparseLabels ? (new Date(iso).getUTCDay() === 1 ? formatDayMonth(iso) : "") : String(new Date(iso).getUTCDate());
 
   const points: ExercisePoint[] = days.map((d) => {
     const date = formatDayMonth(d.date);
     if (d.restDay) {
-      return { key: d.date, value: null, variant: "absent", label: "rest", title: `${date}: rest day` };
+      return { key: d.date, value: null, variant: "absent", label: dayText(d.date), title: `${date}: rest day` };
     }
     if (d.inProgress) {
       return {
@@ -34,7 +45,7 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
       key: d.date,
       value: d.minutes,
       tone: d.minutes != null && d.minutes >= d.goal ? "nominal" : "neutral",
-      label: String(new Date(d.date).getUTCDate()),
+      label: dayText(d.date),
       title: d.minutes != null ? `${date}: ${d.minutes} of ${d.goal} min` : `${date}: no data received`,
     };
   });
@@ -49,6 +60,8 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
       <ExercisePlot
         points={points}
         max={max}
+        ticks={ticks}
+        sparseLabels={sparseLabels}
         height={160}
         reference={goalMin}
         label={`Exercise minutes per day over ${days.length} days, goal ${goalMin} min`}
@@ -58,6 +71,7 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
           { swatch: "fill", color: "bg-nominal", label: "Goal reached" },
           { swatch: "fill", color: "bg-line-strong", label: "Below goal" },
           { swatch: "dashed", color: "border-accent bg-accent/8", label: "Today, in progress" },
+          ...(restDays ? [{ swatch: "dashed" as const, color: "border-fg-3", label: "Rest day" }] : []),
           { swatch: "dashed-line", label: `Goal ${goalMin} min` },
         ]}
       />
@@ -75,9 +89,13 @@ type ExercisePoint = {
   title: string;
 };
 
-function ExercisePlot({ points, max, height, reference, label }: {
+function ExercisePlot({ points, max, ticks, sparseLabels, height, reference, label }: {
   points: ExercisePoint[];
   max: number;
+  /** Round values from zero (lib/chart-scale.ts zeroBasedScale). */
+  ticks: number[];
+  /** Few labels (Mondays): let each one overflow its narrow day column. */
+  sparseLabels: boolean;
   height: number;
   reference: number;
   label: string;
@@ -103,14 +121,26 @@ function ExercisePlot({ points, max, height, reference, label }: {
 
   return (
     <figure aria-label={label} className="flex gap-3">
-      <div aria-hidden className="flex shrink-0 flex-col justify-between text-mono-sm text-fg-3" style={{ height }}>
-        {[max, max / 2, 0].map((value) => <span key={value}>{Math.round(value)} min</span>)}
+      <div aria-hidden className="relative w-14 shrink-0 text-right text-mono-sm text-fg-3" style={{ height }}>
+        {ticks.map((value) => (
+          <span key={value} className="absolute right-0 -translate-y-1/2 leading-none whitespace-nowrap" style={{ top: y(value) }}>
+            {value} min
+          </span>
+        ))}
       </div>
       <div className="min-w-0 flex-1">
         <div className="relative" style={{ height }}>
           <svg aria-hidden viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            {[0, max / 2, max].map((value) => (
-              <line key={value} x1="0" x2="100" y1={y(value)} y2={y(value)} stroke="var(--line-subtle)" vectorEffect="non-scaling-stroke" />
+            {ticks.map((value) => (
+              <line
+                key={value}
+                x1="0"
+                x2="100"
+                y1={y(value)}
+                y2={y(value)}
+                stroke={value === 0 ? "var(--line-strong)" : "var(--line-subtle)"}
+                vectorEffect="non-scaling-stroke"
+              />
             ))}
             <line x1="0" x2="100" y1={y(reference)} y2={y(reference)} stroke="var(--fg-2)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
             <path d={path} fill="none" stroke="var(--accent)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
@@ -134,7 +164,16 @@ function ExercisePlot({ points, max, height, reference, label }: {
         </div>
         <div aria-hidden className="mt-5 flex">
           {points.map((point) => (
-            <span key={point.key} className={cn("min-w-0 flex-1 truncate text-center text-mono-sm", point.labelTone === "current" ? "text-accent" : "text-fg-3")}>{point.label}</span>
+            <span
+              key={point.key}
+              className={cn(
+                "min-w-0 flex-1 text-center text-mono-sm",
+                sparseLabels ? "overflow-visible whitespace-nowrap" : "truncate",
+                point.labelTone === "current" ? "text-accent" : "text-fg-3",
+              )}
+            >
+              {point.label}
+            </span>
           ))}
         </div>
       </div>

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatDayMonth, formatNumber, formatTime, formatWeekday } from "@/lib/format";
 import type { MetricSeries, VitalMetric } from "@/lib/types";
-import { bucketMs, fillPeriod, indexX, niceScale, startsEmpty, thinTicks, timeTicks } from "./trend-scale";
+import { bucketMs, fillPeriod, indexX, niceScale, startsEmpty, thinTicks, timeTicks } from "@/lib/chart-scale";
 import { vitalLabel } from "./vitals-meta";
 
 const HEIGHT = 200;
@@ -27,7 +27,7 @@ function rangeLabel(value: number, ref: MetricSeries["reference"]): string | nul
 
 /**
  * "Heart rate over 7 days" — generalized to any vital: line over the personal band (green
- * zone) and the dashed average, on round ticks with their unit (trend-scale.ts). Day labels
+ * zone) and the dashed average, on round ticks with their unit (lib/chart-scale.ts). Day labels
  * (3-hour slots on 24 h, Mondays beyond 10 days) sit under the point they name, with a faint
  * separator; hover or touch shows the nearest reading.
  *

@@ -1,7 +1,8 @@
 import type { SeriesPoint } from "@/lib/types";
 
 /*
- * Scales of the large vital trend chart (vital-trend-chart.tsx), pure so they are unit-tested.
+ * Chart scales shared by the vitals trend chart, the dashboard heart-rate widget and the
+ * exercise chart; pure so they are unit-tested.
  * The shared LineChart places points by index (evenly spaced), so day / hour labels sit at the
  * index of the first point they name, never spread evenly across the width.
  */
@@ -13,11 +14,15 @@ const STEPS = [1, 2, 2.5, 5];
  * with air above and below, so labels read 60 · 70 · 80 instead of 57 · 72 · 87. `minStep`
  * keeps whole units for values measured in whole units (127 · 128 mmHg, not 127.5).
  */
-export function niceScale(lo: number, hi: number, { minStep = 0 }: { minStep?: number } = {}): { domain: [number, number]; ticks: number[] } {
+export function niceScale(
+  lo: number,
+  hi: number,
+  { minStep = 0, intervals = 4 }: { minStep?: number; /** About how many gaps between ticks (2 for small charts). */ intervals?: number } = {},
+): { domain: [number, number]; ticks: number[] } {
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { domain: [0, 1], ticks: [0, 1] };
   const span = Math.max(hi - lo, Math.abs(hi) * 0.02, 1e-6);
   const padded = [lo - span * 0.1, hi + span * 0.1];
-  const raw = (padded[1] - padded[0]) / 4;
+  const raw = (padded[1] - padded[0]) / intervals;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
   const step = Math.max(minStep, STEPS.map((s) => s * magnitude).find((s) => s >= raw) ?? 10 * magnitude);
   const start = Math.floor(padded[0] / step) * step;
@@ -25,6 +30,14 @@ export function niceScale(lo: number, hi: number, { minStep = 0 }: { minStep?: n
   const ticks: number[] = [];
   for (let v = start; v <= end + step / 1e6; v += step) ticks.push(Number(v.toFixed(6)));
   return { domain: [ticks[0], ticks[ticks.length - 1]], ticks };
+}
+
+/** Round ticks from zero up to at least `max` (totals: exercise minutes…). */
+export function zeroBasedScale(max: number): { domain: [number, number]; ticks: number[] } {
+  const { ticks } = niceScale(0, Math.max(max, 1e-6));
+  const positive = ticks.filter((t) => t >= 0);
+  const kept = positive[0] === 0 ? positive : [0, ...positive];
+  return { domain: [0, kept[kept.length - 1]], ticks: kept };
 }
 
 export type XTick = { index: number; at: string; kind: "day" | "hour" };

@@ -1,10 +1,10 @@
 /**
  * Scales of the large vital trend chart: round Y ticks, day / hour labels at their points.
- * Run with `bun test components/vitals/trend-scale.test.ts` (node:test API).
+ * Run with `bun test lib/chart-scale.test.ts` (node:test API).
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bucketMs, fillPeriod, indexX, niceScale, startsEmpty, thinTicks, timeTicks } from "./trend-scale";
+import { bucketMs, fillPeriod, indexX, niceScale, startsEmpty, thinTicks, timeTicks, zeroBasedScale } from "./chart-scale";
 
 test("round Y ticks with air around the data and the usual range", () => {
   // Heart rate 60–84 with a usual range 62–78: was 57 · 72 · 87.
@@ -28,6 +28,17 @@ test("round Y ticks with air around the data and the usual range", () => {
 
 const hourly = (from: string, hours: number) =>
   Array.from({ length: hours }, (_, i) => ({ at: new Date(Date.parse(from) + i * 3_600_000).toISOString() }));
+
+test("totals start at zero with round ticks; small charts keep at most 3 ticks", () => {
+  // Exercise: goal 60 → max 90, or a 113-minute day (was 113 · 56.5 · 0).
+  assert.deepEqual(zeroBasedScale(90).ticks, [0, 50, 100]);
+  assert.deepEqual(zeroBasedScale(113).ticks, [0, 50, 100, 150]);
+  assert.equal(zeroBasedScale(113).domain[0], 0);
+  // A small chart asks for ~2 gaps: evenly spaced ticks (was 50 · 65 · 75).
+  const compact = niceScale(52, 68, { minStep: 1, intervals: 2 }).ticks;
+  assert.ok(compact.length >= 3 && compact.length <= 4, String(compact));
+  assert.ok(compact.every((t, i) => i === 0 || t - compact[i - 1] === compact[1] - compact[0]), "even steps");
+});
 
 test("7 days: one label per day, at that day's first point — no day skipped", () => {
   const points = hourly("2026-11-08T12:00:00Z", 7 * 24);

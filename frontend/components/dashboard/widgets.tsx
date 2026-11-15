@@ -16,8 +16,9 @@ import type {
   getSleep,
   getSleepForecast,
 } from "@/lib/api";
+import { fillPeriod, indexX, niceScale, thinTicks, timeTicks } from "@/lib/chart-scale";
 import { cn } from "@/lib/cn";
-import { clockNow, formatDuration, formatDurationLong, formatNumber, formatTime } from "@/lib/format";
+import { clockNow, formatDayMonth, formatDuration, formatDurationLong, formatNumber, formatTime } from "@/lib/format";
 import type { LatestValue, MetricKey, WidgetId } from "@/lib/types";
 import { formatWhen, provenance } from "./format";
 import { LiveHabitatWidget } from "./live-habitat";
@@ -100,13 +101,17 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
   const stats = periodStats(series.points);
   const note = series.annotations?.[0]?.label;
   const span = series.period === "24h" ? "24-hour" : series.period === "30d" ? "30-day" : "7-day";
-  const levels = [
-    ...series.points.flatMap((point) => point.value != null && Number.isFinite(point.value) ? [point.value] : []),
-    ...(ref ? [ref.low, ref.high] : []),
-  ];
-  const domain: [number, number] = levels.length
-    ? [Math.max(0, Math.floor((Math.min(...levels) - 2) / 5) * 5), Math.ceil((Math.max(...levels) + 2) / 5) * 5]
-    : [0, 100];
+  // The whole period (days without readings stay empty), round ticks, dates under the axis.
+  const { points } = fillPeriod(series.points, { period: series.period, bucket: series.bucket, now: clockNow() });
+  const values = points.flatMap((point) => (point.value != null && Number.isFinite(point.value) ? [point.value] : []));
+  const levels = [...values, ...(ref ? [ref.low, ref.high] : [])];
+  const { domain, ticks } = levels.length
+    ? niceScale(Math.min(...levels), Math.max(...levels), { minStep: 1, intervals: 2 })
+    : { domain: [0, 100] as [number, number], ticks: [0, 50, 100] };
+  // A small plot: 3 evenly spaced labels at most (every other tick, or just both ends).
+  const shown = ticks.length <= 3 ? ticks : ticks.length % 2 ? ticks.filter((_, i) => i % 2 === 0) : [ticks[0], ticks[ticks.length - 1]];
+  const top = (v: number) => `${((domain[1] - v) / (domain[1] - domain[0] || 1)) * 100}%`;
+  const dates = thinTicks(timeTicks(points, series.period), points.length, 20);
   return (
     <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`${span} heart rate trend`} tag="simulated · watch">
       <WidgetValue value={series.summary.avg} unit="bpm on average" />
@@ -114,15 +119,57 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
         Between {stats?.min ?? "—"} and {stats?.max ?? "—"} bpm
         {ref ? ` · usual range ${ref.low}–${ref.high}` : ""}
       </WidgetContext>
-      <LineChart
-        points={series.points}
-        domain={domain}
-        height={96}
-        band={ref ? [ref.low, ref.high] : undefined}
-        label={`Heart rate, ${span} period`}
-        unit="bpm"
-        className="min-h-0 flex-1 h-auto!"
-      />
+      <figure aria-label={`Heart rate, ${span} period`} className="flex min-h-0 flex-1 flex-col">
+        <div className="relative min-h-8 flex-1">
+          {shown.map((v, k) => (
+            <div key={v} aria-hidden>
+              <span
+                className={cn("absolute right-0 left-14 h-px", k === 0 ? "bg-line-strong" : "bg-line-subtle")}
+                style={{ top: top(v) }}
+              />
+              {/* Top and bottom labels stay inside the plot. */}
+              <span
+                className={cn(
+                  "absolute left-0 w-14 pr-2 text-right text-mono-sm leading-none whitespace-nowrap text-fg-3",
+                  k === 0 ? "-translate-y-full" : k === shown.length - 1 ? "translate-y-0" : "-translate-y-1/2",
+                )}
+                style={{ top: top(v) }}
+              >
+                {v}
+                {k === shown.length - 1 ? " bpm" : ""}
+              </span>
+            </div>
+          ))}
+          <div className="absolute inset-y-0 right-0 left-14">
+            <LineChart
+              showYAxis={false}
+              points={points}
+              domain={domain}
+              height={96}
+              band={ref ? [ref.low, ref.high] : undefined}
+              connectGaps
+              className="h-full!"
+            />
+          </div>
+        </div>
+        <div aria-hidden className="relative mt-1 ml-14 h-4 shrink-0 text-mono-sm text-fg-3">
+          {dates.map((t) => {
+            const pct = indexX(t.index, points.length);
+            return (
+              <span
+                key={t.at}
+                className={cn(
+                  "absolute top-0 leading-4 whitespace-nowrap",
+                  pct < 8 ? "translate-x-0" : pct > 92 ? "-translate-x-full" : "-translate-x-1/2",
+                )}
+                style={{ left: `${pct}%` }}
+              >
+                {t.kind === "hour" ? formatTime(t.at) : formatDayMonth(t.at)}
+              </span>
+            );
+          })}
+        </div>
+      </figure>
       {note && <p className="truncate text-caption text-fg-3 [@container(max-height:300px)]:hidden">{note}</p>}
     </WidgetCard>
   );

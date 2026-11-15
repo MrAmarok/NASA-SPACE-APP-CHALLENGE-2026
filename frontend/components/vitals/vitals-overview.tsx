@@ -11,7 +11,7 @@ import type { LatestValue, MetricSeries, VitalMetric } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { VITALS, cardStatus, vitalLabel, vitalValue } from "./vitals-meta";
 import { VitalTrendChart } from "./vital-trend-chart";
-import { fillPeriod } from "./trend-scale";
+import { fillPeriod } from "@/lib/chart-scale";
 
 const PERIOD_LABEL = { "24h": "24 h", "7d": "7 days", "30d": "30 days" } as const;
 const ORDER: VitalMetric[] = ["heart_rate", "spo2", "blood_pressure", "respiratory_rate"];
