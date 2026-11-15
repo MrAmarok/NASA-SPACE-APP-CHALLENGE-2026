@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { ThemeSwitch } from "@/components/theme/theme-switch";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
 import { getOutbox, useOutbox, useOutboxSynced } from "@/lib/outbox";
@@ -145,7 +145,7 @@ function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
   );
 }
 
-/** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout. */
+/** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout + theme. */
 export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -157,10 +157,7 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
 
   return (
     <aside className="sticky top-0 flex h-screen w-[264px] shrink-0 flex-col gap-5 border-r border-line-subtle bg-surface px-4 py-5">
-      <div className="flex items-start justify-between gap-2">
-        <Logo />
-        <ThemeToggle />
-      </div>
+      <Logo />
       <Link
         href="/"
         className="flex items-center gap-3 rounded-lg bg-surface-2 p-3 transition-colors hover:bg-surface-3"
@@ -191,12 +188,15 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
 
       <SyncCard sync={sync} owner={me.id} />
 
-      <form action={() => signOut(me.id)}>
-        <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
-          <LogOut className="size-4" aria-hidden />
-          Se déconnecter
-        </button>
-      </form>
+      <div className="flex items-center justify-between gap-2">
+        <form action={() => signOut(me.id)}>
+          <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
+            <LogOut className="size-4" aria-hidden />
+            Se déconnecter
+          </button>
+        </form>
+        <ThemeSwitch />
+      </div>
     </aside>
   );
 }

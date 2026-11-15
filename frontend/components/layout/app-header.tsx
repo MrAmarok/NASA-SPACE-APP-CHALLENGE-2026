@@ -1,5 +1,5 @@
 import { WifiOff } from "lucide-react";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { ThemeSwitch } from "@/components/theme/theme-switch";
 import { getMission, getSyncStatus } from "@/lib/api";
 import { clockNow, formatTime, missionElapsed } from "@/lib/format";
 import { Logo } from "./brand";
@@ -23,7 +23,7 @@ export async function AppHeader() {
           </span>
         )}
         <span className="text-body-sm text-fg-2">{formatTime(clockNow())} UTC</span>
-        <ThemeToggle />
+        <ThemeSwitch />
       </div>
     </header>
   );
