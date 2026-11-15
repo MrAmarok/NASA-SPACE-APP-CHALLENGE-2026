@@ -31,8 +31,21 @@ metric. Environment readings belong to the mission and have no user owner, so
 all crew members share them. The recent 14-night sleep scenario and environment
 faults are preserved. Older values are deterministic synthetic demo data; this
 history extends before the existing 42-day mission start. Other personal metrics
-keep their original history lengths. The stored sleep forecasts are still demo
-values, not predictions trained on this longer history.
+keep their original history lengths. The sleep forecast endpoint trains on up to
+160 daily observations for the current user and ignores the fixed demo forecast
+events. It selects a 7-night mean, 28-night mean or direct Ridge autoregression
+for each requested horizon using chronological validation. The following block
+calibrates nominal 90% error intervals, and the final block measures held-out
+error and coverage. These intervals have no guaranteed coverage on dependent
+synthetic data. Fewer than 100 consecutive nights use the existing 14-observation
+linear fallback. Forecasts remain experimental.
+
+Run `bun run ml:train-sleep` from `backend` to reproduce training on all six
+five-month seed histories. It writes the selected models, candidate validation
+errors, held-out errors, coverage and next three nights to
+`ml/artifacts/sleep_duration/evaluation.json`. The API fits the same models on
+database observations at request time, so new valid nights enter training
+without reseeding. The report evaluates synthetic seed data only.
 
 The backend expects PostgreSQL/TimescaleDB, Redis, NATS, and S3-compatible
 object storage from the
