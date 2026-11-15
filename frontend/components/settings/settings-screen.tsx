@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { queueWrite, useOutbox, type EnqueueResult } from "@/lib/outbox";
 import type { DashboardWidget, Device, ReminderRule, UserSettings, WidgetCatalogItem } from "@/lib/types";
+import { AppearanceSection } from "./appearance-section";
 import { countChanges, initialPrefs, type PrivacyPrefs, type Prefs } from "./prefs";
 import { PrivacySection } from "./privacy-section";
 import { RemindersSection } from "./reminders-section";
@@ -20,6 +21,7 @@ const TABS = [
   { key: "rappels", label: "Rappels" },
   { key: "sources", label: "Sources" },
   { key: "confidentialite", label: "Confidentialité" },
+  { key: "apparence", label: "Apparence" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -268,6 +270,7 @@ export function SettingsScreen({
             sessionLockMinutes={settings.privacy.sessionLockMinutes}
             onChange={(key, value) => update((p) => ({ ...p, privacy: { ...p.privacy, [key]: value } }))}
           />
+          <AppearanceSection id={panelId("apparence")} tabId={tabId("apparence")} />
         </div>
       </div>
     </div>

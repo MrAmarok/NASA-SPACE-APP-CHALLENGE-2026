@@ -1,19 +1,35 @@
 import Image from "next/image";
 import { cn } from "@/lib/cn";
 
-/** Shared OrVitals branding for the dashboard sidebar and app header. */
-export function Logo({ className }: { className?: string }) {
+// Trimmed artwork (public/branding): 2037 × 524.
+const LOGO_RATIO = 524 / 2037;
+
+/**
+ * Shared OrVitals branding for the dashboard sidebar and app header. The light-ink artwork
+ * is shown on the dark theme, the original one on the light theme (switched by CSS on
+ * <html data-theme>, so the server HTML already matches).
+ */
+export function Logo({ width = 188, className }: { width?: number; className?: string }) {
+  const height = Math.round(width * LOGO_RATIO);
   return (
     <div className={cn("flex min-w-0 flex-col items-start gap-1", className)}>
       <Image
-        src="/branding/orvitals-logo.png"
+        src="/branding/orvitals-logo-dark.png"
         alt="OrVitals"
-        width={180}
-        height={60}
-        className="h-auto max-w-full"
+        width={width}
+        height={height}
+        className="h-auto max-w-full light:hidden"
         unoptimized
       />
-      <span className="text-label-sm text-fg-3">Crew health monitor</span>
+      <Image
+        src="/branding/orvitals-logo.png"
+        alt="OrVitals"
+        width={width}
+        height={height}
+        className="hidden h-auto max-w-full light:block"
+        unoptimized
+      />
+      <span className="text-label-sm text-fg-2">Crew health monitor</span>
     </div>
   );
 }

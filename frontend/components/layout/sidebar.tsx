@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
 import { getOutbox, useOutbox, useOutboxSynced } from "@/lib/outbox";
@@ -121,7 +122,10 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
 
   return (
     <aside className="sticky top-0 flex h-screen w-[264px] shrink-0 flex-col gap-5 border-r border-line-subtle bg-surface px-4 py-5">
-      <Logo />
+      <div className="flex items-start justify-between gap-2">
+        <Logo />
+        <ThemeToggle />
+      </div>
       <Link
         href="/"
         className="flex items-center gap-3 rounded-lg bg-surface-2 p-3 transition-colors hover:bg-surface-3"

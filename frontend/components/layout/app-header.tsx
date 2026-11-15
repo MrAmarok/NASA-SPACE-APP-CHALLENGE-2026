@@ -1,4 +1,5 @@
 import { WifiOff } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { getMission, getSyncStatus } from "@/lib/api";
 import { clockNow, formatTime, missionElapsed } from "@/lib/format";
 import { Logo } from "./brand";
@@ -9,7 +10,7 @@ export async function AppHeader() {
   const { days } = missionElapsed(mission.startedAt);
   return (
     <header className="flex h-16 items-center justify-between px-10">
-      <Logo />
+      <Logo width={164} />
       <p className="text-body-sm text-fg-2">
         Mission {mission.name} · Jour {days}
       </p>
@@ -22,6 +23,7 @@ export async function AppHeader() {
           </span>
         )}
         <span className="text-body-sm text-fg-2">{formatTime(clockNow())} UTC</span>
+        <ThemeToggle />
       </div>
     </header>
   );
