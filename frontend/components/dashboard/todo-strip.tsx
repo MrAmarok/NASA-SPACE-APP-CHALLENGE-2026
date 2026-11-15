@@ -17,16 +17,16 @@ import { openRequests, progressLabel, requestLabel, requestTiming } from "./requ
 import { SectionHeader } from "./section-header";
 
 /*
- * "À faire aujourd'hui" — fixed block above the grid (never part of gridstack):
+ * "To do today" — fixed block above the grid (never part of gridstack):
  * active alerts first, then today's requests, each with exactly one action.
  */
 
 const CATEGORY_HREF: Record<Category, string> = {
   vitals: "/vitals",
-  sleep_mind: "/sommeil",
-  activity: "/activite",
-  environment: "/environnement",
-  device: "/parametres",
+  sleep_mind: "/sleep",
+  activity: "/activity",
+  environment: "/environment",
+  device: "/settings",
 };
 
 type TileProps = {
@@ -62,12 +62,12 @@ function alertTile(a: Alert): TileProps & { key: string } {
   return {
     key: a.id,
     icon: a.evidence && a.evidence.delta < 0 ? TrendingDown : TriangleExclamationPoint,
-    title: sleepTrend ? "Votre sommeil baisse" : a.title,
-    line: sleepTrend ? `${a.evidence!.window} sous votre durée habituelle` : a.summary,
+    title: sleepTrend ? "Your sleep is dropping" : a.title,
+    line: sleepTrend ? `${a.evidence!.window} below your usual duration` : a.summary,
     alert: true,
     action: (
       <Link href={href} className="text-caption-strong text-accent hover:underline">
-        Voir la tendance →
+        See the trend →
       </Link>
     ),
   };
@@ -81,10 +81,10 @@ function requestTile(r: DataRequest, now?: string): TileProps & { key: string } 
       return {
         ...base,
         icon: FaceSlightlySmiling,
-        line: t.late ? t.text : `À remplir ${t.text.toLowerCase()}`,
+        line: t.late ? t.text : `Fill in ${t.text.toLowerCase()}`,
         action: (
           <ButtonLink href="/questionnaire" size="sm">
-            Répondre
+            Answer
           </ButtonLink>
         ),
       };
@@ -92,10 +92,10 @@ function requestTile(r: DataRequest, now?: string): TileProps & { key: string } 
       return {
         ...base,
         icon: Gauge,
-        line: t.late ? t.text : `À mesurer ${t.text.toLowerCase()}`,
+        line: t.late ? t.text : `Measure ${t.text.toLowerCase()}`,
         action: (
           <ButtonLink href="/vitals" size="sm" variant="secondary">
-            Saisir
+            Enter
           </ButtonLink>
         ),
       };
@@ -103,11 +103,11 @@ function requestTile(r: DataRequest, now?: string): TileProps & { key: string } 
       return {
         ...base,
         icon: GlassWater,
-        line: r.progress ? `${progressLabel(r.progress)} aujourd’hui` : t.text,
+        line: r.progress ? `${progressLabel(r.progress)} today` : t.text,
         late: t.late && !r.progress,
         action: (
-          <ButtonLink href="/activite" size="sm" variant="secondary">
-            Ajouter
+          <ButtonLink href="/activity" size="sm" variant="secondary">
+            Add
           </ButtonLink>
         ),
       };
@@ -118,7 +118,7 @@ function requestTile(r: DataRequest, now?: string): TileProps & { key: string } 
         line: t.text,
         action: (
           <ButtonLink href="/vitals" size="sm" variant="secondary">
-            Saisir
+            Enter
           </ButtonLink>
         ),
       };
@@ -130,11 +130,11 @@ export function TodoStrip({ alerts, requests, now }: { alerts: Alert[]; requests
   const open = openRequests(requests);
   const tiles = [...alerts.map(alertTile), ...open.map((r) => requestTile(r, now))];
   return (
-    <section id="a-faire" aria-labelledby="a-faire-title" className="flex scroll-mt-8 flex-col gap-4">
+    <section id="todo" aria-labelledby="todo-title" className="flex scroll-mt-8 flex-col gap-4">
       <SectionHeader
-        id="a-faire-title"
-        title="À faire aujourd’hui"
-        meta={`${plural(alerts.length, "alerte", "alertes")} · ${plural(open.length, "mesure", "mesures")}`}
+        id="todo-title"
+        title="To do today"
+        meta={`${plural(alerts.length, "alert", "alerts")} · ${plural(open.length, "reading", "readings")}`}
       />
       {tiles.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -143,7 +143,7 @@ export function TodoStrip({ alerts, requests, now }: { alerts: Alert[]; requests
           ))}
         </div>
       ) : (
-        <p className="text-body-sm text-fg-3">Rien à faire pour le moment.</p>
+        <p className="text-body-sm text-fg-3">Nothing to do for now.</p>
       )}
     </section>
   );

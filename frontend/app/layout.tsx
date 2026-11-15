@@ -16,13 +16,13 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "OrVitals — Crew Health Monitor",
-  description: "Suivi de santé de l'équipage — Mission ARTEMIS-5",
+  description: "Crew health monitoring — Mission ARTEMIS-5",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="fr"
+      lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >

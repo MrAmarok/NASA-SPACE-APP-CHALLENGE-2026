@@ -1,7 +1,7 @@
 import type { DashboardWidget, Period, WidgetCatalogItem } from "@/lib/types";
 
 /**
- * Grid geometry (Figma "Spécification gridstack" §1): 12 columns, content cell 78 × 72 px,
+ * Grid geometry (Figma "gridstack spec" §1): 12 columns, content cell 78 × 72 px,
  * 16 px visible gutter. gridstack applies `margin` on each side of the content, hence
  * cellHeight 88 + margin 8, and a 1128 px container offset by −8 px.
  */

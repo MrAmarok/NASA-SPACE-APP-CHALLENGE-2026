@@ -51,10 +51,10 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   );
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * "Se déconnecter": last chance to send pending writes with this session, then the Server
+ * "Sign out": last chance to send pending writes with this session, then the Server
  * Action. Writes still queued keep their author, and the session is kept on the device as a
  * sync credential (`keepSync`) so they go out once the server answers — nobody signed in.
  */
@@ -99,14 +99,14 @@ function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
   };
 
   const title = outbox.authRequired
-    ? "Reconnexion requise"
+    ? "Sign-in required"
     : !online
-      ? "Hors ligne"
+      ? "Offline"
       : busy
-        ? "Synchronisation…"
+        ? "Syncing…"
         : pending === 0
-          ? "Synchro incomplète"
-          : "En attente de synchro";
+          ? "Sync incomplete"
+          : "Waiting to sync";
   const Icon = outbox.authRequired ? TriangleExclamationPoint : !online ? WifiOff : CloudUpload;
 
   return (
@@ -116,34 +116,34 @@ function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
         <span className={cn("text-body-strong", online && !outbox.authRequired ? "text-fg" : "text-caution")}>{title}</span>
       </span>
       {pending > 0 && (
-        <span className="text-caption text-fg-2">{plural(pending, "donnée en file d’attente", "données en file d’attente")}</span>
+        <span className="text-caption text-fg-2">{plural(pending, "item queued", "items queued")}</span>
       )}
       {outbox.waitingFor && (
-        <span className="text-caption text-fg-2">En attente de la reconnexion de {outbox.waitingFor}</span>
+        <span className="text-caption text-fg-2">Waiting for {outbox.waitingFor} to sign in again</span>
       )}
       {outbox.failed > 0 && (
         <span className="flex items-baseline justify-between gap-2">
           <span className="text-caption text-caution">
-            {plural(outbox.failed, "saisie refusée par le serveur", "saisies refusées par le serveur")}
+            {plural(outbox.failed, "entry refused by the server", "entries refused by the server")}
           </span>
           <button
             type="button"
             className="shrink-0 text-caption-strong text-fg-3 underline-offset-2 hover:text-fg-2 hover:underline disabled:opacity-50"
             onClick={() => void outbox.discard()}
             disabled={busy}
-            title="Supprimer de l’appareil les saisies refusées"
+            title="Remove the refused entries from this device"
           >
-            Écarter
+            Discard
           </button>
         </span>
       )}
-      {lastSyncAt && <span className="text-mono-sm text-fg-3">Dernière synchro {formatTime(lastSyncAt)} UTC</span>}
+      {lastSyncAt && <span className="text-mono-sm text-fg-3">Last sync {formatTime(lastSyncAt)} UTC</span>}
       {outbox.authRequired ? (
         <Link
           href={`/?${EXPIRED_PARAM}=${EXPIRED_VALUE}`}
           className="inline-flex h-8 w-full items-center justify-center rounded-md border border-line bg-surface text-caption-strong text-fg hover:bg-surface-3"
         >
-          Se reconnecter
+          Sign in again
         </Link>
       ) : (
         <Button
@@ -154,7 +154,7 @@ function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
           onClick={() => void retry()}
           disabled={busy}
         >
-          {busy ? "Synchronisation…" : "Réessayer la synchro"}
+          {busy ? "Syncing…" : "Retry sync"}
         </Button>
       )}
     </div>
@@ -182,7 +182,7 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
       <Link
         href="/"
         className="flex items-center gap-3 rounded-lg bg-surface-2 p-3 transition-colors hover:bg-surface-3"
-        title="Changer de profil"
+        title="Switch profile"
       >
         <Avatar initials={me.initials} size="sm" />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -196,8 +196,8 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
         <ChevronDown className="size-4 text-fg-3" aria-hidden />
       </Link>
 
-      <nav aria-label="Catégories" className="flex flex-col gap-0.5">
-        <span className="px-2.5 pb-1.5 text-label-sm text-fg-3">Mes catégories</span>
+      <nav aria-label="Categories" className="flex flex-col gap-0.5">
+        <span className="px-2.5 pb-1.5 text-label-sm text-fg-3">My categories</span>
         {NAV_CATEGORIES.map((e) => (
           <NavItem key={e.href} entry={e} active={isActive(e)} />
         ))}
@@ -213,7 +213,7 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
         <form action={() => signOut(me.id)}>
           <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
             <LogOut className="size-4" aria-hidden />
-            Se déconnecter
+            Sign out
           </button>
         </form>
         <ThemeSwitch />

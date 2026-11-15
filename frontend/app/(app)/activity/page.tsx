@@ -17,41 +17,41 @@ import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { getActivity, getHydration } from "@/lib/api";
 import { PAGE_RISKS } from "@/lib/hrp";
 
-export const metadata: Metadata = { title: "Activité & Récupération — OrVitals" };
+export const metadata: Metadata = { title: "Activity & Recovery — OrVitals" };
 
 export default async function ActivityPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["today", "14d", "30d"] as const, "14d");
   const [activity, hydration] = await Promise.all([getActivity(periodDays(period)), getHydration()]);
   const { days, stats, sessions, recovery, bodyMass } = activity;
 
-  // Today's entry (in progress); no entry today = no data, not zero minutes.
+  // Today’s entry (in progress); no entry today = no data, not zero minutes.
   const today = days.find((d) => d.inProgress);
   const todayMin = today?.minutes ?? null;
   const exercisePct = todayMin != null ? todayMin / stats.goalMin : 0;
   // Exercise minutes come from the (simulated) watch; the daily total is derived from it.
   const watch = sessions[0];
-  const watchSource = watch ? shortSource(watch.source) : "montre";
+  const watchSource = watch ? shortSource(watch.source) : "watch";
   const lastHydration = hydration.entries[hydration.entries.length - 1] ?? null;
 
   return (
     <PageContainer className="@container">
       <CategoryHeader
-        title="Activité & Récupération"
-        summary={exercisePct >= 1 ? "Objectif d’exercice atteint" : exercisePct >= 0.5 ? "Bonne progression" : "Exercice du jour en cours"}
-        attention={hydration.totalMl < hydration.goalMl ? "hydratation à compléter" : undefined}
+        title="Activity & Recovery"
+        summary={exercisePct >= 1 ? "Exercise goal reached" : exercisePct >= 0.5 ? "Good progress" : "Today’s exercise in progress"}
+        attention={hydration.totalMl < hydration.goalMl ? "hydration below goal" : undefined}
         actions={
           <>
             <PeriodTabs
               defaultValue="14d"
               options={[
-                { value: "today", label: "Aujourd’hui" },
-                { value: "14d", label: "14 jours" },
-                { value: "30d", label: "30 jours" },
+                { value: "today", label: "Today" },
+                { value: "14d", label: "14 days" },
+                { value: "30d", label: "30 days" },
               ]}
             />
             {/* TODO(backend): open the manual entry form (exercise, hydration, effort) → offline outbox. */}
-            <ExportPdfButton report={{ title: "Activité et récupération", period, data: { "Activité": activity, "Hydratation du jour": hydration } }} />
-            <MeasurementEntry metrics={["hydration", "body_mass"]} label="Ajouter une saisie" />
+            <ExportPdfButton report={{ title: "Activity & Recovery", period, data: { "Activity": activity, "Today’s hydration": hydration } }} />
+            <MeasurementEntry metrics={["hydration", "body_mass"]} label="Add an entry" />
           </>
         }
       />
@@ -61,7 +61,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
           todayMin={todayMin}
           goalMin={stats.goalMin}
           nextSession={stats.nextSession}
-          provenance={provenanceLine("derived", `${watchSource} simulée`)}
+          provenance={provenanceLine("derived", `simulated ${watchSource}`)}
         />
         <HydrationCard
           initialTotalMl={hydration.totalMl}
@@ -71,15 +71,15 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
         <RecoveryCard
           recovery={recovery}
           // TODO(backend): the recovery payload has no origin/source yet; it comes from the simulated watch.
-          provenance={provenanceLine("simulated_device", watchSource, recovery.perceivedExertion != null && "effort déclaré")}
+          provenance={provenanceLine("simulated_device", watchSource, recovery.perceivedExertion != null && "self-reported exertion")}
         />
       </div>
 
       {days.length > 0 ? (
-        <ExerciseChart days={days} goalMin={stats.goalMin} provenance={provenanceLine("derived", `${watchSource} simulée`)} />
+        <ExerciseChart days={days} goalMin={stats.goalMin} provenance={provenanceLine("derived", `simulated ${watchSource}`)} />
       ) : (
-        <EmptyCard title="Minutes d’exercice" height={160}>
-          Aucune séance d’exercice reçue pour le moment.
+        <EmptyCard title="Exercise minutes" height={160}>
+          No exercise sessions received yet.
         </EmptyCard>
       )}
 
@@ -87,15 +87,15 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
         {sessions.length > 0 ? (
           <SessionList sessions={sessions} />
         ) : (
-          <EmptyCard title="Dernières séances" height={96}>
-            Aucune séance enregistrée.
+          <EmptyCard title="Recent sessions" height={96}>
+            No sessions recorded.
           </EmptyCard>
         )}
         <BodyMassCard
           valueKg={bodyMass.valueKg}
           measuredAt={bodyMass.measuredAt}
           // TODO(backend): body mass has no origin/source in the payload yet.
-          provenance={provenanceLine("real_device", "balance")}
+          provenance={provenanceLine("real_device", "scale")}
         />
       </div>
 

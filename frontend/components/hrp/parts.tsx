@@ -18,7 +18,7 @@ export function HazardLetter({ hazard, className }: { hazard: Hazard; className?
   );
 }
 
-/** External source link: publisher + page title, small and muted (`compact`: "Source NASA" only). */
+/** External source link: publisher + page title, small and muted (`compact`: "Source: NASA" only). */
 export function SourceLink({ id, compact = false, className }: { id: SourceId; compact?: boolean; className?: string }) {
   const s = SOURCES[id];
   return (
@@ -30,7 +30,7 @@ export function SourceLink({ id, compact = false, className }: { id: SourceId; c
     >
       {compact ? (
         <span title={s.label}>
-          Source <span className="text-caption-strong text-fg-2">{s.publisher}</span>
+          Source: <span className="text-caption-strong text-fg-2">{s.publisher}</span>
         </span>
       ) : (
         <>
@@ -39,7 +39,7 @@ export function SourceLink({ id, compact = false, className }: { id: SourceId; c
         </>
       )}
       <ExternalLink className="size-3 shrink-0" aria-hidden />
-      <span className="sr-only">(nouvel onglet)</span>
+      <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
 }

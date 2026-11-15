@@ -21,9 +21,9 @@ import { crewLogin, revokeToken, SYNC_PIN_TTL_MS, SYNC_TOKEN_TTL_MS, type SyncJa
 
 /**
  * Session Server Actions.
- * - `loginWithPin`: identification screen (useActionState) → POST /auth/crew-login →
+ * - `loginWithPin`: sign-in screen (useActionState) → POST /auth/crew-login →
  *   httpOnly session cookie (expiry = `expiresAt`) → /dashboard.
- * - `logout`: "Se déconnecter" → POST /auth/logout → cookie cleared → /.
+ * - `logout`: "Sign out" → POST /auth/logout → cookie cleared → /.
  * - `resumeSession` / `pruneSyncCredentials`: device sync credentials (lib/server/sync-jar.ts)
  *   so queued writes reach the server once it is back, signed in or not.
  */
@@ -50,7 +50,7 @@ function keepToken(jar: SyncJar, profile: SessionProfile, token: string) {
 }
 
 /**
- * "Changer de profil" without logging out: the previous astronaut's session is kept as their
+ * "Switch profile" without logging out: the previous astronaut's session is kept as their
  * sync credential (their queued writes may still need it); released at the next page load
  * when nothing of theirs is queued (pruneSyncCredentials).
  */
@@ -91,8 +91,8 @@ export async function loginWithPin(previous: LoginState, formData: FormData): Pr
   const attempt = (previous.status === "error" ? previous.attempt : 0) + 1;
   const fail = (message: string): LoginState => ({ status: "error", message, attempt });
 
-  if (!astronautId) return fail("Profil inconnu : revenez à l’équipage et choisissez votre profil.");
-  if (!/^\d{6}$/.test(pin)) return fail("Saisissez les 6 chiffres de votre code.");
+  if (!astronautId) return fail("Unknown profile: go back to the crew and choose your profile.");
+  if (!/^\d{6}$/.test(pin)) return fail("Enter the 6 digits of your PIN.");
 
   let login: ApiLoginResponse;
   try {
@@ -102,22 +102,22 @@ export async function loginWithPin(previous: LoginState, formData: FormData): Pr
       timeoutMs: TIMEOUTS.auth,
     });
   } catch (error) {
-    if (isUnauthorized(error)) return fail("Code incorrect. Vérifiez vos 6 chiffres et réessayez.");
+    if (isUnauthorized(error)) return fail("Incorrect PIN. Check your 6 digits and try again.");
     if (!(error instanceof BackendUnreachableError)) {
-      return fail("Connexion impossible pour le moment. Réessayez dans un instant.");
+      return fail("Can't sign in right now. Try again in a moment.");
     }
     // Mission server unreachable: offline session, writes queued until it answers again.
-    if (!OFFLINE_LOGIN) return fail("Le serveur de mission ne répond pas : connexion impossible pour le moment.");
+    if (!OFFLINE_LOGIN) return fail("The mission server isn't responding: you can't sign in right now.");
     const verifier = (await readPinVerifiers())[astronautId];
     const demo = demoAstronauts.find((a) => a.id === astronautId);
     if (!verifier && !demo) {
-      return fail("Le serveur de mission ne répond pas : une première connexion en ligne est nécessaire sur ce poste.");
+      return fail("The mission server isn't responding: a first online sign-in is required on this station.");
     }
-    if (lockedUntil(astronautId)) return fail("Trop d’essais hors ligne. Réessayez dans quelques minutes.");
+    if (lockedUntil(astronautId)) return fail("Too many offline attempts. Try again in a few minutes.");
     // Known on this station: the PIN must match its last online sign-in.
     if (verifier && !verifyPin(pin, verifier)) {
       recordFailure(astronautId);
-      return fail("Code incorrect. Vérifiez vos 6 chiffres et réessayez.");
+      return fail("Incorrect PIN. Check your 6 digits and try again.");
     }
     clearFailures(astronautId);
     // Keep the PIN (encrypted, httpOnly): POST /auth/crew-login checks it once the server
@@ -145,7 +145,7 @@ export async function loginWithPin(previous: LoginState, formData: FormData): Pr
 
   const expiresAt = new Date(login?.expiresAt);
   if (!login?.token || Number.isNaN(expiresAt.getTime())) {
-    return fail("Connexion impossible pour le moment. Réessayez dans un instant.");
+    return fail("Can't sign in right now. Try again in a moment.");
   }
   const profile = profileFromLogin(login.astronaut ?? {}, astronautId);
   const jar = await readSyncJar();
@@ -159,7 +159,7 @@ export async function loginWithPin(previous: LoginState, formData: FormData): Pr
 }
 
 /**
- * "Se déconnecter": invalidates the server session (best effort), clears the cookie, back to the
+ * "Sign out": invalidates the server session (best effort), clears the cookie, back to the
  * crew screen. With `keepSync` (writes of this astronaut still queued on the device) the token
  * is kept as a sync credential instead of being revoked — released by pruneSyncCredentials once
  * the queue is empty. An offline login keeps its PIN entry for the same reason.

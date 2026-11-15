@@ -13,15 +13,15 @@ type Wellbeing = { fatigue: number | null; mood: number | null; stress: number |
  */
 const SCALES = [
   { key: "fatigue", label: "Fatigue", attention: (v: number) => v >= 4 },
-  { key: "mood", label: "Humeur", attention: (v: number) => v <= 2 },
+  { key: "mood", label: "Mood", attention: (v: number) => v <= 2 },
   { key: "stress", label: "Stress", attention: (v: number) => v >= 4 },
 ] as const;
 
-/** "Comment vous sentez-vous": fatigue / humeur / stress of the last questionnaire. */
+/** "How you feel": fatigue / mood / stress of the last questionnaire. */
 export function WellbeingCard({ wellbeing }: { wellbeing: Wellbeing }) {
   return (
     <Card className="flex flex-col gap-3">
-      <MetricLabel icon={<FaceSlightlySmiling aria-hidden />}>Comment vous sentez-vous</MetricLabel>
+      <MetricLabel icon={<FaceSlightlySmiling aria-hidden />}>How you feel</MetricLabel>
       {SCALES.map((s) => {
         const value = wellbeing[s.key];
         return (
@@ -30,7 +30,7 @@ export function WellbeingCard({ wellbeing }: { wellbeing: Wellbeing }) {
             <SegmentScale
               value={value}
               tone={value != null && s.attention(value) ? "caution" : "info"}
-              label={value != null ? `${s.label} : ${value} sur 5` : `${s.label} : non renseigné`}
+              label={value != null ? `${s.label}: ${value} out of 5` : `${s.label}: not answered`}
               className="min-w-0 flex-1 [&>span]:h-2"
             />
             <span className={value != null ? "shrink-0 text-mono text-fg" : "shrink-0 text-mono text-fg-3"}>
@@ -39,7 +39,7 @@ export function WellbeingCard({ wellbeing }: { wellbeing: Wellbeing }) {
           </div>
         );
       })}
-      <ProvenanceTag variant="text">1 = faible · 5 = élevé · déclaré {dayMoment(wellbeing.declaredAt)}</ProvenanceTag>
+      <ProvenanceTag variant="text">1 = low · 5 = high · reported {dayMoment(wellbeing.declaredAt)}</ProvenanceTag>
     </Card>
   );
 }

@@ -18,13 +18,13 @@ export function PrivacySection({
   onChange: (key: keyof PrivacyPrefs, value: boolean) => void;
 }) {
   const items: { key: keyof PrivacyPrefs; label: string }[] = [
-    { key: "questionnairesMedicalOnly", label: "Seule l’équipe médicale peut voir mes questionnaires" },
-    { key: "shareReadinessWithCommand", label: "Partager un résumé anonyme avec le commandement" },
-    { key: "sessionLock", label: `Verrouiller la session après ${sessionLockMinutes || 5} min sans activité` },
+    { key: "questionnairesMedicalOnly", label: "Only the medical team can see my questionnaires" },
+    { key: "shareReadinessWithCommand", label: "Share an anonymous summary with command" },
+    { key: "sessionLock", label: `Lock the session after ${sessionLockMinutes || 5} min of inactivity` },
   ];
 
   return (
-    <SettingsSection id={id} title="Confidentialité">
+    <SettingsSection id={id} title="Privacy">
       <ul className="flex flex-col">
         {items.map((item) => (
           <SettingsRow key={item.key}>
@@ -35,7 +35,7 @@ export function PrivacySection({
       </ul>
       <p className="flex items-start gap-1.5 pt-2 text-caption text-fg-3">
         <Lock className="mt-px size-3.5 shrink-0" aria-hidden />
-        Les données hors ligne restent chiffrées sur cet appareil jusqu’à leur synchronisation.
+        Offline data stays encrypted on this device until it syncs.
       </p>
     </SettingsSection>
   );

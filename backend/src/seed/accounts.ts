@@ -119,10 +119,12 @@ const objectOr = (value: unknown) =>
  * (defaults filled in, user choices kept).
  */
 export async function seedPreferences(userId: string, firstname: string) {
-  const name = `${firstname} — personnel`;
+  const name = `${firstname} — personal`;
+  // Dashboards seeded before the English migration were named "<firstname> — personnel".
+  const names = [name, `${firstname} — personnel`];
   const dashboards = await Dashboard.findForUser(userId);
   const dashboard =
-    dashboards.find((item) => item.toJSON().name === name) ??
+    dashboards.find((item) => names.includes(item.toJSON().name)) ??
     (await new Dashboard({
       userId,
       name,

@@ -32,9 +32,9 @@ export function ExportPdfButton({ report }: { report: PdfReport }) {
   return (
     <div className="flex flex-col gap-1">
       <Button variant="secondary" leadingIcon={<Download aria-hidden />} disabled={busy} onClick={download}>
-        {busy ? "Préparation du PDF…" : "Exporter en PDF"}
+        {busy ? "Preparing the PDF…" : "Export as PDF"}
       </Button>
-      {error && <p role="alert" className="text-caption text-caution">Export impossible. Réessayez.</p>}
+      {error && <p role="alert" className="text-caption text-caution">Export failed. Try again.</p>}
     </div>
   );
 }

@@ -32,7 +32,7 @@ test("line charts label their vertical scale in the metric unit", () => {
 
 test("sleep axes display hours and minutes and compact axes retain both bounds", () => {
   const sleep = renderToStaticMarkup(<LineChart points={[{ value: 420 }]} domain={[360, 480]} duration />);
-  for (const tick of ["6h00", "7h00", "8h00"]) assert.ok(sleep.includes(tick));
+  for (const tick of ["6h 00m", "7h 00m", "8h 00m"]) assert.ok(sleep.includes(tick));
   const compact = renderToStaticMarkup(<Sparkline values={[60, 80]} height={28} unit="bpm" />);
   assert.ok(compact.includes("60 bpm"));
   assert.ok(compact.includes("80 bpm"));

@@ -3,7 +3,7 @@ import { CardBones, ChartCardBones, HeaderBones, ListCardBones, MetricCardBones,
 /** V2 · 06 while activity loads: exercise / hydration / recovery, 14-day chart, sessions. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement de l’activité" className="@container">
+    <PageBones label="Loading activity" className="@container">
       <HeaderBones actions={2} />
       <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
         {Array.from({ length: 3 }, (_, i) => (

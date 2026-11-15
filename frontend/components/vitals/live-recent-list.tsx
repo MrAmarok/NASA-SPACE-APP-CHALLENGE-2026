@@ -8,13 +8,13 @@ import { useLiveRecent, useNow } from "@/lib/live-store";
 import type { Measurement, MetricKey, PersonalReference } from "@/lib/types";
 import { VITALS, rowStatus, vitalLabel, vitalValue } from "./vitals-meta";
 
-/** Rows shown in "Dernières mesures". */
+/** Rows shown in "Latest readings". */
 const ROWS = 5;
 /** Live rows join only for the metrics this list shows (the vitals), not sleep, hydration… */
 const isVital = (m: Measurement) => m.metric in VITALS;
 
 /**
- * Body of the vitals "Dernières mesures" card: the server's recent measurements, with the
+ * Body of the vitals "Latest readings" card: the server's recent measurements, with the
  * vitals received since (WebSocket or a local entry) on top. `references` are the personal
  * ranges of the metrics (server values); `serverNow` is the server's `clockNow()`.
  */
@@ -34,7 +34,7 @@ export function LiveRecentList({
   return (
     <ul>
       {rows.length === 0 && (
-        <li className="border-t border-line-subtle py-4 text-body-sm text-fg-3">Aucune mesure reçue pour le moment.</li>
+        <li className="border-t border-line-subtle py-4 text-body-sm text-fg-3">No readings received yet.</li>
       )}
       {rows.map((m) => {
         const value = vitalValue(m);

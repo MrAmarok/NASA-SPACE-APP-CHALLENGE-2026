@@ -13,7 +13,7 @@ const IDLE: LoginState = { status: "idle" };
 /**
  * 6-digit PIN (one box per digit): auto-advance, backspace to the previous box,
  * arrow keys, paste / one-time-code autofill, numeric keyboard. Digits are masked.
- * "Continuer" is enabled once the 6 digits are entered.
+ * "Continue" is enabled once the 6 digits are entered.
  *
  * Submits to the `loginWithPin` Server Action (POST /auth/crew-login, httpOnly session
  * cookie, redirect to /dashboard). The form posts the Server Action itself, so it also
@@ -122,7 +122,7 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
       <input type="hidden" name="pin" value={digits.join("")} />
       <div className="flex w-full flex-col items-center gap-3">
         <p id={labelId} className="text-caption-strong text-fg-2">
-          Votre code à 6 chiffres
+          Your 6-digit PIN
         </p>
         <div role="group" aria-labelledby={labelId} className="flex w-full gap-2">
           {digits.map((digit, i) => {
@@ -150,7 +150,7 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
                   pattern="[0-9]*"
                   autoComplete={i === 0 ? "one-time-code" : "off"}
                   autoFocus={i === 0}
-                  aria-label={`Chiffre ${i + 1} sur ${LENGTH}`}
+                  aria-label={`Digit ${i + 1} of ${LENGTH}`}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={status ? messageId : undefined}
                   value={digit}
@@ -182,18 +182,18 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
           trailingIcon={<ArrowRight aria-hidden />}
           className="w-full"
         >
-          Continuer
+          Continue
         </Button>
         <button
           type="button"
           onClick={() => {
             // TODO(auth): POST /auth/badge { badgeUid } once a badge reader is wired.
-            setMessage("Lecteur de badge pas encore disponible : utilisez votre code.");
+            setMessage("Badge reader not available yet: use your PIN.");
           }}
           className="inline-flex items-center gap-1.5 text-body-strong text-accent hover:underline"
         >
           <ScanLine className="size-4" aria-hidden />
-          Utiliser mon badge à la place
+          Use my badge instead
         </button>
         <p
           id={messageId}

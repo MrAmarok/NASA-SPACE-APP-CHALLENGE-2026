@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Section title + muted meta on the same baseline ("Mes widgets · 8 widgets · 7 derniers jours"). */
+/** Section title + muted meta on the same baseline ("My widgets · 8 widgets · last 7 days"). */
 export function SectionHeader({ id, title, meta }: { id?: string; title: ReactNode; meta?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

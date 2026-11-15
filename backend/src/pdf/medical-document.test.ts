@@ -11,8 +11,8 @@ test("medical PDFs contain all results, lab ranges, flags and patient metadata",
   const blocks = medicalDocumentBlocks(record, "Elena Vasquez · AX-01");
   const table = blocks.find((b) => b.kind === "table");
   expect(table?.rows).toHaveLength(12);
-  expect(table?.rows[11]).toEqual(["Vitamine D (25-OH)", "52 nmol/L", "75 – 250", "Sous l’intervalle du labo"]);
-  expect(table?.rows[0][1]).toBe("13,6 g/dL");
+  expect(table?.rows[11]).toEqual(["Vitamine D (25-OH)", "52 nmol/L", "75 – 250", "Below lab range"]);
+  expect(table?.rows[0][1]).toBe("13.6 g/dL");
   expect(JSON.stringify(blocks)).toContain("2026-11-09 03:45:00 UTC");
   expect(JSON.stringify(blocks)).toContain("Elena Vasquez");
   const pdf = await PDFDocument.load(await createDemoMedicalPdf(record, "Elena Vasquez · AX-01"));

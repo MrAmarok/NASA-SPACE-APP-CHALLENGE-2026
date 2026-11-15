@@ -19,7 +19,7 @@ type View = {
 const DESIGN_PER_PAGE = 4;
 
 /**
- * Hero row (intro + "1–4 sur 6" + prev/next) and the horizontally scrolling crew list
+ * Hero row (intro + "1–4 of 6" + prev/next) and the horizontally scrolling crew list
  * (CSS scroll-snap) with pagination dots. Cards are passed as children (server-rendered).
  */
 export function CrewCarousel({ intro, total, children }: { intro: ReactNode; total: number; children: ReactNode }) {
@@ -104,14 +104,14 @@ export function CrewCarousel({ intro, total, children }: { intro: ReactNode; tot
 
   return (
     <>
-      <div className="flex items-end justify-between gap-6 px-10 pb-8 pt-10">
+      <div className="flex items-end justify-between gap-6 px-10 pb-6 pt-10">
         {intro}
         <div className="flex shrink-0 items-center gap-4">
           <p className="text-body-sm text-fg-2" aria-live="polite">
-            {view.first + 1}–{view.last + 1} sur {total}
+            {view.first + 1}–{view.last + 1} of {total}
           </p>
           <IconButton
-            label="Profils précédents"
+            label="Previous profiles"
             shape="round"
             aria-controls="crew-list"
             disabled={view.atStart}
@@ -120,7 +120,7 @@ export function CrewCarousel({ intro, total, children }: { intro: ReactNode; tot
             <ChevronLeft aria-hidden />
           </IconButton>
           <IconButton
-            label="Profils suivants"
+            label="Next profiles"
             shape="round"
             aria-controls="crew-list"
             disabled={view.atEnd}
@@ -135,22 +135,24 @@ export function CrewCarousel({ intro, total, children }: { intro: ReactNode; tot
         id="crew-list"
         ref={scroller}
         role="region"
-        aria-roledescription="carrousel"
-        aria-label="Profils de l’équipage"
-        className="relative flex snap-x snap-mandatory scroll-px-10 gap-6 overflow-x-auto scroll-smooth px-10 [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
+        aria-roledescription="carousel"
+        aria-label="Crew profiles"
+        // pt/pb: room for the hover lift and shadow (overflow-x clips both axes).
+        // Edge mask: cards fade out in the side gutters while they scroll past.
+        className="relative flex snap-x snap-mandatory scroll-px-10 gap-6 overflow-x-auto scroll-smooth px-10 pb-6 pt-2 [mask-image:linear-gradient(to_right,transparent,#000_40px,#000_calc(100%_-_40px),transparent)] [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>
 
       {pages > 1 && (
-        <div className="flex items-center justify-center px-10 pt-4">
+        <div className="flex items-center justify-center px-10">
           {Array.from({ length: pages }, (_, page) => {
             const active = page === activePage;
             return (
               <button
                 key={page}
                 type="button"
-                aria-label={`Page ${page + 1} sur ${pages}`}
+                aria-label={`Page ${page + 1} of ${pages}`}
                 aria-current={active ? "true" : undefined}
                 aria-controls="crew-list"
                 onClick={() => scrollToPage(page)}

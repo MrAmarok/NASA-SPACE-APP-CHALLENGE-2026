@@ -242,7 +242,7 @@ describe("outbox", () => {
     assert.equal(outbox.getSnapshot().failed, 1);
   });
 
-  test("« Réessayer » replays the refused writes too", async () => {
+  test("\"Retry\" replays the refused writes too", async () => {
     const { server, outbox } = setup();
     server.mode = "down";
     const r = await outbox.enqueue({ kind: "hydration", payload: hydration(250) });

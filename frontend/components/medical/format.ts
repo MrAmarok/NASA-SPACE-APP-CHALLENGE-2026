@@ -1,19 +1,18 @@
 import { formatDayMonth } from "@/lib/format";
 import type { MedicalRecord, MedicalResult } from "@/lib/types";
 
-/** Singular kind shown on each exam card ("Analyse · …"). */
+/** Singular kind shown on each exam card ("Lab test · …"). */
 export const TYPE_SINGULAR: Record<MedicalRecord["type"], string> = {
-  lab: "Analyse",
-  imaging: "Imagerie",
-  cognitive: "Test cognitif",
+  lab: "Lab test",
+  imaging: "Imaging",
+  cognitive: "Cognitive test",
   observation: "Observation",
-  reference_exam: "Imagerie",
+  reference_exam: "Imaging",
 };
 
-/** "08 nov." (zero-padded day, as in the design). */
+/** "Nov 8" (exam day, UTC). */
 export function formatExamDay(iso: string): string {
-  const s = formatDayMonth(iso);
-  return /^\d\s/.test(s) ? `0${s}` : s;
+  return formatDayMonth(iso);
 }
 
 /** Lower-cases the first letter unless the first word is an acronym ("PDF 3 p." stays). */
@@ -23,9 +22,7 @@ export function lowerFirst(s: string): string {
 
 /** "1 PDF · 12 images" */
 export function attachmentsLabel(record: MedicalRecord): string | null {
-  const parts = record.attachments.map((a) =>
-    a.kind === "pdf" ? `${a.count} PDF` : `${a.count} image${a.count > 1 ? "s" : ""}`,
-  );
+  const parts = record.attachments.map((a) => `${a.count} ${a.kind === "pdf" ? "PDF" : "image"}${a.count === 1 ? "" : "s"}`);
   return parts.length ? parts.join(" · ") : null;
 }
 
@@ -33,18 +30,19 @@ export function hasPdf(record: MedicalRecord): boolean {
   return record.attachments.some((a) => a.kind === "pdf");
 }
 
-/** Values exactly as the lab gave them, with a French decimal comma. */
+/** Values exactly as the lab gave them (US decimal point). */
 export function formatLabValue(value: MedicalResult["value"]): string {
-  return typeof value === "number" ? String(value).replace(".", ",") : value;
+  return typeof value === "number" ? String(value) : value;
 }
 
+/** Lab range text as the lab gave it ("12.0 – 16.0"). */
 export function formatLabRange(text: string): string {
-  return text.replace(/(\d)\.(\d)/g, "$1,$2");
+  return text;
 }
 
 export const LAB_FLAG_LABEL: Record<"below" | "above", string> = {
-  below: "Sous l’intervalle du labo",
-  above: "Au-dessus de l’intervalle du labo",
+  below: "Below the lab range",
+  above: "Above the lab range",
 };
 
 export function isFlagged(r: MedicalResult): r is MedicalResult & { labFlag: "below" | "above" } {
@@ -69,6 +67,6 @@ export function keyResults(results: MedicalResult[], count: number): MedicalResu
 export function normalize(s: string): string {
   return s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 }

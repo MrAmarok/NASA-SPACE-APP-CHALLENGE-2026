@@ -19,15 +19,15 @@ export function LiveMissionConnection({ missionId }: { missionId: string }) {
   return null;
 }
 
-/** "Sommeil plus court…" → "sommeil plus court…" after the "Prénom —" prefix; keeps "SpO₂", "CO₂"… */
+/** "Shorter sleep…" → "shorter sleep…" after the "First name —" prefix; keeps "SpO₂", "CO₂"… */
 function lowerFirst(sentence: string) {
   const rest = (sentence.split(" ")[0] ?? "").slice(1);
-  if (rest !== rest.toLocaleLowerCase("fr-FR")) return sentence;
-  return sentence.charAt(0).toLocaleLowerCase("fr-FR") + sentence.slice(1);
+  if (rest !== rest.toLocaleLowerCase("en-US")) return sentence;
+  return sentence.charAt(0).toLocaleLowerCase("en-US") + sentence.slice(1);
 }
 
 /**
- * "Alertes importantes" of the crew screen, live: new alerts of any crew member join,
+ * "Important alerts" of the crew screen, live: new alerts of any crew member join,
  * resolved ones leave. `firstNames`: astronaut code → first name. `serverNow`: the server's
  * `clockNow()`, for the relative times.
  */

@@ -163,7 +163,7 @@ Scenario rows use these `telemetry_event.name` values:
 | `device.status` | device registry entry (`kind`, `label`, `status`, `module`) |
 | `crew.status` | stored crew assessment (wording used while live alerts agree) |
 | `sync.completed` | last app sync of a crew member |
-| `mission.started` | mission metadata (`name`), `occurred_at` = J1 |
+| `mission.started` | mission metadata (`name`), `occurred_at` = mission day 1 |
 
 Unauthenticated clients can submit telemetry using a stable,
 client-generated `anonymousId` and a valid ingestion API key:
@@ -260,14 +260,14 @@ Example:
     "id": "…", "astronautId": "AX-01", "metric": "heart_rate", "value": 74,
     "unit": "bpm", "measuredAt": "…", "receivedAt": "…",
     "origin": "simulated_device",
-    "source": {"kind":"device","deviceId":"watch-01","label":"Montre (simulée)"},
+    "source": {"kind":"device","deviceId":"watch-01","label":"Watch (simulated)"},
     "quality": "valid"
   }
 }
 ```
 
 A device or bridge reports a status change through `POST /telemetry`:
-`{"name":"device.status","missionId":"artemis-5","source":"DP-01","properties":{"kind":"dosimeter","label":"Dosimètre personnel","status":"weak_signal"}}`.
+`{"name":"device.status","missionId":"artemis-5","source":"DP-01","properties":{"kind":"dosimeter","label":"Personal dosimeter","status":"weak_signal"}}`.
 
 Server-side publishing (`backend/src/services`):
 
@@ -347,7 +347,7 @@ Alerts, reminder rules, data requests, medical records and exercise sessions
 are persisted (tables `alert`, `reminder_rule`, `data_request`,
 `medical_record`, `medical_result`, `medical_note`, `exercise_session`,
 migration `0005_persistence_domains`). Response types follow
-`docs/Interface_Donnees_API.md` §5; the extra fields listed below are
+`docs/Data_API_Interface.md` §5; the extra fields listed below are
 additive. Device pairing (`POST /me/devices/pair`) still answers `501`.
 
 ### Alerts
@@ -375,7 +375,7 @@ additive. Device pairing (`POST /me/devices/pair`) still answers `501`.
 ```bash
 curl -X POST http://localhost:3001/alerts/al-sleep-ax01/escalate \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"message":"Je dors mal depuis 5 nuits"}'
+  -d '{"message":"I have been sleeping badly for 5 nights"}'
 ```
 
 ### Reminder rules and data requests
@@ -390,8 +390,8 @@ curl -X POST http://localhost:3001/alerts/al-sleep-ax01/escalate \
 | `GET /me/requests/:requestId` | `{ request }` |
 | `POST /me/requests/:requestId/skip` | `{ request }` |
 
-- `ReminderRule` has §5.3 fields plus `label` and `sentence` (« Tous les jours
-  à 12:00 »). Times are `HH:MM` UTC, and `weekday` runs from 0 (Sunday) to 6.
+- `ReminderRule` has §5.3 fields plus `label` and `sentence` ("Every day at
+  12:00"). Times are `HH:MM` UTC, and `weekday` runs from 0 (Sunday) to 6.
   `daily` needs `time`, `weekly` needs `time` and `weekday`, and
   `every_n_hours` needs `everyHours` plus an optional `window`. `on_wake`
   uses `time` when set, otherwise 07:00, until wake detection is wired.
@@ -449,9 +449,9 @@ curl -X POST http://localhost:3001/alerts/al-sleep-ax01/escalate \
 ```bash
 curl -X POST http://localhost:3001/me/medical-records \
   -H "authorization: Bearer $TOKEN" \
-  -F "file=@bilan.pdf;type=application/pdf" -F type=lab \
-  -F "title=Bilan martial" -F performedAt=2026-11-12T08:00:00Z \
-  -F 'results=[{"parameter":"Ferritine","value":38,"unit":"µg/L","labRange":{"low":15,"high":150,"text":"15 – 150"},"labFlag":"within"}]'
+  -F "file=@iron-panel.pdf;type=application/pdf" -F type=lab \
+  -F "title=Iron panel" -F performedAt=2026-11-12T08:00:00Z \
+  -F 'results=[{"parameter":"Ferritin","value":38,"unit":"µg/L","labRange":{"low":15,"high":150,"text":"15 – 150"},"labFlag":"within"}]'
 ```
 
 ### Exercise sessions
@@ -463,7 +463,7 @@ curl -X POST http://localhost:3001/me/medical-records \
 | `GET /me/exercise/daily?days=14` | `ExerciseDailyResponse` |
 
 - `type` is a code (`treadmill`, `ared`, `cycle`). The extra `label` field
-  holds the display text (« Tapis roulant »). `breakdown[]` and `nextSession`
+  holds the display text ("Treadmill"). `breakdown[]` and `nextSession`
   also carry `label`.
 - Daily minutes are the sum of the day's completed sessions against the 60 min
   goal. A day without any session has `minutes: null`; it is never shown as 0.

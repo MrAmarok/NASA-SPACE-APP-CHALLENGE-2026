@@ -62,15 +62,15 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     <PageContainer className="@container">
       <CategoryHeader
         title="Vitals"
-        summary={`${upToDate} ${upToDate > 1 ? "mesures" : "mesure"} sur ${cards.length} à jour`}
+        summary={`${upToDate} of ${cards.length} readings up to date`}
         attention={
           expected?.nextExpectedAt &&
-          `${lowerFirst(vitalLabel(expected.metric))} attendue à ${formatTime(expected.nextExpectedAt)}`
+          `${lowerFirst(vitalLabel(expected.metric))} due at ${formatTime(expected.nextExpectedAt)}`
         }
         actions={
           <>
             <PeriodSelector defaultValue="7d" />
-            <ExportPdfButton report={{ title: "Vitals", period, data: { "Dernières mesures": latest, "Historique cardiaque": hrSeries, "Mesures récentes": recent } }} />
+            <ExportPdfButton report={{ title: "Vitals", period, data: { "Latest values": latest, "Heart rate history": hrSeries, "Recent readings": recent } }} />
             {/* TODO(backend): open the manual entry form → POST /me/measurements (offline outbox). */}
             <MeasurementEntry crew={crew} />
             {isDoctor && <CrewVitalsEditor />}
@@ -87,22 +87,22 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
       {hrSeries.points.length > 0 ? (
         <HeartRateChart
           series={hrSeries}
-          provenance={heartRate ? provenanceLine(heartRate.origin, shortSource(heartRate.source.label)) : "Simulée · montre"}
+          provenance={heartRate ? provenanceLine(heartRate.origin, shortSource(heartRate.source.label)) : "Simulated · watch"}
         />
       ) : (
-        <EmptyCard title={`Fréquence cardiaque sur ${period === "24h" ? "24 h" : period === "30d" ? "30 jours" : "7 jours"}`} height={200}>
-          Aucune mesure de fréquence cardiaque reçue sur la période sélectionnée.
+        <EmptyCard title={`Heart rate over ${period === "24h" ? "24 h" : period === "30d" ? "30 days" : "7 days"}`} height={200}>
+          No heart rate readings received for the selected period.
         </EmptyCard>
       )}
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="flex flex-col">
           <ListCardHeader
-            title="Dernières mesures"
+            title="Latest readings"
             action={
               // No dedicated measurements history screen yet: the medical history is the closest one.
-              <ButtonLink href="/historique" variant="ghost" size="sm" trailingIcon={<ArrowRight aria-hidden />}>
-                Voir tout l’historique
+              <ButtonLink href="/history" variant="ghost" size="sm" trailingIcon={<ArrowRight aria-hidden />}>
+                View full history
               </ButtonLink>
             }
           />

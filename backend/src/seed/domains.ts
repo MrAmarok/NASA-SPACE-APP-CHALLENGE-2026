@@ -94,13 +94,13 @@ async function seedAlerts(
       category: "vitals",
       severity: "critical",
       kind: "experimental_trend",
-      title: "SpO₂ bas 91 %",
-      summary: "SpO₂ à 91 %, la mesure est à refaire",
+      title: "Low SpO₂ 91%",
+      summary: "SpO₂ at 91%, retake the reading",
       message:
-        "Dernière mesure de SpO₂ à 91 %, sous la référence personnelle (97–99 %). Refaire la mesure au repos.",
+        "Latest SpO₂ reading at 91%, below your usual range (97–99%). Retake the reading at rest.",
       evidence: null,
       origin: "simulated_device",
-      source: "Oxymètre (simulé)",
+      source: "Oximeter (simulated)",
       raisedAt: "2026-11-14T13:58:11Z",
       acknowledged: null,
     },
@@ -110,20 +110,20 @@ async function seedAlerts(
       category: "sleep_mind",
       severity: "caution",
       kind: "experimental_trend",
-      title: "Durée de sommeil en baisse depuis 5 nuits",
-      summary: "Sommeil plus court depuis 5 nuits",
+      title: "Sleep duration down for 5 nights",
+      summary: "Shorter sleep for 5 nights",
       message:
-        "Moyenne de 5 h 12 sur les 5 dernières nuits, contre 6 h 50 pour votre référence personnelle (30 jours). Cette tendance mérite une vérification ; ce n'est pas un diagnostic.",
+        "Average of 5 h 12 min over the last 5 nights, versus 6 h 50 min for your usual duration (30 days). This trend is worth a check; it is not a diagnosis.",
       evidence: {
         metric: "sleep_duration",
-        window: "5 nuits",
+        window: "5 nights",
         observed: 312,
         reference: 410,
         delta: -98,
         unit: "min",
       },
       origin: "simulated_device",
-      source: "Montre (simulée)",
+      source: "Watch (simulated)",
       raisedAt: "2026-11-14T13:54:02Z",
       acknowledged: { at: "2026-11-14T13:55:30Z", by: "AX-01" },
     },
@@ -133,12 +133,12 @@ async function seedAlerts(
       category: "activity",
       severity: "caution",
       kind: "experimental_trend",
-      title: "Hydratation sous l'objectif du jour",
-      summary: "Hydratation à 1,1 L sur 2,5 L",
-      message: "1,1 L déclarés sur un objectif personnel de 2,5 L à 13:32.",
+      title: "Hydration below today's goal",
+      summary: "Hydration at 1.1 L of 2.5 L",
+      message: "1.1 L logged against a personal goal of 2.5 L at 13:32.",
       evidence: null,
       origin: "manual",
-      source: "Saisie",
+      source: "Manual entry",
       raisedAt: "2026-11-14T13:32:40Z",
       acknowledged: { at: "2026-11-14T13:40:00Z", by: "AX-05" },
     },
@@ -196,16 +196,16 @@ const ruleTemplates: Record<
 > = {
   wellbeing: {
     metric: "questionnaire.daily_wellbeing",
-    label: "Questionnaire fatigue & humeur",
+    label: "Fatigue & mood questionnaire",
     cadence: "daily",
     time: "12:00",
-    condition: "Relance après 2 h sans réponse",
+    condition: "Follow-up after 2 h without an answer",
     isMedicalProtocol: false,
     active: true,
   },
   bp: {
     metric: "blood_pressure",
-    label: "Pression artérielle",
+    label: "Blood pressure",
     cadence: "daily",
     time: "15:00",
     isMedicalProtocol: true,
@@ -215,24 +215,24 @@ const ruleTemplates: Record<
   // start keeps that request on a 3-hour slot.
   hydration: {
     metric: "hydration",
-    label: "Hydratation",
+    label: "Hydration",
     cadence: "every_n_hours",
     everyHours: 3,
     window: { from: "09:00", to: "21:00" },
-    condition: "Préférence perso. : rappel si < 50 % de l'objectif à 14:00",
+    condition: "Personal preference: reminder if < 50% of the goal at 14:00",
     isMedicalProtocol: false,
     active: true,
   },
   sleepQuality: {
     metric: "sleep_quality",
-    label: "Qualité du sommeil",
+    label: "Sleep quality",
     cadence: "on_wake",
     isMedicalProtocol: false,
     active: true,
   },
   bodyMass: {
     metric: "body_mass",
-    label: "Masse corporelle",
+    label: "Body mass",
     cadence: "weekly",
     weekday: 1,
     time: "07:00",
@@ -421,7 +421,7 @@ async function seedRemindersAndRequests(
     );
   }
 
-  // Ad-hoc request raised with the SpO₂ alert: "1 mesure à refaire".
+  // Ad-hoc request raised with the SpO₂ alert: "1 reading to retake".
   const amara = crew.get("AX-03");
   await db.delete(dataRequest).where(eq(dataRequest.id, "rq-ax03-spo2-recheck"));
   if (amara) {
@@ -432,8 +432,8 @@ async function seedRemindersAndRequests(
       ruleId: null,
       slotKey: null,
       metric: "spo2",
-      title: "SpO₂ à refaire",
-      reason: `Mesure à refaire au repos après l'alerte SpO₂ de ${formatClockOf(raisedAt)}.`,
+      title: "Retake SpO₂",
+      reason: `Retake the reading at rest after the ${formatClockOf(raisedAt)} SpO₂ alert.`,
       dueAt: new Date(raisedAt.getTime() + 15 * MINUTE_MS),
       createdAt: raisedAt,
     });
@@ -449,6 +449,8 @@ type SessionSeed = {
   hr: number | null;
   rpe: number | null;
 };
+
+const SESSION_SOURCE = "Watch (simulated)";
 
 const T = "treadmill";
 const A = "ared";
@@ -523,7 +525,7 @@ async function seedExercise(ctx: SeedContext, crew: Map<string, string>) {
     const day = addDays(today, dayIndex - 13);
     const prefix = `ex-${slug(code)}-${day}`;
     if (sessions === "rest") {
-      rows.push({ id: `${prefix}-rest`, userId, type: "rest", status: "rest", startedAt: utcDayStart(day) });
+      rows.push({ id: `${prefix}-rest`, userId, type: "rest", status: "rest", startedAt: utcDayStart(day), source: SESSION_SOURCE });
       return;
     }
     sessions.forEach((session, index) => {
@@ -536,6 +538,7 @@ async function seedExercise(ctx: SeedContext, crew: Map<string, string>) {
         type: session.type,
         status: "completed",
         startedAt,
+        source: SESSION_SOURCE,
         durationMin: session.minutes,
         avgHeartRate: session.hr,
         perceivedExertion: session.rpe,
@@ -555,6 +558,7 @@ async function seedExercise(ctx: SeedContext, crew: Map<string, string>) {
       type: A,
       status: "planned",
       startedAt: at(day, clock),
+      source: SESSION_SOURCE,
       durationMin: 45,
     });
   };
@@ -624,52 +628,52 @@ const elenaRecords: RecordSeed[] = [
   {
     suffix: "1108",
     type: "lab",
-    title: "Bilan sanguin",
+    title: "Blood panel",
     performedAt: "2026-11-08T07:40:00Z",
     preflight: false,
     source: "import",
-    sourceLabel: "Import · laboratoire de bord",
+    sourceLabel: "Import · onboard lab",
     author: "E. Vasquez",
     status: "new",
     attachments: [{ kind: "pdf", count: 1, pages: 3, sizeBytes: 412_000 }],
     syncStatus: "pending",
-    summary: "PDF 3 p. · 12 paramètres",
+    summary: "PDF 3 p. · 12 parameters",
     reference: "LAB-2026-1108-01",
-    details: { analyzer: "Analyseur hématologique de bord", importedBy: "E. Vasquez" },
+    details: { analyzer: "Onboard hematology analyzer", importedBy: "E. Vasquez" },
     pdf: true,
     results: [
-      { parameter: "Hémoglobine", value: 13.6, unit: "g/dL", low: 12, high: 16, text: "12.0 – 16.0", flag: "within" },
-      { parameter: "Hématocrite", value: 40.2, unit: "%", low: 36, high: 46, text: "36 – 46", flag: "within" },
-      { parameter: "Leucocytes", value: 6.1, unit: "10⁹/L", low: 4, high: 10, text: "4.0 – 10.0", flag: "within" },
-      { parameter: "Plaquettes", value: 245, unit: "10⁹/L", low: 150, high: 400, text: "150 – 400", flag: "within" },
-      { parameter: "Glycémie à jeun", value: 5.1, unit: "mmol/L", low: 3.9, high: 5.8, text: "3.9 – 5.8", flag: "within" },
-      { parameter: "Créatinine", value: 68, unit: "µmol/L", low: 45, high: 90, text: "45 – 90", flag: "within" },
-      { parameter: "Calcium total", value: 2.38, unit: "mmol/L", low: 2.15, high: 2.55, text: "2.15 – 2.55", flag: "within" },
-      { parameter: "Vitamine D (25-OH)", value: 52, unit: "nmol/L", low: 75, high: 250, text: "75 – 250", flag: "below" },
+      { parameter: "Hemoglobin", value: 13.6, unit: "g/dL", low: 12, high: 16, text: "12.0 – 16.0", flag: "within" },
+      { parameter: "Hematocrit", value: 40.2, unit: "%", low: 36, high: 46, text: "36 – 46", flag: "within" },
+      { parameter: "White blood cells", value: 6.1, unit: "10⁹/L", low: 4, high: 10, text: "4.0 – 10.0", flag: "within" },
+      { parameter: "Platelets", value: 245, unit: "10⁹/L", low: 150, high: 400, text: "150 – 400", flag: "within" },
+      { parameter: "Fasting glucose", value: 5.1, unit: "mmol/L", low: 3.9, high: 5.8, text: "3.9 – 5.8", flag: "within" },
+      { parameter: "Creatinine", value: 68, unit: "µmol/L", low: 45, high: 90, text: "45 – 90", flag: "within" },
+      { parameter: "Total calcium", value: 2.38, unit: "mmol/L", low: 2.15, high: 2.55, text: "2.15 – 2.55", flag: "within" },
+      { parameter: "Vitamin D (25-OH)", value: 52, unit: "nmol/L", low: 75, high: 250, text: "75 – 250", flag: "below" },
       { parameter: "Sodium", value: 140, unit: "mmol/L", low: 135, high: 145, text: "135 – 145", flag: "within" },
       { parameter: "Potassium", value: 4.2, unit: "mmol/L", low: 3.5, high: 5.1, text: "3.5 – 5.1", flag: "within" },
-      { parameter: "Ferritine", value: 65, unit: "µg/L", low: 15, high: 150, text: "15 – 150", flag: "within" },
-      { parameter: "Magnésium", value: 0.85, unit: "mmol/L", low: 0.7, high: 1.05, text: "0.70 – 1.05", flag: "within" },
+      { parameter: "Ferritin", value: 65, unit: "µg/L", low: 15, high: 150, text: "15 – 150", flag: "within" },
+      { parameter: "Magnesium", value: 0.85, unit: "mmol/L", low: 0.7, high: 1.05, text: "0.70 – 1.05", flag: "within" },
     ],
   },
   {
     suffix: "1102",
     type: "cognitive",
-    title: "Test de vigilance",
+    title: "Vigilance test",
     performedAt: "2026-11-02T10:00:00Z",
     preflight: false,
     source: "entry",
-    sourceLabel: "Saisie",
+    sourceLabel: "Entry",
     author: "E. Vasquez",
     status: "read",
     attachments: [],
     syncStatus: "synced",
-    summary: "Score 46/50 · temps de réaction 312 ms",
+    summary: "Score 46/50 · reaction time 312 ms",
   },
   {
     suffix: "1028",
     type: "imaging",
-    title: "Échographie cardiaque",
+    title: "Cardiac ultrasound",
     performedAt: "2026-10-28T09:00:00Z",
     preflight: false,
     source: "import",
@@ -681,43 +685,43 @@ const elenaRecords: RecordSeed[] = [
       { kind: "image", count: 12 },
     ],
     syncStatus: "synced",
-    summary: "Compte rendu + 12 images",
+    summary: "Report + 12 images",
     pdf: true,
   },
   {
     suffix: "1015",
     type: "observation",
-    title: "Observation équipe médicale",
+    title: "Medical team observation",
     performedAt: "2026-10-15T16:00:00Z",
     preflight: false,
     source: "entry",
-    sourceLabel: "Saisie · équipe médicale sol",
-    author: "Équipe médicale sol",
+    sourceLabel: "Entry · ground medical team",
+    author: "Ground medical team",
     status: "read",
     attachments: [],
     syncStatus: "synced",
     summary: "1 note",
     notes: [
       {
-        author: "Équipe médicale sol",
+        author: "Ground medical team",
         at: "2026-10-15T16:05:00Z",
-        text: "Point hebdomadaire réalisé avec l'astronaute. Pas de remarque particulière.",
+        text: "Weekly check-in held with the astronaut. Nothing to report.",
       },
     ],
   },
   {
     suffix: "0814",
     type: "reference_exam",
-    title: "Densitométrie osseuse (DXA)",
+    title: "Bone densitometry (DXA)",
     performedAt: "2026-08-14T09:00:00Z",
     preflight: true,
     source: "import",
-    sourceLabel: "Import · examen de référence pré-vol",
-    author: "Centre médical",
+    sourceLabel: "Import · preflight baseline exam",
+    author: "Medical center",
     status: "read",
     attachments: [{ kind: "pdf", count: 1 }],
     syncStatus: "synced",
-    summary: "Examen de référence pré-vol",
+    summary: "Preflight baseline exam",
     pdf: true,
   },
 ];

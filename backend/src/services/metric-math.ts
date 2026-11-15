@@ -177,7 +177,7 @@ export const positionFor = (
 /**
  * Ordinary least squares on (index, value); returns `horizon` future points
  * spaced by `stepMs` after the last observation, with a ±1.96σ band that
- * widens with the horizon. Experimental by design (docs §1 "Prévisions").
+ * widens with the horizon. Experimental by design (docs §1 "Forecasts").
  */
 export const linearForecast = (
   observations: { at: number; value: number }[],

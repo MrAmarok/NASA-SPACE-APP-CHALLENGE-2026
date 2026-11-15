@@ -20,7 +20,7 @@ const row = (
     message: id,
     evidence: null,
     origin: "simulated_device",
-    source: "Montre (simulée)",
+    source: "Watch (simulated)",
     raisedAt: new Date(raisedAt),
     acknowledgedAt: null,
     acknowledgedBy: null,

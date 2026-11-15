@@ -6,7 +6,7 @@ import { EXPIRED_PARAM, EXPIRED_VALUE, SESSION_COOKIE } from "./lib/server/cooki
  * on every /me/* call, and a 401 there sends the user back to the login flow).
  * - Signed-in screens without a session cookie → crew selection (/).
  * - /?session=expired (token rejected by the server) → clears the cookie, then /.
- * The crew screen (/) and /identification/* stay public.
+ * The crew screen (/) and /sign-in/* stay public.
  */
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
@@ -30,12 +30,12 @@ export const config = {
     "/",
     "/dashboard/:path*",
     "/vitals/:path*",
-    "/sommeil/:path*",
-    "/activite/:path*",
-    "/environnement/:path*",
-    "/risques/:path*",
-    "/historique/:path*",
-    "/parametres/:path*",
+    "/sleep/:path*",
+    "/activity/:path*",
+    "/environment/:path*",
+    "/risks/:path*",
+    "/history/:path*",
+    "/settings/:path*",
     "/questionnaire/:path*",
   ],
 };

@@ -4,10 +4,10 @@ import { addDays, DAY_MS, utcDayKey, utcDayStart } from "./calendar";
 export const EXERCISE_GOAL_MIN = 60;
 
 export const exerciseTypeLabels: Record<string, string> = {
-  treadmill: "Tapis roulant",
-  ared: "Résistance ARED",
-  cycle: "Vélo ergomètre",
-  rest: "Repos",
+  treadmill: "Treadmill",
+  ared: "ARED resistance",
+  cycle: "Cycle ergometer",
+  rest: "Rest",
 };
 
 export const exerciseTypeLabel = (type: string): string =>
@@ -17,11 +17,11 @@ export type ExerciseSessionJSON = {
   id: string;
   startedAt: string;
   type: string;
-  /** Display label of `type`, e.g. "Tapis roulant". */
+  /** Display label of `type`, e.g. "Treadmill". */
   label: string;
   durationMin: number;
   avgHeartRate: number | null;
-  /** null = "non renseigné" (absence, not zero). */
+  /** null = "not entered" (absence, not zero). */
   perceivedExertion: number | null;
   origin: string;
   source: string;

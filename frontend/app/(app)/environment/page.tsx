@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { EmptyCard } from "@/app/_ui/empty";
 import { Co2Card } from "@/components/environment/co2-card";
@@ -8,6 +9,8 @@ import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { getDevices, getEnvironment, getRadiation } from "@/lib/api";
 import { PAGE_HAZARDS, PAGE_RISKS } from "@/lib/hrp";
 
+export const metadata: Metadata = { title: "Environment — OrVitals" };
+
 export default async function EnvironmentPage() {
   const [env, radiation, devices] = await Promise.all([getEnvironment(), getRadiation(), getDevices()]);
   const co2 = env.latest.find((r) => r.metric === "co2");
@@ -17,13 +20,13 @@ export default async function EnvironmentPage() {
     <PageContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Environnement"
-          subtitle="L’air de l’habitacle et la radiation, en un coup d’œil"
+          title="Environment"
+          subtitle="Cabin air and radiation at a glance"
           actions={
             <ExportPdfButton report={{
-              title: "Environnement",
-              period: "Derniers relevés et historique CO2 sur 24 h",
-              data: { "Environnement": env, "Radiation": radiation.available ? radiation : null },
+              title: "Environment",
+              period: "Latest readings and 24 h CO₂ history",
+              data: { "Environment": env, "Radiation": radiation.available ? radiation : null },
             }} />
           }
         />
@@ -31,8 +34,8 @@ export default async function EnvironmentPage() {
         {env.latest.length > 0 ? (
           <LiveAirStatus latest={env.latest} modules={env.modules} thresholdsConfigured={env.thresholds.length > 0} />
         ) : (
-          <EmptyCard title="Air de l’habitacle" height={72}>
-            Aucun relevé des capteurs d’air reçu pour le moment.
+          <EmptyCard title="Cabin air" height={72}>
+            No air sensor readings received yet.
           </EmptyCard>
         )}
 
@@ -45,7 +48,7 @@ export default async function EnvironmentPage() {
             <RadiationCard status={radiation.status} dosimeterSimulated={dosimeter?.simulated ?? true} />
           ) : (
             <EmptyCard title="Radiation" height={160}>
-              Aucune donnée de votre dosimètre personnel pour le moment.
+              No data from your personal dosimeter yet.
             </EmptyCard>
           )}
           <Co2Card
@@ -60,7 +63,7 @@ export default async function EnvironmentPage() {
           <LiveModulesCard modules={env.modules} />
         ) : (
           <EmptyCard title="Modules" height={96}>
-            Aucun module de capteurs déclaré pour cette mission.
+            No sensor modules declared for this mission.
           </EmptyCard>
         )}
 

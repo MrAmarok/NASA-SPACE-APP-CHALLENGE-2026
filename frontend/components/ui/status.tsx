@@ -24,7 +24,7 @@ export const textTone: Record<Tone, string> = {
   missing: "text-fg-3",
 };
 
-/** Coloured dot + plain-language label ("Tout va bien", "Sommeil à surveiller"). */
+/** Colored dot + plain-language label ("All good", "Sleep to watch"). */
 export function StatusDot({
   tone,
   children,
@@ -45,12 +45,12 @@ export function StatusDot({
 }
 
 const originLabel: Record<DataOrigin, string> = {
-  manual: "Déclarée",
-  simulated_device: "Simulée",
-  real_device: "Mesurée",
-  historical_dataset: "Historique",
-  derived: "Calculée",
-  predicted: "Prédite",
+  manual: "Self-reported",
+  simulated_device: "Simulated",
+  real_device: "Measured",
+  historical_dataset: "Historical",
+  derived: "Calculated",
+  predicted: "Predicted",
 };
 
 export function originToLabel(origin: DataOrigin) {
@@ -58,8 +58,8 @@ export function originToLabel(origin: DataOrigin) {
 }
 
 /**
- * Discreet provenance marker required by the docs (measured / declared / simulated / predicted).
- * `variant="tag"` = hairline box; `variant="text"` = inline caption ("Simulée · montre · il y a 30 s").
+ * Discreet provenance marker required by the docs (measured / self-reported / simulated / predicted).
+ * `variant="tag"` = hairline box; `variant="text"` = inline caption ("Simulated · watch · 30 s ago").
  */
 export function ProvenanceTag({
   origin,

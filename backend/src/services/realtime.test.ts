@@ -34,7 +34,7 @@ describe("typedEventsFor", () => {
     expect(event.type).toBe("environment.reading");
     expect(event.payload.reading).toMatchObject({
       metric: "cabin_temperature",
-      label: "Température",
+      label: "Temperature",
       value: 22.1,
       unit: "°C",
       module: "habitat",
@@ -54,7 +54,7 @@ describe("typedEventsFor", () => {
         value: 74,
         unit: "bpm",
         source: "watch-01",
-        properties: { origin: "simulated_device", deviceId: "watch-01", sourceLabel: "Montre (simulée)" },
+        properties: { origin: "simulated_device", deviceId: "watch-01", sourceLabel: "Watch (simulated)" },
       }),
       elena,
     );
@@ -64,7 +64,7 @@ describe("typedEventsFor", () => {
       astronautId: "AX-01",
       metric: "heart_rate",
       value: 74,
-      source: { kind: "device", deviceId: "watch-01", label: "Montre (simulée)" },
+      source: { kind: "device", deviceId: "watch-01", label: "Watch (simulated)" },
     });
   });
 
@@ -75,14 +75,14 @@ describe("typedEventsFor", () => {
         name: "measurement",
         metric: "blood_pressure",
         unit: "mmHg",
-        properties: { origin: "manual", quality: "missing", qualityReason: "demande sans réponse" },
+        properties: { origin: "manual", quality: "missing", qualityReason: "unanswered request" },
       }),
       elena,
     );
     expect(event.payload.measurement).toMatchObject({
       value: null,
       quality: "missing",
-      qualityReason: "demande sans réponse",
+      qualityReason: "unanswered request",
       source: { kind: "manual" },
     });
   });
@@ -93,7 +93,7 @@ describe("typedEventsFor", () => {
         userId: "user-elena",
         name: "device.status",
         source: "DP-01",
-        properties: { kind: "dosimeter", label: "Dosimètre personnel", status: "weak_signal", simulated: true },
+        properties: { kind: "dosimeter", label: "Personal dosimeter", status: "weak_signal", simulated: true },
       }),
       elena,
     );
@@ -104,7 +104,7 @@ describe("typedEventsFor", () => {
         device: {
           id: "DP-01",
           kind: "dosimeter",
-          label: "Dosimètre personnel",
+          label: "Personal dosimeter",
           simulated: true,
           status: "weak_signal",
           lastSeenAt: "2026-11-14T14:05:00.000Z",

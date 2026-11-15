@@ -1,10 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
-/** "Catégorie › Page" trail above the page title (Figma "Breadcrumb"). */
+/** "Category › Page" trail above the page title (Figma "Breadcrumb"). */
 export function Breadcrumb({ parent, current }: { parent: { href: string; label: string }; current: string }) {
   return (
-    <nav aria-label="Fil d’Ariane">
+    <nav aria-label="Breadcrumb">
       <ol className="flex items-center gap-1.5">
         <li>
           <Link href={parent.href} className="text-caption text-fg-3 transition-colors hover:text-fg-2">

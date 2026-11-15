@@ -33,7 +33,7 @@ export function ListRow({
 }) {
   return (
     <li className={cn("flex items-center gap-4 border-t border-line-subtle", action ? "py-3" : "py-3.5")}>
-      <span className="w-[88px] shrink-0 text-mono text-fg-3">{time}</span>
+      <span className="w-[120px] shrink-0 text-mono text-fg-3">{time}</span>
       <span className={cn("min-w-0 flex-1 text-fg", itemStrong ? "text-body-strong" : "text-body")}>{item}</span>
       {value !== undefined && <span className="w-[110px] shrink-0 text-mono text-fg">{value}</span>}
       <span className={cn("flex shrink-0", action ? "justify-end" : "w-[230px] max-w-[40%]")}>{status}</span>

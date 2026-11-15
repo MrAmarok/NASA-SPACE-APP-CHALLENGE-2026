@@ -21,7 +21,7 @@ export type GridSize = { w: number; h: number };
 export type SizePresets = Record<SizeKey, GridSize | null>;
 
 export const SIZE_KEYS: SizeKey[] = ["S", "M", "L"];
-export const SIZE_NAMES: Record<SizeKey, string> = { S: "Petit", M: "Moyen", L: "Grand" };
+export const SIZE_NAMES: Record<SizeKey, string> = { S: "Small", M: "Medium", L: "Large" };
 
 export const WIDGET_ICONS: Record<WidgetId, LucideIcon> = {
   "heart-rate": HeartPulse,

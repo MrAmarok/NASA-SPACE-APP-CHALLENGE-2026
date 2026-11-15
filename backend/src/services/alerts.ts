@@ -106,7 +106,7 @@ export class AlertService {
     return this.publish(updated);
   }
 
-  /** "Prévenir l'équipe médicale". Keeps the first escalation time. */
+  /** "Notify the medical team". Keeps the first escalation time. */
   public async escalate(
     alertId: string,
     actorUserId: string,

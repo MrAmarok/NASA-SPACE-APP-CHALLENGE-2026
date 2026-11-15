@@ -9,8 +9,8 @@ import { ExamCard } from "./exam-card";
 import { normalize } from "./format";
 import { RecordDetail } from "./record-detail";
 
-const ALL = "Tout";
-/** Filter groups in display order ("Imagerie" also covers pre-flight reference exams). */
+const ALL = "All";
+/** Filter groups in display order ("Imaging" also covers pre-flight reference exams). */
 const GROUPS = [...new Set(Object.values(medicalTypeLabels))];
 
 function searchText(r: MedicalRecord): string {
@@ -40,7 +40,7 @@ export function MedicalHistory({ records, online }: { records: MedicalRecord[]; 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div role="group" aria-label="Filtrer par type d’examen" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Filter by exam type" className="flex flex-wrap gap-2">
           {[ALL, ...GROUPS].map((g) => {
             const active = g === group;
             return (
@@ -64,14 +64,14 @@ export function MedicalHistory({ records, online }: { records: MedicalRecord[]; 
         <div className="flex h-9 w-full items-center gap-2 rounded-md border border-line bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent sm:w-[280px]">
           <Search className="size-4 shrink-0 text-fg-3" aria-hidden />
           <label htmlFor={searchId} className="sr-only">
-            Rechercher un examen
+            Search exams
           </label>
           <input
             id={searchId}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher un examen"
+            placeholder="Search exams"
             className="min-w-0 flex-1 bg-transparent text-body-sm text-fg placeholder:text-fg-3 focus:outline-none"
           />
         </div>
@@ -79,11 +79,11 @@ export function MedicalHistory({ records, online }: { records: MedicalRecord[]; 
 
       {visible.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line p-8 text-center text-body-sm text-fg-3">
-          {q ? `Aucun examen ne correspond à « ${query.trim()} ».` : "Aucun examen dans cette catégorie."}
+          {q ? `No exam matches “${query.trim()}”.` : "No exams in this category."}
         </p>
       ) : (
         <div className="flex flex-col items-start gap-6 lg:flex-row">
-          <ul aria-label="Examens" className="flex w-full shrink-0 flex-col gap-3 lg:w-[420px]">
+          <ul aria-label="Exams" className="flex w-full shrink-0 flex-col gap-3 lg:w-[420px]">
             {visible.map((r) => (
               <li key={r.id}>
                 <ExamCard

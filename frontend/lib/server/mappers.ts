@@ -7,7 +7,7 @@
  * - the API sends lists newest first, the charts expect them oldest first;
  * - units / metric names from the simulator are normalized ("C" → "°C").
  *
- * Mappers are written against docs/Interface_Donnees_API.md §5 and accept the partial
+ * Mappers are written against docs/Data_API_Interface.md §5 and accept the partial
  * shapes the server returns today (null fields, missing objects): they never throw on a
  * missing field, they produce an explicit absence instead.
  */
@@ -121,22 +121,22 @@ export const METRIC_UNITS: Partial<Record<MetricKey, string>> = {
 
 /** Plain-language labels (requests, reminders) for the metrics a request can target. */
 const METRIC_LABELS: Partial<Record<DataRequest["metric"], string>> = {
-  "questionnaire.daily_wellbeing": "Questionnaire fatigue & humeur",
-  heart_rate: "Fréquence cardiaque",
-  respiratory_rate: "Respiration",
-  spo2: "Saturation O₂",
-  blood_pressure: "Pression artérielle",
-  body_temperature: "Température corporelle",
-  sleep_duration: "Durée du sommeil",
-  sleep_quality: "Qualité du sommeil",
+  "questionnaire.daily_wellbeing": "Fatigue & mood questionnaire",
+  heart_rate: "Heart rate",
+  respiratory_rate: "Breathing rate",
+  spo2: "SpO₂",
+  blood_pressure: "Blood pressure",
+  body_temperature: "Body temperature",
+  sleep_duration: "Sleep duration",
+  sleep_quality: "Sleep quality",
   fatigue: "Fatigue",
-  mood: "Humeur",
+  mood: "Mood",
   stress: "Stress",
-  exercise_duration: "Exercice",
-  perceived_exertion: "Effort ressenti",
-  recovery_hr_1min: "Récupération cardiaque",
-  hydration: "Hydratation",
-  body_mass: "Masse corporelle",
+  exercise_duration: "Exercise",
+  perceived_exertion: "Perceived exertion",
+  recovery_hr_1min: "1-min heart rate recovery",
+  hydration: "Hydration",
+  body_mass: "Body mass",
 };
 export const metricLabel = (metric: DataRequest["metric"]) => METRIC_LABELS[metric] ?? metric;
 
@@ -166,7 +166,7 @@ export function toMission(raw: unknown, fallbackStartedAt: string): Mission {
 const ROLE_UNKNOWN = new Set(["unknown", ""]);
 const roleLabel = (role: unknown) => {
   const r = str(role);
-  return r && !ROLE_UNKNOWN.has(r) ? r : "Membre d’équipage";
+  return r && !ROLE_UNKNOWN.has(r) ? r : "Crew member";
 };
 
 /** Astronaut from an API astronaut / user pair; the UI id is the astronaut code. */
@@ -187,14 +187,14 @@ export function toAstronaut(a: ApiAstronaut | undefined, user: Partial<ApiUser> 
 const latestNumber = (v: unknown): number | null => (isObj(v) ? (v.quality === "missing" ? null : num(v.value)) : num(v));
 
 const STATUS_LABEL: Record<Severity, string> = {
-  nominal: "Tout va bien",
-  caution: "Un point à surveiller",
-  critical: "Un point à vérifier",
+  nominal: "All good",
+  caution: "To watch",
+  critical: "To check",
 };
 
 function pendingLabel(n: number) {
-  if (n <= 0) return "Rien à faire aujourd’hui";
-  return `${n} ${n > 1 ? "choses" : "chose"} à faire aujourd’hui`;
+  if (n <= 0) return "Nothing to do today";
+  return `${n} ${n > 1 ? "things" : "thing"} to do today`;
 }
 
 /** Crew item: flat in the API ({ astronautId: UUID, code, firstname… }), nested in the UI. */
@@ -259,7 +259,7 @@ export function crewIdIndex(rawCrew: unknown[]): Map<string, string> {
 
 export function toAlert(raw: unknown, resolveAstronaut: (id: string) => string = (id) => id): Alert | null {
   if (!isObj(raw) || !str(raw.id)) return null;
-  const title = str(raw.title) ?? "Alerte";
+  const title = str(raw.title) ?? "Alert";
   const evidence = isObj(raw.evidence) ? raw.evidence : null;
   return {
     id: str(raw.id)!,
@@ -315,22 +315,22 @@ export function toRequest(raw: unknown): DataRequest | null {
   };
 }
 
-const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** V2 sentence of a reminder rule: "Tous les jours à 12:00", "Toutes les 3 h, de 08:00 à 20:00"… */
+/** V2 sentence of a reminder rule: "Every day at 12:00", "Every 3 h, from 08:00 to 20:00"… */
 function reminderSentence(rule: Pick<ReminderRule, "cadence" | "time" | "everyHours" | "window" | "weekday">) {
   switch (rule.cadence) {
     case "daily":
-      return rule.time ? `Tous les jours à ${rule.time}` : "Tous les jours";
+      return rule.time ? `Every day at ${rule.time}` : "Every day";
     case "every_n_hours": {
-      const every = `Toutes les ${rule.everyHours ?? 1} h`;
-      return rule.window ? `${every}, de ${rule.window.from} à ${rule.window.to}` : every;
+      const every = `Every ${rule.everyHours ?? 1} h`;
+      return rule.window ? `${every}, from ${rule.window.from} to ${rule.window.to}` : every;
     }
     case "on_wake":
-      return "À chaque réveil (détecté par la montre)";
+      return "Each time you wake up (detected by the watch)";
     case "weekly": {
-      const day = rule.weekday != null ? `Chaque ${WEEKDAYS[rule.weekday % 7]}` : "Chaque semaine";
-      return rule.time ? `${day} à ${rule.time}` : day;
+      const day = rule.weekday != null ? `Every ${WEEKDAYS[rule.weekday % 7]}` : "Every week";
+      return rule.time ? `${day} at ${rule.time}` : day;
     }
   }
 }
@@ -389,7 +389,7 @@ export function toMeasurement(raw: unknown, resolveAstronaut: (id: string) => st
     source: {
       kind: oneOf(source.kind, ["device", "manual", "import"] as const, origin === "manual" ? "manual" : "device"),
       deviceId: str(source.deviceId) ?? undefined,
-      label: str(source.label) ?? (origin === "manual" ? "Saisie manuelle" : "Capteur"),
+      label: str(source.label) ?? (origin === "manual" ? "Manual entry" : "Sensor"),
     },
     quality,
     qualityReason: str(raw.qualityReason) ?? undefined,
@@ -406,7 +406,7 @@ export function toReference(raw: unknown): PersonalReference | null {
     high: num(raw.high)!,
     unit: normalizeUnit(raw.unit, METRIC_UNITS[metric] ?? ""),
     window: "30d",
-    method: str(raw.method) ?? "Plage personnelle sur 30 jours",
+    method: str(raw.method) ?? "Personal range over 30 days",
   };
 }
 
@@ -475,7 +475,7 @@ export function toSleepNight(raw: unknown): SleepNight | null {
     wakeAt: str(raw.wakeAt),
     perceivedQuality: num(raw.perceivedQuality),
     origin: oneOf(raw.origin, ORIGINS, "simulated_device"),
-    source: str(raw.source) ?? "Montre",
+    source: str(raw.source) ?? "Watch",
   };
 }
 
@@ -494,7 +494,7 @@ export function toSleep(raw: unknown) {
     stats: {
       avgAllMin: Math.round(avgAll),
       avgLast5Min: Math.round(avgLast5),
-      // The personal habit: middle of the 30-day personal range when the server has one,
+      // The usual duration: middle of the 30-day personal range when the server has one,
       // otherwise the mean of the nights shown (never an invented norm).
       referenceMin: Math.round(reference ? (reference.low + reference.high) / 2 : avgAll),
     },
@@ -573,12 +573,13 @@ export function toQuestionnaireResponse(raw: unknown): QuestionnaireResponse | n
 /* ------------------------------------------------------------------ */
 
 const EXERCISE_TYPES: Record<string, string> = {
-  treadmill: "Tapis roulant",
-  ared: "Résistance ARED",
-  cycle: "Vélo ergomètre",
+  treadmill: "Treadmill",
+  ared: "ARED resistance",
+  cycle: "Cycle ergometer",
+  rest: "Rest",
 };
 const exerciseType = (type: unknown) => {
-  const t = str(type) ?? "Séance";
+  const t = str(type) ?? "Session";
   return EXERCISE_TYPES[t.toLowerCase()] ?? t;
 };
 
@@ -605,7 +606,7 @@ export function toExerciseSession(raw: unknown): ExerciseSession | null {
     avgHeartRate: num(raw.avgHeartRate),
     perceivedExertion: num(raw.perceivedExertion),
     origin: oneOf(raw.origin, ORIGINS, "simulated_device"),
-    source: str(raw.source) ?? "Montre",
+    source: str(raw.source) ?? "Watch",
   };
 }
 
@@ -632,7 +633,7 @@ export function goalTarget(raw: unknown, metric: MetricKey): number | null {
 
 const drinkLabel = (drink: unknown) => {
   const d = str(drink);
-  return !d || d === "manual" ? "Boisson" : d;
+  return !d || d === "manual" ? "Drink" : d;
 };
 
 export function toHydrationDay(raw: unknown, today: string, goalFallback: number): HydrationDay {
@@ -657,20 +658,20 @@ export function toHydrationDay(raw: unknown, today: string, goalFallback: number
 /* Environment, radiation, devices                                      */
 /* ------------------------------------------------------------------ */
 
-/** Cabin readings shown on the Environnement screen, in display order. */
+/** Cabin readings shown on the Environment screen, in display order. */
 export const ENVIRONMENT_METRICS: { metric: MetricKey; label: string }[] = [
   { metric: "co2", label: "CO₂" },
-  { metric: "o2_partial_pressure", label: "Oxygène" },
-  { metric: "cabin_pressure", label: "Pression" },
-  { metric: "cabin_temperature", label: "Température" },
-  { metric: "humidity", label: "Humidité" },
+  { metric: "o2_partial_pressure", label: "Oxygen" },
+  { metric: "cabin_pressure", label: "Pressure" },
+  { metric: "cabin_temperature", label: "Temperature" },
+  { metric: "humidity", label: "Humidity" },
 ];
 
 const MODULE_LABELS: Record<string, string> = {
-  laboratory: "Laboratoire",
+  laboratory: "Laboratory",
   habitat: "Habitat",
-  node_2: "Nœud 2",
-  airlock: "Sas",
+  node_2: "Node 2",
+  airlock: "Airlock",
 };
 const moduleLabel = (key: string) => MODULE_LABELS[key.toLowerCase()] ?? capitalize(key.replace(/_/g, " "));
 
@@ -780,10 +781,10 @@ export function toDevice(raw: unknown): Device | null {
 
 function attachmentsSummary(record: Pick<MedicalRecord, "attachments" | "results">) {
   const parts = record.attachments.map((a) => {
-    if (a.kind === "pdf") return a.pages ? `PDF ${a.pages} p.` : a.count > 1 ? `${a.count} PDF` : "PDF";
+    if (a.kind === "pdf") return a.pages ? `PDF ${a.pages} p.` : a.count > 1 ? `${a.count} PDFs` : "PDF";
     return `${a.count} image${a.count > 1 ? "s" : ""}`;
   });
-  if (record.results?.length) parts.push(`${record.results.length} paramètre${record.results.length > 1 ? "s" : ""}`);
+  if (record.results?.length) parts.push(`${record.results.length} parameter${record.results.length > 1 ? "s" : ""}`);
   return parts.join(" · ");
 }
 
@@ -819,11 +820,11 @@ export function toMedicalRecord(raw: unknown): MedicalRecord | null {
   const record = {
     id: str(raw.id)!,
     type: oneOf(raw.type, ["lab", "imaging", "cognitive", "observation", "reference_exam"] as const, "observation"),
-    title: str(raw.title) ?? "Document médical",
+    title: str(raw.title) ?? "Medical document",
     performedAt: str(raw.performedAt)!,
     preflight: raw.preflight === true,
     source,
-    sourceLabel: str(raw.sourceLabel) ?? (source === "import" ? "Import" : "Saisie"),
+    sourceLabel: str(raw.sourceLabel) ?? (source === "import" ? "Import" : "Entry"),
     author: str(raw.author) ?? "",
     status: oneOf(raw.status, ["new", "read"] as const, "read"),
     attachments,

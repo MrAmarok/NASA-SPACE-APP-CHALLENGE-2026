@@ -8,7 +8,7 @@ const HEIGHT = 200;
 const GRID = [80, 70, 60];
 
 /**
- * "Fréquence cardiaque sur 7 jours": line over the personal band (green zone), a few
+ * "Heart rate over 7 days": line over the personal band (green zone), a few
  * gridlines with their values, and day labels.
  */
 export function HeartRateChart({ series, provenance }: { series: MetricSeries; provenance: string }) {
@@ -19,7 +19,7 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
     Math.max(90, series.summary.max + 5),
   ];
   const top = (v: number) => `${((domain[1] - v) / (domain[1] - domain[0])) * 100}%`;
-  const periodLabel = series.period === "24h" ? "24 h" : series.period === "30d" ? "30 jours" : "7 jours";
+  const periodLabel = series.period === "24h" ? "24 h" : series.period === "30d" ? "30 days" : "7 days";
   const ticks = Array.from({ length: Math.min(7, series.points.length) }, (_, i) => {
     const point = series.points[Math.round(i * (series.points.length - 1) / Math.max(1, Math.min(7, series.points.length) - 1))];
     return { at: point.at, label: series.period === "24h" ? formatTime(point.at) : formatDayMonth(point.at) };
@@ -28,11 +28,11 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
   return (
     <Card className="flex flex-col gap-5">
       <ChartHeader
-        title={`Fréquence cardiaque sur ${periodLabel}`}
+        title={`Heart rate over ${periodLabel}`}
         subtitle={
           <>
-            Moyenne {series.summary.avg} {series.unit}
-            {ref && ` · la zone verte correspond à votre plage habituelle (${ref.low}–${ref.high} ${ref.unit})`}
+            Average {series.summary.avg} {series.unit}
+            {ref && ` · the green zone is your usual range (${ref.low}–${ref.high} ${ref.unit})`}
           </>
         }
         provenance={provenance}
@@ -41,7 +41,7 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
         className="relative"
         style={{ height: HEIGHT }}
         role="img"
-        aria-label={`Fréquence cardiaque sur ${periodLabel} : moyenne ${series.summary.avg} bpm, minimum ${series.summary.min}, maximum ${series.summary.max}${ref ? `, plage habituelle ${ref.low}–${ref.high} bpm` : ""}.`}
+        aria-label={`Heart rate over ${periodLabel}: average ${series.summary.avg} bpm, minimum ${series.summary.min}, maximum ${series.summary.max}${ref ? `, usual range ${ref.low}–${ref.high} bpm` : ""}.`}
       >
         {GRID.map((v) => (
           <div key={v} aria-hidden className="absolute inset-x-0 flex -translate-y-1/2 items-center" style={{ top: top(v) }}>

@@ -16,7 +16,7 @@ function citedSources(risks: Risk[], hazardIds: readonly HazardId[]): SourceId[]
 }
 
 /**
- * "Pourquoi ce suivi": collapsed card at the bottom of a category screen that ties what the
+ * "Why we track this": collapsed card at the bottom of a category screen that ties what the
  * screen measures to the NASA HRP risks, with the sourced facts and the related research.
  * Informational only: no status, no judgement on the astronaut's data.
  */
@@ -26,7 +26,7 @@ export function WhyWeTrack({
   className,
 }: {
   riskIds: readonly RiskId[];
-  /** RIDGE hazards to recall first (e.g. the closed environment on the Environnement screen). */
+  /** RIDGE hazards to recall first (e.g. the closed environment on the Environment screen). */
   hazardIds?: readonly HazardId[];
   className?: string;
 }) {
@@ -38,11 +38,11 @@ export function WhyWeTrack({
     <details className={cn("group @container rounded-lg border border-line-subtle bg-surface", className)}>
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-6 py-4 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
         <BookOpen className="size-4 shrink-0 text-fg-3" aria-hidden />
-        <span className="shrink-0 text-body-strong text-fg">Pourquoi ce suivi</span>
+        <span className="shrink-0 text-body-strong text-fg">Why we track this</span>
         <span className="min-w-0 flex-1 truncate text-caption text-fg-3 max-sm:hidden">
           {risks.map((r) => r.name).join(" · ")}
         </span>
-        <span className="ml-auto shrink-0 text-caption text-fg-3">NASA HRP · ASC</span>
+        <span className="ml-auto shrink-0 text-caption text-fg-3">NASA HRP · CSA</span>
         <ChevronDown className="size-4 shrink-0 text-fg-3 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
 
@@ -69,7 +69,9 @@ export function WhyWeTrack({
               <div className="flex flex-col gap-0.5">
                 <h3 className="text-h3 text-fg">{r.name}</h3>
                 <p className="text-caption text-fg-3">
-                  Risque NASA HRP · <span lang="en">{r.nasaName}</span>
+                  NASA HRP risk
+                  {/* The official NASA name only when it differs from the short name above. */}
+                  {r.nasaName.toLowerCase() !== r.name.toLowerCase() && ` · ${r.nasaName}`}
                 </p>
               </div>
               <p className="text-body-sm text-fg-2">{r.summary}</p>
@@ -80,21 +82,19 @@ export function WhyWeTrack({
               ))}
               {r.tracking.kind === "tracked" || r.tracking.kind === "partial" ? (
                 <p className="border-l-2 border-line pl-3 text-body-sm text-fg-2">
-                  <span className="text-caption-strong text-fg-3">Dans OrVitals · </span>
+                  <span className="text-caption-strong text-fg-3">In OrVitals · </span>
                   {r.tracking.inApp}
                 </p>
               ) : (
-                <p className="border-l-2 border-line pl-3 text-body-sm text-fg-3">Suivi par l’équipe médicale, pas par OrVitals.</p>
+                <p className="border-l-2 border-line pl-3 text-body-sm text-fg-3">Tracked by the medical team, not by OrVitals.</p>
               )}
               {r.research.length > 0 && (
                 <div className="flex flex-col gap-1.5">
-                  <h4 className="text-caption-strong text-fg-3">Recherches en cours</h4>
+                  <h4 className="text-caption-strong text-fg-3">Ongoing research</h4>
                   <ul className="flex flex-col gap-1">
                     {r.research.map((s) => (
                       <li key={s.name} className="text-body-sm text-fg-2">
-                        <span className="text-fg" lang="en">
-                          {s.name}
-                        </span>{" "}
+                        <span className="text-fg">{s.name}</span>{" "}
                         — {s.summary}
                       </li>
                     ))}
@@ -117,10 +117,10 @@ export function WhyWeTrack({
             </ul>
           </div>
           <Link
-            href="/risques"
+            href="/risks"
             className="inline-flex shrink-0 items-center gap-1.5 text-caption-strong text-fg-2 transition-colors hover:text-fg"
           >
-            Tous les risques de mission
+            All mission risks
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         </footer>

@@ -31,8 +31,8 @@ export function LiveVitalCard({
         icon={Icon && <Icon aria-hidden />}
         label={vitalLabel(metric)}
         value="—"
-        status={{ tone: "missing", label: "Aucune valeur reçue" }}
-        provenance="Aucune source n’a encore transmis cette mesure"
+        status={{ tone: "missing", label: "No value received" }}
+        provenance="No source has sent this reading yet"
       />
     );
   }

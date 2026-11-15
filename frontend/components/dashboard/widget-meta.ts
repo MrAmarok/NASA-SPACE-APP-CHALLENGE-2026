@@ -25,13 +25,13 @@ export const WIDGET_META: Record<WidgetId, { icon: LucideIcon; href: string }> =
   "blood-pressure": { icon: Gauge, href: "/vitals" },
   respiration: { icon: Activity, href: "/vitals" },
   "hr-trend-7d": { icon: HeartPulse, href: "/vitals" },
-  sleep: { icon: Moon, href: "/sommeil" },
-  mood: { icon: FaceSlightlySmiling, href: "/sommeil" },
-  "forecast-sleep": { icon: Sparkles, href: "/sommeil" },
-  activity: { icon: Dumbbell, href: "/activite" },
-  hydration: { icon: GlassWater, href: "/activite" },
-  habitat: { icon: Wind, href: "/environnement" },
-  radiation: { icon: Radiation, href: "/environnement" },
-  // "Suivi" has no category page: the most urgent pending item is the questionnaire.
+  sleep: { icon: Moon, href: "/sleep" },
+  mood: { icon: FaceSlightlySmiling, href: "/sleep" },
+  "forecast-sleep": { icon: Sparkles, href: "/sleep" },
+  activity: { icon: Dumbbell, href: "/activity" },
+  hydration: { icon: GlassWater, href: "/activity" },
+  habitat: { icon: Wind, href: "/environment" },
+  radiation: { icon: Radiation, href: "/environment" },
+  // "Follow-up" has no category page: the most urgent pending item is the questionnaire.
   "pending-requests": { icon: Clock, href: "/questionnaire" },
 };

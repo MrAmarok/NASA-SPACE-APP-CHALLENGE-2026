@@ -29,12 +29,12 @@ export function ExamCard({
     >
       <span className="flex w-full items-center justify-between gap-3">
         <span className="text-mono-sm text-fg-3">
-          {record.preflight ? "Avant le vol" : <time dateTime={record.performedAt}>{formatExamDay(record.performedAt)}</time>}
+          {record.preflight ? "Pre-flight" : <time dateTime={record.performedAt}>{formatExamDay(record.performedAt)}</time>}
         </span>
         {record.status === "new" && (
           <span className="flex items-center gap-1.5 text-caption-strong text-accent">
             <span aria-hidden className="size-1.5 rounded-full bg-accent" />
-            Nouveau
+            New
           </span>
         )}
       </span>

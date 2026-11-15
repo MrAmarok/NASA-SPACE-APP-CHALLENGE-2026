@@ -8,9 +8,9 @@ import { useOutbox } from "@/lib/outbox";
 import type { ModuleStatus, SyncStatus } from "@/lib/types";
 
 const habitatLabel: Record<ModuleStatus["status"], string> = {
-  nominal: "valeurs normales",
-  partial: "données partielles",
-  offline: "capteur hors ligne",
+  nominal: "normal values",
+  partial: "partial data",
+  offline: "sensor offline",
 };
 
 /**
@@ -25,18 +25,18 @@ export function StationLine({ sync, habitat: initialHabitat }: { sync: SyncStatu
   const online = outbox.ready ? outbox.online : sync.online;
   const pending = outbox.ready ? outbox.pending : sync.pendingCount;
   const lastSyncAt = outbox.lastSyncAt ?? sync.lastSyncAt;
-  const data = pending > 1 ? "données" : "donnée";
+  const items = pending === 1 ? "item" : "items";
 
   const syncText = online
     ? pending > 0
-      ? `En ligne · ${pending} ${data} en attente de synchronisation`
+      ? `Online · ${pending} ${items} waiting to sync`
       : lastSyncAt
-        ? `En ligne · dernière synchro ${formatTime(lastSyncAt)} UTC`
-        : "En ligne"
+        ? `Online · last sync ${formatTime(lastSyncAt)} UTC`
+        : "Online"
     : pending > 0
-      ? `Hors ligne : ${pending} ${data} ${pending > 1 ? "seront synchronisées" : "sera synchronisée"} à la reconnexion`
-      : "Hors ligne : tout est enregistré sur cet appareil";
-  const habitatText = habitat ? `Habitacle : ${habitatLabel[habitat.status]}` : "Habitacle : pas de donnée";
+      ? `Offline: ${pending} ${items} will sync once reconnected`
+      : "Offline: everything is saved on this device";
+  const habitatText = habitat ? `Cabin: ${habitatLabel[habitat.status]}` : "Cabin: no data";
 
   return (
     <p className="flex items-center gap-2 pl-1 text-caption text-fg-3">

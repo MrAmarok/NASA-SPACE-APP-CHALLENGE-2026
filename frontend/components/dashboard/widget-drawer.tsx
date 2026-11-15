@@ -8,7 +8,7 @@ import type { LayoutItem } from "./layout";
 import { WIDGET_META } from "./widget-meta";
 
 /**
- * Right drawer "Ajouter un widget" (V2 · 03b). Available entries are gridstack drag-in
+ * Right drawer "Add a widget" (V2 · 03b). Available entries are gridstack drag-in
  * sources (`.catalog-item`, accepted by the grid) and plain buttons for a click / keyboard
  * fallback; widgets already on the board are listed below, inert.
  */
@@ -43,27 +43,27 @@ export function WidgetDrawer({
 
   return (
     <aside
-      aria-label="Ajouter un widget"
+      aria-label="Add a widget"
       className="sticky top-0 flex h-screen w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-line-subtle bg-surface p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-h2 text-fg">Ajouter un widget</h2>
+        <h2 className="text-h2 text-fg">Add a widget</h2>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fermer le panneau"
+          aria-label="Close panel"
           className="rounded-sm text-fg-2 transition-colors hover:text-fg"
         >
           <X className="size-[18px]" aria-hidden />
         </button>
       </div>
       <p className="text-caption text-fg-2">
-        Glissez un widget dans la grille : il prend sa taille par défaut, que vous pourrez ensuite ajuster.
+        Drag a widget into the grid: it takes its default size, which you can adjust afterwards.
       </p>
 
       <div ref={listRef} className="flex flex-col gap-2">
-        <h3 className="text-caption-strong text-fg-3">Disponibles</h3>
-        {available.length === 0 && <p className="text-caption text-fg-3">Tous les widgets sont sur le tableau.</p>}
+        <h3 className="text-caption-strong text-fg-3">Available</h3>
+        {available.length === 0 && <p className="text-caption text-fg-3">All widgets are on the dashboard.</p>}
         {available.map((c) => {
           const Icon = WIDGET_META[c.id].icon;
           return (
@@ -72,13 +72,13 @@ export function WidgetDrawer({
               type="button"
               data-catalog-id={c.id}
               onClick={() => onAdd(c.id)}
-              title="Glisser dans la grille, ou cliquer pour ajouter"
+              title="Drag into the grid, or click to add"
               className="catalog-item flex w-full cursor-grab items-center gap-3 rounded-md border border-line-subtle bg-surface-2 p-3 text-left transition-colors hover:border-line hover:bg-surface-3"
             >
               <Icon className="size-[18px] shrink-0 text-fg" strokeWidth={1.75} aria-hidden />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-body-strong text-fg">
-                  <span className="sr-only">Ajouter </span>
+                  <span className="sr-only">Add </span>
                   {c.label}
                 </span>
                 <span className="truncate text-caption text-fg-3">
@@ -92,7 +92,7 @@ export function WidgetDrawer({
       </div>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-caption-strong text-fg-3">Déjà sur le tableau</h3>
+        <h3 className="text-caption-strong text-fg-3">Already on the dashboard</h3>
         <ul className="flex flex-col gap-2">
           {placed.map((c) => {
             const Icon = WIDGET_META[c.id].icon;
@@ -101,7 +101,7 @@ export function WidgetDrawer({
                 <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-body-strong">{c.label}</span>
-                  <span className="text-caption">Déjà sur le tableau</span>
+                  <span className="text-caption">Already on the dashboard</span>
                 </span>
                 <Check className="size-4 shrink-0" aria-hidden />
               </li>

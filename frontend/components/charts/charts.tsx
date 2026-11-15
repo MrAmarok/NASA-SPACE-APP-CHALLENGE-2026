@@ -84,7 +84,7 @@ const barTone = {
   forecast: "bg-violet/20 border border-dashed border-violet",
 } as const;
 
-/** Vertical bar chart with optional dashed reference line (e.g. "réf. 6h50", "objectif 60 min"). */
+/** Vertical bar chart with optional dashed reference line (e.g. "ref. 6h 50m", "goal 60 min"). */
 export function BarChart({
   bars,
   max,
@@ -132,7 +132,7 @@ export function BarChart({
                 />
               )}
               {b.value == null ? (
-                <div className="h-1 w-full rounded-sm border border-dashed border-line-strong" title="Aucune donnée" />
+                <div className="h-1 w-full rounded-sm border border-dashed border-line-strong" title="No data" />
               ) : (
                 <div
                   className={cn(

@@ -3,7 +3,7 @@ import { Bone, CardBones, HeaderBones, ListCardBones, PageBones } from "@/app/_u
 /** V2 · 09 while the settings load: tabs, widgets / reminders sections. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement des paramètres">
+    <PageBones label="Loading settings">
       <div className="flex flex-col gap-6">
         <HeaderBones actions={1} />
         <div aria-hidden className="flex animate-pulse gap-2 border-b border-line-subtle pb-2">

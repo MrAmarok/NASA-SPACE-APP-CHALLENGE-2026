@@ -25,9 +25,9 @@ export function WidgetCard({
 }: {
   icon: LucideIcon;
   title: string;
-  /** Provenance in plain words: "simulée", "déclarée", "calculée", "expérimentale"… */
+  /** Provenance in plain words: "simulated", "self-reported", "calculated", "experimental"… */
   tag: string;
-  /** Forecast widgets get the violet "expérimentale" tag. */
+  /** Forecast widgets get the violet "experimental" tag. */
   forecast?: boolean;
   children: ReactNode;
   className?: string;
@@ -92,7 +92,7 @@ const dotBg: Record<Tone, string> = {
 };
 
 /**
- * One context line under the value. Coloured text only for caution / critical; otherwise
+ * One context line under the value. Colored text only for caution / critical; otherwise
  * secondary (or muted) text with an optional status dot.
  */
 export function WidgetContext({

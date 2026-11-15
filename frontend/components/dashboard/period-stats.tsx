@@ -26,8 +26,8 @@ export function PeriodStats({ points, unit, period, changeUnit = unit, duration 
     ? Math.abs(Math.round(n)) < 60 ? `${Math.round(n)} min` : formatDuration(n)
     : `${number(n)} ${suffix}`;
   return (
-    <div className="widget-period-stats grid shrink-0 grid-cols-3 gap-2 text-caption text-fg-3" aria-label={`Statistiques sur ${period}`}>
-      <span className="flex min-w-0 flex-col" title={`Dernière valeur moins première valeur disponible sur ${period}`}>
+    <div className="widget-period-stats grid shrink-0 grid-cols-3 gap-2 text-caption text-fg-3" aria-label={`Statistics over ${period}`}>
+      <span className="flex min-w-0 flex-col" title={`Last value minus first available value over ${period}`}>
         <span className="truncate">Δ · {period}</span>
         <span className="whitespace-nowrap text-fg-2">{stats.change == null ? "—" : `${stats.change > 0 ? "+" : ""}${value(stats.change, changeUnit)}`}</span>
       </span>

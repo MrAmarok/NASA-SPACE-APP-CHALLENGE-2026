@@ -43,6 +43,13 @@
       "when": 1794667625160,
       "tag": "0005_persistence_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794736305103,
+      "tag": "0006_exercise_source_default_en",
+      "breakpoints": true
     }
   ]
 }

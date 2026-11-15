@@ -14,24 +14,24 @@ import { ScaleOptions } from "./scale-options";
 
 type Question = QuestionnaireDefinition["questions"][number];
 
-/** Short names used in the eyebrow and the "Vos réponses" recap. */
+/** Short names used in the eyebrow and the "Your answers" recap. */
 const SHORT_LABEL: Record<WellbeingKey, string> = {
   fatigue: "Fatigue",
-  mood: "Humeur",
+  mood: "Mood",
   stress: "Stress",
-  sleep_quality: "Qualité du sommeil",
+  sleep_quality: "Sleep quality",
 };
 
 const NOTE_MAX = 500;
 /** Where the flow returns once sent, skipped or cancelled. */
-const DONE_HREF = "/sommeil";
+const DONE_HREF = "/sleep";
 const CONFIRMATION_MS = 1600;
 
 type Status = "editing" | "sending" | "sent" | "skipping";
 
 /**
  * V2 · 10 — daily fatigue & mood questionnaire, one question at a time.
- * Answers stay on the device until "Envoyer" (offline-first outbox).
+ * Answers stay on the device until "Send" (offline-first outbox).
  */
 export function QuestionnaireFlow({
   questions,
@@ -104,17 +104,17 @@ export function QuestionnaireFlow({
       <div className="flex flex-col gap-1.5">
         {breadcrumb}
         <PageHeader
-          title="Questionnaire du jour"
+          title="Today’s questionnaire"
           subtitle={subtitle}
           actions={
             <>
               <span className="text-body-sm text-fg-2">
-                Question {step + 1} sur {total}
+                Question {step + 1} of {total}
               </span>
               <SegmentScale
                 value={step + 1}
                 max={total}
-                label={`Question ${step + 1} sur ${total}`}
+                label={`Question ${step + 1} of ${total}`}
                 className="w-[140px]"
               />
             </>
@@ -137,14 +137,14 @@ export function QuestionnaireFlow({
         >
           <div aria-live="polite" className="flex flex-col gap-6">
             <p className="text-caption-strong text-accent">
-              Question {step + 1} sur {total} · {SHORT_LABEL[question.key]}
+              Question {step + 1} of {total} · {SHORT_LABEL[question.key]}
             </p>
             <div className="flex flex-col gap-2">
               <h2 id={questionId} className="text-h1 text-fg">
                 {question.label}
               </h2>
               <p id={helpId} className="text-body text-fg-2">
-                {question.help} Il n’y a pas de bonne ou de mauvaise réponse.
+                {question.help} There is no right or wrong answer.
               </p>
             </div>
           </div>
@@ -166,7 +166,7 @@ export function QuestionnaireFlow({
                 className="inline-flex items-center gap-1.5 text-body-strong text-fg-2 transition-colors hover:text-fg"
               >
                 <ArrowLeft className="size-4" aria-hidden />
-                Question précédente
+                Previous question
               </button>
             ) : (
               <span />
@@ -178,7 +178,7 @@ export function QuestionnaireFlow({
                 onClick={() => setStep((s) => s + 1)}
                 className="inline-flex items-center gap-1.5 text-body-strong text-accent transition-colors hover:text-accent/80 disabled:cursor-not-allowed disabled:text-fg-3"
               >
-                Question suivante
+                Next question
                 <ArrowRight className="size-4" aria-hidden />
               </button>
             )}
@@ -188,7 +188,7 @@ export function QuestionnaireFlow({
         {/* Recap */}
         <section aria-labelledby={`${uid}-recap`} className="flex flex-col gap-1 rounded-lg border border-line-subtle bg-surface p-6">
           <h2 id={`${uid}-recap`} className="text-caption-strong text-fg-3">
-            Vos réponses
+            Your answers
           </h2>
           <ol className="flex flex-col">
             {questions.map((q, i) => {
@@ -211,20 +211,20 @@ export function QuestionnaireFlow({
                   {state === "answered" && value != null && (
                     <>
                       <span className="text-mono text-fg-2">
-                        {value} sur {q.scale.max}
+                        {value} of {q.scale.max}
                       </span>
                       <button
                         type="button"
                         onClick={() => setStep(i)}
-                        aria-label={`Modifier : ${SHORT_LABEL[q.key]}`}
+                        aria-label={`Edit: ${SHORT_LABEL[q.key]}`}
                         className="text-body-sm text-accent hover:underline"
                       >
-                        Modifier
+                        Edit
                       </button>
                     </>
                   )}
-                  {state === "current" && <span className="text-caption text-accent">en cours</span>}
-                  {state === "upcoming" && <span className="text-caption text-fg-3">à venir</span>}
+                  {state === "current" && <span className="text-caption text-accent">current</span>}
+                  {state === "upcoming" && <span className="text-caption text-fg-3">upcoming</span>}
                 </li>
               );
             })}
@@ -236,7 +236,7 @@ export function QuestionnaireFlow({
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <label htmlFor={noteId} className="text-caption-strong text-fg-2">
-                Remarque (facultatif)
+                Note (optional)
               </label>
               <span id={counterId} className="text-mono-sm text-fg-3">
                 {note.length} / {NOTE_MAX}
@@ -250,7 +250,7 @@ export function QuestionnaireFlow({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               aria-describedby={counterId}
-              placeholder="Ex. : réveil difficile, journée chargée…"
+              placeholder="E.g. hard to wake up, busy day…"
               className="w-full resize-y rounded-md border border-line bg-surface-2 px-3 py-2.5 text-body text-fg placeholder:text-fg-3"
             />
           </div>
@@ -261,14 +261,14 @@ export function QuestionnaireFlow({
             className="inline-flex items-center gap-1.5 self-start text-body-strong text-accent hover:underline"
           >
             <Plus className="size-4" aria-hidden />
-            Ajouter une remarque (facultatif)
+            Add a note (optional)
           </button>
         )}
 
         {!isOnline && status !== "sent" && (
           <p className="flex items-center gap-3 rounded-md bg-surface-2 p-4 text-body-sm text-fg-2">
             <WifiOff className="size-4 shrink-0 text-caution" aria-hidden />
-            Hors ligne : vos réponses sont enregistrées sur l’appareil et seront envoyées à la reconnexion.
+            Offline: your answers are saved on this device and will be sent when you are back online.
           </p>
         )}
 
@@ -278,17 +278,17 @@ export function QuestionnaireFlow({
             className="flex items-center gap-3 rounded-md border border-nominal/30 bg-nominal/10 p-4 text-body-strong text-fg"
           >
             <CircleCheck className="size-[18px] shrink-0 text-nominal" aria-hidden />
-            {write ? writeStatusMessage(write, "Réponses envoyées. Merci !") : "Réponses envoyées. Merci !"}
+            {write ? writeStatusMessage(write, "Answers sent. Thank you!") : "Answers sent. Thank you!"}
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <ButtonLink href={DONE_HREF} variant="ghost" aria-disabled={busy} className={cn(busy && "pointer-events-none opacity-50")}>
-              Annuler
+              Cancel
             </ButtonLink>
             <div className="flex flex-wrap items-center gap-3">
               {request && (
                 <Button variant="secondary" disabled={busy} onClick={skip}>
-                  Passer cette demande
+                  Skip this request
                 </Button>
               )}
               <Button
@@ -297,18 +297,18 @@ export function QuestionnaireFlow({
                 aria-describedby={allAnswered ? undefined : sendHintId}
                 trailingIcon={<ArrowRight aria-hidden />}
               >
-                Envoyer
+                Send
               </Button>
               {!allAnswered && (
                 <span id={sendHintId} className="sr-only">
-                  Répondez aux {total} questions pour envoyer ({answeredCount} sur {total}).
+                  Answer all {total} questions to send ({answeredCount} of {total}).
                 </span>
               )}
             </div>
           </div>
         )}
 
-        <p className="text-caption text-fg-3">Vos réponses sont visibles uniquement par vous et l’équipe médicale.</p>
+        <p className="text-caption text-fg-3">Only you and the medical team can see your answers.</p>
       </div>
     </>
   );

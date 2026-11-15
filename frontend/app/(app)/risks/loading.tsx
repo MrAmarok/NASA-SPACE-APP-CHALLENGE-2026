@@ -1,9 +1,9 @@
 import { Bone, CardBones, HeaderBones, ListCardBones, PageBones } from "@/app/_ui/skeletons";
 
-/** "Risques de mission" while the live readings load: intro, five hazards, three risk lists. */
+/** "Mission risks" while the live readings load: intro, five hazards, three risk lists. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement des risques de mission">
+    <PageBones label="Loading mission risks">
       <HeaderBones actions={0} />
       <Bone className="h-4 w-[560px] max-w-full animate-pulse" />
       <div className="grid gap-px overflow-hidden rounded-lg border border-line-subtle bg-line-subtle md:grid-cols-2 xl:grid-cols-5">

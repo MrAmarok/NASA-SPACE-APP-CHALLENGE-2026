@@ -40,7 +40,7 @@ export async function renderPdfReport(report: PdfDocumentReport, generatedAt = n
     page.drawRectangle({ x: 0, y: height - 78, width, height: 78, color: ink });
     text("OrVitals", margin, height - 33, 21, true, rgb(1, 1, 1));
     text(report.title, margin, height - 57, 11, false, rgb(0.75, 0.9, 0.94));
-    const period = ({ "24h": "24 heures", "7d": "7 jours", "14d": "14 jours", "30d": "30 jours", today: "Aujourd’hui" } as Record<string, string>)[report.period ?? ""] ?? report.period ?? "Rapport de données";
+    const period = ({ "24h": "24 hours", "7d": "7 days", "14d": "14 days", "30d": "30 days", today: "Today" } as Record<string, string>)[report.period ?? ""] ?? report.period ?? "Data report";
     wrap(period, 140, 8).forEach((line, i) => text(line, width - 180, height - 30 - i * 11, 8, false, rgb(0.75, 0.9, 0.94)));
   }
   furniture();
@@ -75,12 +75,12 @@ export async function renderPdfReport(report: PdfDocumentReport, generatedAt = n
   }
   function duration(value: number) {
     const m = Math.round(value);
-    return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
   }
   function chart(title: string, points: ChartPoint[], unit: string, isDuration = false, reference?: number, note?: string) {
     const valid = points.flatMap((p) => p.value == null ? [] : [p.value]);
     heading(title, valid.length ? 235 : 65);
-    if (!valid.length) { paragraph("Aucune mesure disponible."); y -= 10; return; }
+    if (!valid.length) { paragraph("No reading available."); y -= 10; return; }
     const levels = [...valid, ...points.flatMap((p) => [p.lower, p.upper].filter((v): v is number => v != null)), ...(reference != null ? [reference] : [])];
     const min = Math.min(...levels), max = Math.max(...levels);
     const padding = Math.max((max - min) * 0.15, isDuration ? 15 : max < 10 ? 0.2 : 1);
@@ -88,8 +88,8 @@ export async function renderPdfReport(report: PdfDocumentReport, generatedAt = n
     const x0 = margin + 60, x1 = width - margin - 5, plotHeight = 115, top = y - 12;
     const x = (i: number) => x0 + (i / Math.max(1, points.length - 1)) * (x1 - x0);
     const py = (v: number) => top - (1 - (v - lo) / (hi - lo)) * plotHeight;
-    const fmt = (v: number) => isDuration ? duration(v) : `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}${unit ? " " + unit : ""}`;
-    text(`Min ${fmt(Math.min(...valid))}   ·   Moy. ${fmt(valid.reduce((a, b) => a + b, 0) / valid.length)}   ·   Max ${fmt(Math.max(...valid))}`, margin, y, 9, false, muted);
+    const fmt = (v: number) => isDuration ? duration(v) : `${v.toLocaleString("en-US", { maximumFractionDigits: 1 })}${unit ? " " + unit : ""}`;
+    text(`Min ${fmt(Math.min(...valid))}   ·   Avg. ${fmt(valid.reduce((a, b) => a + b, 0) / valid.length)}   ·   Max ${fmt(Math.max(...valid))}`, margin, y, 9, false, muted);
     for (const value of [lo, (lo + hi) / 2, hi]) {
       const pos = py(value);
       page.drawLine({ start: { x: x0, y: pos }, end: { x: x1, y: pos }, thickness: 0.5, color: grid });
@@ -114,13 +114,13 @@ export async function renderPdfReport(report: PdfDocumentReport, generatedAt = n
       text(label, Math.max(x0, Math.min(x1 - labelWidth, x(index) - labelWidth / 2)), top - plotHeight - 15, 8, false, muted);
     }
     y = top - plotHeight - 32;
-    if (reference != null) { text(`- - Référence / objectif : ${fmt(reference)}`, margin, y, 8, false, muted); y -= 15; }
+    if (reference != null) { text(`- - Reference / goal: ${fmt(reference)}`, margin, y, 8, false, muted); y -= 15; }
     if (note) paragraph(note, 8);
     y -= 10;
   }
 
-  paragraph(`Export du ${generatedAt.toISOString().slice(0, 16).replace("T", " ")} UTC`, 9);
-  for (const line of report.introduction ?? ["Instantané au chargement de la page. Les sources simulées et prévisions restent distinctes des observations."]) paragraph(line, 9);
+  paragraph(`Exported on ${generatedAt.toISOString().slice(0, 16).replace("T", " ")} UTC`, 9);
+  for (const line of report.introduction ?? ["Snapshot taken when the page loaded. Simulated sources and forecasts are kept apart from observations."]) paragraph(line, 9);
   y -= 10;
   for (const block of report.blocks) {
     if (block.kind === "chart") chart(block.title, block.points, block.unit, block.duration, block.reference, block.note);
@@ -145,7 +145,7 @@ export async function renderPdfReport(report: PdfDocumentReport, generatedAt = n
         y -= 26;
       }
       tableHeader();
-      if (!block.rows.length) paragraph("Aucune donnée disponible.");
+      if (!block.rows.length) paragraph("No data available.");
       for (const row of block.rows) {
         const cells = row.map((cell) => wrap(cell, colWidth - 12, 8));
         const lines = Math.max(...cells.map((c) => c.length), 1);

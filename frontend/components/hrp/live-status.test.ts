@@ -8,7 +8,7 @@ const reference = { metric: "sleep_duration" as const, low: 380, high: 440, unit
 const input = (overrides: Partial<LiveInput> = {}): LiveInput => ({
   vitals: [],
   sleep: {
-    nights: [{ date: "2026-11-14", durationMin: 312, bedAt: null, wakeAt: null, perceivedQuality: null, origin: "simulated_device", source: "Montre" }],
+    nights: [{ date: "2026-11-14", durationMin: 312, bedAt: null, wakeAt: null, perceivedQuality: null, origin: "simulated_device", source: "Watch" }],
     stats: { avgAllMin: 379, avgLast5Min: 312, referenceMin: 410 },
     reference,
   },
@@ -48,7 +48,7 @@ const input = (overrides: Partial<LiveInput> = {}): LiveInput => ({
 test("a night under the personal range is the only sleep wording in amber", () => {
   const live = riskLiveStatus(input());
   assert.equal(live.sleep?.status.tone, "caution");
-  assert.equal(live.sleep?.value, "5h12 la nuit dernière");
+  assert.equal(live.sleep?.value, "5h 12m last night");
   const noRange = riskLiveStatus(input({ sleep: { ...input().sleep, reference: null } }));
   assert.equal(noRange.sleep?.status.tone, "neutral");
 });
@@ -68,16 +68,16 @@ test("absences stay absences, never a zero", () => {
 test("an offline dosimeter and unfavourable answers are flagged, exercise in progress is not", () => {
   const live = riskLiveStatus(input({ questionnaires: { ...input().questionnaires, latest: { ...input().questionnaires.latest, fatigue: 4, mood: 2 } } }));
   assert.equal(live["radiation-cancer"]?.status.tone, "caution");
-  assert.equal(live.behavior?.status.label, "Fatigue élevée, humeur basse déclarées");
+  assert.equal(live.behavior?.status.label, "High fatigue, low mood reported");
   assert.equal(live.fitness?.status.tone, "neutral");
-  assert.equal(live.fitness?.status.label, "Objectif atteint 1 jour sur 1");
+  assert.equal(live.fitness?.status.label, "Goal reached on 1 of 1 day");
 });
 
 test("every measured risk has a live status and every hazard a reading", () => {
   const live = riskLiveStatus(input());
   for (const risk of RISKS.filter(isTracked)) assert.ok(live[risk.id], risk.id);
   const hazards = hazardLiveStatus({ ...input(), missionDay: 42, sync: { online: true, pendingCount: 0, lastSyncAt: "", sensors: { active: 1, total: 1 } } });
-  assert.equal(hazards.distance.value, "Jour 42 de mission");
+  assert.equal(hazards.distance.value, "Mission day 42");
   assert.equal(hazards.distance.status.tone, "nominal");
 });
 

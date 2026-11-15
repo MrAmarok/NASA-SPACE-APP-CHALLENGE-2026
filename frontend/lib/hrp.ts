@@ -1,11 +1,12 @@
 /**
  * NASA Human Research Program (HRP) context: the five hazards of human spaceflight (RIDGE)
- * and the 17 HRP human health risks, worded in plain French and linked to what OrVitals
- * measures. Every sentence comes from the cited NASA / CSA page; nothing here is a clinical
- * threshold, and the app never turns these risks into a judgement on the astronaut.
+ * and the 17 HRP human health risks, worded in plain US English and linked to what OrVitals
+ * measures. Every sentence comes from the cited NASA / CSA page (in its own wording where it
+ * can); nothing here is a clinical threshold, and the app never turns these risks into a
+ * judgement on the astronaut.
  *
  * The hazards attached to each risk are OrVitals' reading of the hazards page (the risks page
- * lists no hazard per risk): they only order the "Risques de mission" screen.
+ * lists no hazard per risk): they only order the "Mission risks" screen.
  */
 
 export type SourceId =
@@ -17,43 +18,44 @@ export type SourceId =
   | "csa-experiments"
   | "csa-why";
 
-export type Source = { publisher: "NASA" | "ASC"; label: string; url: string };
+/** CSA = Canadian Space Agency. */
+export type Source = { publisher: "NASA" | "CSA"; label: string; url: string };
 
 export const SOURCES: Record<SourceId, Source> = {
   "hrp-hazards": {
     publisher: "NASA",
-    label: "Les cinq dangers du vol spatial habité",
+    label: "5 Hazards of Human Spaceflight",
     url: "https://www.nasa.gov/hrp/hazards/",
   },
   "hrp-risks": {
     publisher: "NASA",
-    label: "Risques pour la santé humaine",
+    label: "Risks of Human Spaceflight",
     url: "https://www.nasa.gov/hrp/risks/",
   },
   "hrp-research": {
     publisher: "NASA",
-    label: "Recherches HRP en cours",
+    label: "Ongoing HRP Research",
     url: "https://www.nasa.gov/hrp/ongoing-hrp-research/",
   },
   "csa-radiation": {
-    publisher: "ASC",
-    label: "Surveiller la radiation pour protéger la santé des astronautes (2026)",
+    publisher: "CSA",
+    label: "Monitoring radiation for astronaut health (2026)",
     url: "https://www.asc-csa.gc.ca/eng/news/articles/2026/2026-02-26-monitoring-radiation-astronaut-health.asp",
   },
   "csa-body": {
-    publisher: "ASC",
-    label: "Les effets de l’espace sur le corps humain (infographie)",
+    publisher: "CSA",
+    label: "How does space affect the human body? (infographic)",
     url: "https://www.asc-csa.gc.ca/eng/multimedia/search/image/8056",
   },
   "csa-experiments": {
-    publisher: "ASC",
-    label: "Expériences à bord de la Station spatiale",
+    publisher: "CSA",
+    label: "Canadian experiments on the International Space Station",
     url: "https://www.asc-csa.gc.ca/eng/iss/science/experiments.asp",
   },
   "csa-why": {
-    publisher: "ASC",
-    label: "Pourquoi réalise-t-on des expériences scientifiques dans l’espace ?",
-    url: "https://www.asc-csa.gc.ca/fra/iss/science/pourquoi-realise-t-on-des-experiences-scientifiques-dans-l-espace.asp",
+    publisher: "CSA",
+    label: "Why do we conduct science experiments in space?",
+    url: "https://www.asc-csa.gc.ca/eng/iss/science/why-do-we-conduct-science-experiments-in-space.asp",
   },
 };
 
@@ -74,36 +76,36 @@ export const HAZARDS: Hazard[] = [
   {
     id: "radiation",
     letter: "R",
-    name: "Radiation spatiale",
-    summary: "L’un des aspects les plus dangereux du vol spatial.",
+    name: "Space radiation",
+    summary: "Invisible, and considered one of the most hazardous aspects of spaceflight.",
     source: "hrp-hazards",
   },
   {
     id: "isolation",
     letter: "I",
-    name: "Isolement et confinement",
-    summary: "Vivre longtemps dans un espace réduit pèse sur le comportement et le travail d’équipe.",
+    name: "Isolation and confinement",
+    summary: "Living confined in a small space for a long time shapes behavior and teamwork.",
     source: "hrp-hazards",
   },
   {
     id: "distance",
     letter: "D",
-    name: "Distance de la Terre",
-    summary: "Plus on s’éloigne, plus le ravitaillement, les instructions et les soins médicaux sont difficiles à obtenir.",
+    name: "Distance from Earth",
+    summary: "The deeper into space, the harder it is to get instructions, new supplies and medical care from Earth.",
     source: "hrp-hazards",
   },
   {
     id: "gravity",
     letter: "G",
-    name: "Champs de gravité",
-    summary: "Muscles, os, oreille interne et organes doivent s’adapter à chaque changement de gravité, retour sur Terre compris.",
+    name: "Gravity fields",
+    summary: "Muscles, bones, inner ear and organs must adjust to each new gravity, including Earth's once they return home.",
     source: "hrp-hazards",
   },
   {
     id: "environment",
     letter: "E",
-    name: "Environnement fermé et hostile",
-    summary: "Température, pression, éclairage, bruit et microbes de l’habitat influencent la santé.",
+    name: "Hostile and closed environments",
+    summary: "Temperature, pressure, lighting, noise and microbes inside the spacecraft all shape everyday crew life and health.",
     source: "hrp-hazards",
   },
 ];
@@ -118,9 +120,9 @@ export const HAZARD_BY_ID: Record<HazardId, Hazard> = Object.fromEntries(HAZARDS
 export type RiskCategory = "physiology" | "behavior" | "radiation";
 
 export const RISK_CATEGORIES: { id: RiskCategory; label: string; nasaLabel: string }[] = [
-  { id: "physiology", label: "Physiologie humaine", nasaLabel: "Human Physiology" },
-  { id: "behavior", label: "Comportement et facteurs humains", nasaLabel: "Behavioral Performance and Human Factors" },
-  { id: "radiation", label: "Radiation spatiale", nasaLabel: "Space Radiation" },
+  { id: "physiology", label: "Human physiology", nasaLabel: "Human Physiology" },
+  { id: "behavior", label: "Behavior and human factors", nasaLabel: "Behavioral Performance and Human Factors" },
+  { id: "radiation", label: "Space radiation", nasaLabel: "Space Radiation" },
 ];
 
 export type RiskId =
@@ -142,7 +144,7 @@ export type RiskId =
   | "dynamic-loads"
   | "radiation-cancer";
 
-/** A sourced fact or study shown under "Ce que dit la recherche". */
+/** A sourced fact or study shown in the "what the research says" part of a risk. */
 export type Finding = { text: string; source: SourceId };
 export type Study = { name: string; summary: string; source: SourceId };
 
@@ -177,59 +179,59 @@ export const RISKS: Risk[] = [
   /* Behavioral Performance and Human Factors */
   {
     id: "sleep",
-    name: "Sommeil insuffisant et horaires irréguliers",
+    name: "Inadequate sleep and irregular schedules",
     nasaName: "Inadequate Sleep and Irregular Schedules",
     category: "behavior",
     hazards: ["isolation", "environment"],
-    summary: "Perte de sommeil chronique, charge de travail constante et horloge interne perturbée.",
+    summary: "Chronic sleep loss, constant work demands and a disrupted internal body clock.",
     findings: [],
     research: [
       {
         name: "ARCHeR · Artemis II",
-        summary: "Un actimètre porté au poignet mesure les mouvements, le sommeil et l’exposition à la lumière en espace lointain.",
+        summary: "Followed the crew's well-being, activity and sleep patterns to learn more about health and performance in deep space.",
         source: "hrp-research",
       },
     ],
     tracking: {
       kind: "tracked",
-      metrics: ["Durée de sommeil", "Qualité ressentie"],
-      href: "/sommeil",
-      inApp: "La montre mesure chaque nuit, comparée à votre propre habitude ; la qualité ressentie vient du questionnaire.",
+      metrics: ["Sleep duration", "Perceived quality"],
+      href: "/sleep",
+      inApp: "The watch measures every night and compares it with your own usual sleep; perceived quality comes from the questionnaire.",
     },
   },
   {
     id: "behavior",
-    name: "Changements de comportement et santé mentale",
+    name: "Behavioral changes and mental health",
     nasaName: "Behavioral Changes and Psychiatric Disorders",
     category: "behavior",
     hazards: ["isolation", "radiation", "distance"],
-    summary: "L’isolement, la radiation, l’éloignement de la Terre et d’autres facteurs de stress pèsent sur la santé mentale de l’équipage.",
+    summary: "Isolation, radiation, distance from Earth and other intense space stressors may take a toll on the crew's mental health.",
     findings: [],
     research: [
       {
         name: "Standard Measures",
-        summary: "Mesures physiologiques et psychologiques standardisées, identiques d’une mission à l’autre.",
+        summary: "A consistent set of physiological and psychological measurements, the same from one mission to the next.",
         source: "hrp-research",
       },
-      { name: "C-STARS · ASC", summary: "Étude canadienne sur le bien-être mental.", source: "csa-experiments" },
+      { name: "C-STARS · CSA", summary: "Canadian study of mental well-being in space.", source: "csa-experiments" },
     ],
     tracking: {
       kind: "tracked",
-      metrics: ["Humeur", "Fatigue", "Stress"],
-      href: "/sommeil",
-      inApp: "Le questionnaire quotidien suit votre humeur, votre fatigue et votre stress.",
+      metrics: ["Mood", "Fatigue", "Stress"],
+      href: "/sleep",
+      inApp: "The daily questionnaire tracks your mood, fatigue and stress.",
     },
   },
   {
     id: "teamwork",
-    name: "Travail d’équipe insuffisant",
+    name: "Inadequate teamwork",
     nasaName: "Inadequate Teamwork",
     category: "behavior",
     hazards: ["isolation"],
-    summary: "Difficulté à fonctionner en équipe lors d’un isolement prolongé : malentendus, tensions.",
+    summary: "Teams in prolonged isolation and confinement can struggle to work well together: miscommunication, team tensions.",
     findings: [
       {
-        text: "Les équipages sont sélectionnés, entraînés et soutenus pour travailler ensemble pendant des mois, voire des années.",
+        text: "Crews must be carefully chosen, trained and supported to work effectively as a team for months or years in space.",
         source: "hrp-hazards",
       },
     ],
@@ -238,27 +240,27 @@ export const RISKS: Risk[] = [
   },
   {
     id: "systems",
-    name: "Soutien insuffisant aux opérations",
+    name: "Inadequate operations support",
     nasaName: "Inadequate Systems Operations Support",
     category: "behavior",
     hazards: ["distance"],
-    summary: "Manque d’information, de formation ou d’aide quand un logiciel, un véhicule ou un autre système tombe en panne.",
+    summary: "Missing information, training or other support when software, a vehicle or another system runs into unexpected problems.",
     findings: [],
     research: [],
     tracking: { kind: "out_of_scope" },
   },
   {
     id: "dynamic-loads",
-    name: "Blessures dues aux charges dynamiques",
+    name: "Injury from dynamic loads",
     nasaName: "Injury from Dynamic Loads",
     category: "behavior",
     hazards: ["gravity"],
-    summary: "Risque de blessure pendant les phases d’atterrissage.",
+    summary: "Crews risk getting injured during landing.",
     findings: [],
     research: [
       {
         name: "Spacecraft Occupant Protection",
-        summary: "Inconfort de l’équipage à la rentrée, croisant questionnaires et capteurs du vaisseau.",
+        summary: "Crew discomfort during re-entry to Earth, surveyed and combined with spacecraft sensor data.",
         source: "hrp-research",
       },
     ],
@@ -268,146 +270,146 @@ export const RISKS: Risk[] = [
   /* Human Physiology */
   {
     id: "cardiovascular",
-    name: "Adaptations cardiovasculaires",
+    name: "Cardiovascular adaptations",
     nasaName: "Cardiovascular Adaptations",
     category: "physiology",
     hazards: ["gravity"],
-    summary: "L’apesanteur modifie la circulation du sang et le travail du cœur et des vaisseaux, ce qui pourrait augmenter le risque d’événement cardiovasculaire.",
+    summary: "Weightlessness alters blood circulation and how the heart and blood vessels work, potentially raising the risk of cardiovascular events.",
     findings: [
       {
-        text: "Les vaisseaux sanguins se rigidifient et vieillissent plus vite ; une résistance à l’insuline peut apparaître.",
+        text: "Blood vessels stiffen and age faster, and insulin resistance can develop.",
         source: "csa-body",
       },
     ],
     research: [
       {
         name: "Venous Haemostasis",
-        summary: "Échographies pour étudier le flux sanguin et la coagulation.",
+        summary: "Physical differences between astronauts that may contribute to blood flow and clotting changes in space.",
         source: "hrp-research",
       },
-      { name: "Vascular Aging · ASC", summary: "Santé du cœur et des vaisseaux.", source: "csa-experiments" },
+      { name: "Vascular Aging · CSA", summary: "A closer look at heart health in space.", source: "csa-experiments" },
     ],
     tracking: {
       kind: "tracked",
-      metrics: ["Fréquence cardiaque", "Pression artérielle"],
+      metrics: ["Heart rate", "Blood pressure"],
       href: "/vitals",
-      inApp: "Fréquence cardiaque et pression artérielle sont comparées à votre propre plage habituelle.",
+      inApp: "Heart rate and blood pressure are compared with your own usual range.",
     },
   },
   {
     id: "fitness",
-    name: "Baisse de la condition physique",
+    name: "Reduced physical fitness",
     nasaName: "Reduced Cardiorespiratory and Musculoskeletal Fitness",
     category: "physiology",
     hazards: ["gravity"],
-    summary: "Perte de densité osseuse, de force musculaire et de performance du cœur et des vaisseaux.",
+    summary: "Losses in bone density, muscle strength, and heart and blood vessel performance.",
     findings: [
       {
-        text: "Les muscles perdent masse et force, les réflexes ralentissent et l’exercice est moins efficace dans l’espace.",
+        text: "Muscles lose mass and strength, reflexes slow down and exercise tends to be less effective in space.",
         source: "csa-body",
       },
     ],
     research: [
-      { name: "Zero T2", summary: "Santé et performance de l’exercice sans tapis de course.", source: "hrp-research" },
-      { name: "AstroFit · ASC", summary: "Force et muscles, sur Terre et dans l’espace.", source: "csa-experiments" },
+      { name: "Zero T2", summary: "How exercise in space without a treadmill affects health and performance.", source: "hrp-research" },
+      { name: "AstroFit · CSA", summary: "Building strength on Earth and in space.", source: "csa-experiments" },
     ],
     tracking: {
       kind: "tracked",
-      metrics: ["Minutes d’exercice", "Récupération cardiaque"],
-      href: "/activite",
-      inApp: "Vos minutes d’exercice et la récupération de votre cœur après l’effort sont suivies chaque jour.",
+      metrics: ["Exercise minutes", "Heart rate recovery"],
+      href: "/activity",
+      inApp: "Your exercise minutes and how your heart recovers after exertion are tracked every day.",
     },
   },
   {
     id: "hypoxia",
-    name: "Hypoxie",
+    name: "Hypoxia",
     nasaName: "Hypoxia",
     category: "physiology",
     hazards: ["environment"],
-    summary: "Léger manque d’oxygène dans les tissus, effet secondaire des mesures qui évitent l’accident de décompression en sortie extravéhiculaire.",
+    summary: "Mildly low oxygen in body tissues: the steps that prevent decompression sickness on spacewalks raise this risk.",
     findings: [],
     research: [],
     tracking: {
       kind: "tracked",
-      metrics: ["Saturation O₂"],
+      metrics: ["Blood oxygen"],
       href: "/vitals",
-      inApp: "Votre saturation en oxygène est comparée à votre propre plage habituelle.",
+      inApp: "Your blood oxygen is compared with your own usual range.",
     },
   },
   {
     id: "nutrition",
-    name: "Alimentation insuffisante",
+    name: "Inadequate food and nutrition",
     nasaName: "Inadequate Food and Nutrition",
     category: "physiology",
     hazards: ["distance"],
-    summary: "Un régime insuffisant ou peu appétissant affecte la santé et la performance de l’équipage.",
+    summary: "A healthy, balanced diet is essential to crew health and performance.",
     findings: [],
     research: [],
     tracking: {
       kind: "partial",
-      metrics: ["Hydratation", "Masse corporelle"],
-      href: "/activite",
-      inApp: "OrVitals suit l’hydratation déclarée et la masse corporelle, pas l’alimentation elle-même.",
+      metrics: ["Hydration", "Body mass"],
+      href: "/activity",
+      inApp: "OrVitals tracks self-reported hydration and body mass, not the diet itself.",
     },
   },
   {
     id: "sans",
-    name: "Syndrome neuro-oculaire du vol spatial (SANS)",
+    name: "Spaceflight associated neuro-ocular syndrome (SANS)",
     nasaName: "Spaceflight Associated Neuro-ocular Syndrome",
     category: "physiology",
     hazards: ["gravity"],
-    summary: "Modifications de la structure de l’œil et du cerveau, aux conséquences à long terme encore incertaines.",
+    summary: "The structure of the eyes and brain can change with spaceflight; the long-term health consequences are still being studied.",
     lead: true,
     findings: [],
     research: [
       {
         name: "Thigh Cuff",
-        summary: "Des brassards serrés aux cuisses retiennent les fluides dans les jambes pour tenter de prévenir les troubles oculaires.",
+        summary: "Tests whether tight thigh cuffs that keep more fluid in the legs could help avert the eye disorders that can develop in space.",
         source: "hrp-research",
       },
       {
         name: "B-Complex",
-        summary: "Une supplémentation quotidienne en vitamines B peut-elle prévenir ou réduire ces changements ?",
+        summary: "Can a daily B vitamin supplement prevent or mitigate these brain and eye changes?",
         source: "hrp-research",
       },
-      { name: "Brain Fluid Pressure", summary: "Lien entre la pression dans le crâne et ces changements.", source: "hrp-research" },
-      { name: "SANSORI-2 · ASC", summary: "Santé des yeux en microgravité.", source: "csa-experiments" },
+      { name: "Brain Fluid Pressure", summary: "How fluid pressure inside the skull relates to these changes.", source: "hrp-research" },
+      { name: "SANSORI-2 · CSA", summary: "Protecting eye health in microgravity.", source: "csa-experiments" },
     ],
     tracking: { kind: "medical" },
   },
   {
     id: "bone",
-    name: "Modifications osseuses",
+    name: "Bone changes",
     nasaName: "Spaceflight-Induced Bone Changes",
     category: "physiology",
     hazards: ["gravity"],
-    summary: "L’os se dégrade et se fragilise, ce qui augmente le risque de fracture.",
+    summary: "Without gravity, bones break down and become more brittle, raising the chance of fractures.",
     findings: [
       {
-        text: "Sans poids à porter, un astronaute peut perdre jusqu’à 1,5 % de sa masse osseuse par mois, contre environ 1 % par an pour un adulte de plus de 50 ans sur Terre.",
+        text: "When they bear no weight, bones lose density: astronauts can lose up to 1.5% of their bone mass each month, while adults past 50 on Earth typically lose about 1% a year.",
         source: "csa-body",
       },
     ],
-    research: [{ name: "TBone2 · ASC", summary: "Effets de la microgravité sur les os.", source: "csa-experiments" }],
+    research: [{ name: "TBone2 · CSA", summary: "Effects of microgravity on bones.", source: "csa-experiments" }],
     tracking: { kind: "medical" },
   },
   {
     id: "immune",
-    name: "Réponse immunitaire altérée",
+    name: "Altered immune response",
     nasaName: "Altered Immune System Responses",
     category: "physiology",
     hazards: ["environment"],
-    summary: "Le stress du vol spatial peut réactiver des virus dormants et provoquer des éruptions cutanées ou d’autres symptômes.",
+    summary: "The stresses of spaceflight can awaken inactive viruses, leading to rashes and other symptoms.",
     findings: [
       {
-        text: "La moelle osseuse produit moins de globules blancs : le corps est plus exposé aux infections et plus sensible à la radiation.",
+        text: "Bone marrow blood cell production is affected: a low white blood cell count leaves the body vulnerable to infection and is linked with higher sensitivity to radiation.",
         source: "csa-body",
       },
     ],
     research: [
       {
         name: "Immune Biomarkers · Artemis II",
-        summary: "Prélèvements de sang et de salive pour suivre le système immunitaire en espace lointain.",
+        summary: "Blood and saliva samples from the crew, analyzed to see how deep space changes the immune system.",
         source: "hrp-research",
       },
     ],
@@ -415,56 +417,56 @@ export const RISKS: Risk[] = [
   },
   {
     id: "sensorimotor",
-    name: "Équilibre et coordination",
+    name: "Balance and coordination",
     nasaName: "Altered Sensorimotor and Vestibular Function",
     category: "physiology",
     hazards: ["gravity"],
-    summary: "Mal des transports, vertiges et troubles de la coordination lors des changements de gravité.",
+    summary: "Motion sickness, coordination problems and dizziness during gravity changes.",
     findings: [
       {
-        text: "On peut se tromper d’orientation et mal juger la direction et la vitesse de ses mouvements ; certains ressentent le « mal de l’espace ».",
+        text: "The sense of orientation can become confused, and the direction and speed of one's own movements misjudged; some even experience \"space sickness.\"",
         source: "csa-body",
       },
     ],
     research: [
       {
-        name: "Pilotage manuel simulé",
-        summary: "Effet des transitions de gravité sur la capacité à piloter un alunissage.",
+        name: "Simulating Manual Piloting for Moon Landings",
+        summary: "How gravity transitions may affect astronauts' ability to pilot a Moon landing.",
         source: "hrp-research",
       },
-      { name: "Wayfinding · ASC", summary: "Effets du vol spatial sur l’orientation du cerveau.", source: "csa-experiments" },
+      { name: "Wayfinding · CSA", summary: "How spaceflight affects astronauts' brains.", source: "csa-experiments" },
     ],
     tracking: { kind: "medical" },
   },
   {
     id: "microbiome",
-    name: "Interactions avec les micro-organismes",
+    name: "Interactions with microorganisms",
     nasaName: "Host-Microorganism Interactions",
     category: "physiology",
     hazards: ["environment"],
-    summary: "Les microbiotes de la peau et de l’intestin changent dans l’espace, ce qui pourrait rendre plus vulnérable aux maladies.",
+    summary: "Skin and gut microbiomes can change in space, potentially making crew members more likely to get sick.",
     findings: [],
     research: [],
     tracking: { kind: "medical" },
   },
   {
     id: "decompression",
-    name: "Accident de décompression",
+    name: "Decompression sickness",
     nasaName: "Decompression Sickness",
     category: "physiology",
     hazards: ["environment"],
-    summary: "L’azote dissous forme des bulles dans les tissus lors du passage du vaisseau pressurisé à la combinaison, à plus basse pression.",
+    summary: "Moving from the pressurized spacecraft to a lower-pressure spacesuit can make dissolved nitrogen bubble within body tissues.",
     findings: [],
     research: [],
     tracking: { kind: "out_of_scope" },
   },
   {
     id: "eva",
-    name: "Sorties extravéhiculaires",
+    name: "Spacewalks",
     nasaName: "Injury and Compromised Performance from Spacewalks",
     category: "physiology",
     hazards: ["environment"],
-    summary: "Blessures et fatigue cognitive liées au travail en combinaison, avec ses propres dangers : manque d’oxygène, excès de CO₂.",
+    summary: "Injury and cognitive fatigue from working in a spacesuit, plus the hazards of the spacewalk environment: low oxygen, high CO₂.",
     findings: [],
     research: [],
     tracking: { kind: "out_of_scope" },
@@ -473,33 +475,33 @@ export const RISKS: Risk[] = [
   /* Space Radiation */
   {
     id: "radiation-cancer",
-    name: "Cancers radio-induits",
+    name: "Radiation-induced cancers",
     nasaName: "Radiation-Induced Cancers",
     category: "radiation",
     hazards: ["radiation"],
-    summary: "L’exposition à la radiation spatiale augmente la probabilité de développer un cancer.",
+    summary: "Crews exposed to radiation from space may be more likely to develop cancer.",
     findings: [
       {
-        text: "Une surexposition peut aussi provoquer des cataractes et endommager l’ADN.",
+        text: "Overexposure can also cause cataracts and damage DNA.",
         source: "csa-body",
       },
       {
-        text: "Les neutrons représentent environ 30 % de la radiation à bord de l’ISS et peuvent causer de graves dommages biologiques.",
+        text: "Neutron radiation makes up about 30% of total radiation on the ISS and can cause serious biological damage.",
         source: "csa-radiation",
       },
     ],
     research: [
       {
-        name: "CANS · ASC",
-        summary: "Spectromètre à neutrons compact et autonome qui mesure en continu, successeur des détecteurs à bulles.",
+        name: "CANS · CSA",
+        summary: "A compact, autonomous neutron spectrometer that measures continuously, successor to the bubble detectors.",
         source: "csa-radiation",
       },
     ],
     tracking: {
       kind: "tracked",
-      metrics: ["Dose cumulée", "Débit de dose"],
-      href: "/environnement",
-      inApp: "Votre dosimètre personnel mesure la dose reçue depuis le début de la mission.",
+      metrics: ["Cumulative dose", "Dose rate"],
+      href: "/environment",
+      inApp: "Your personal dosimeter measures the dose received since the start of the mission.",
     },
   },
 ];
@@ -510,7 +512,7 @@ export function isTracked(risk: Risk): risk is Risk & { tracking: Extract<RiskTr
   return risk.tracking.kind === "tracked" || risk.tracking.kind === "partial";
 }
 
-/** Risk ids shown in the "Pourquoi ce suivi" card of each category page. */
+/** Risk ids shown in the "Why we track this" card of each category page. */
 export const PAGE_RISKS = {
   vitals: ["cardiovascular", "hypoxia"],
   sleep: ["sleep", "behavior"],
@@ -518,7 +520,7 @@ export const PAGE_RISKS = {
   environment: ["radiation-cancer", "immune"],
 } as const satisfies Record<string, readonly RiskId[]>;
 
-/** Hazards shown on top of the "Pourquoi ce suivi" card of each category page. */
+/** Hazards shown on top of the "Why we track this" card of each category page. */
 export const PAGE_HAZARDS = {
   environment: ["environment", "radiation"],
 } as const satisfies Record<string, readonly HazardId[]>;

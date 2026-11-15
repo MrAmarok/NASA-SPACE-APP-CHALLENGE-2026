@@ -109,7 +109,7 @@ export const alertRoutes = new Elysia()
         tags: ["ASTRA"],
         summary: "Notify the medical team about an alert",
         description:
-          "« Prévenir l'équipe médicale ». Stores the escalation time and an optional message; the first escalation time is kept.",
+          "\"Notify the medical team\". Stores the escalation time and an optional message; the first escalation time is kept.",
         security: [{ bearerAuth: [] }],
       },
     },

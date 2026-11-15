@@ -3,7 +3,7 @@
  *
  *   cd backend && bun --env-file=../.env run src/seed.ts
  *
- * - mission `artemis-5`, J1 = 42 d 13 h 22 before the seed time;
+ * - mission `artemis-5`, started (mission day 1) 42 d 13 h 22 before the seed time;
  * - 6 crew accounts AX-01…AX-06 (PIN from SEED_PIN, default 123456);
  * - the telemetry history read by the interface routes, shifted so that the
  *   frontend mocks' "now" maps onto the seed time;
@@ -70,7 +70,7 @@ try {
     (scenario.anchor.getTime() - scenario.startedAt.getTime()) / DAY_MS,
   );
   console.log(
-    `Seeded mission ${MISSION_NAME} (${MISSION_ID}): J1 ${scenario.startedAt.toISOString()}, day ${missionDay}.`,
+    `Seeded mission ${MISSION_NAME} (${MISSION_ID}): started ${scenario.startedAt.toISOString()}, day ${missionDay}.`,
   );
   console.log(`Crew accounts (${created} created, ${CREW.length - created} updated):`);
   for (const member of CREW) {

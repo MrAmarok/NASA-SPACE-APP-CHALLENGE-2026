@@ -16,13 +16,13 @@ import type {
 const ME = "AX-01";
 
 export const references: Record<string, PersonalReference> = {
-  heart_rate: { metric: "heart_rate", low: 62, high: 78, unit: "bpm", window: "30d", method: "P10–P90 sur 30 jours" },
-  spo2: { metric: "spo2", low: 97, high: 99, unit: "%", window: "30d", method: "P10–P90 sur 30 jours" },
-  respiratory_rate: { metric: "respiratory_rate", low: 12, high: 16, unit: "/min", window: "30d", method: "P10–P90 sur 30 jours" },
-  sleep_duration: { metric: "sleep_duration", low: 380, high: 440, unit: "min", window: "30d", method: "Moyenne 30 jours : 6 h 50" },
+  heart_rate: { metric: "heart_rate", low: 62, high: 78, unit: "bpm", window: "30d", method: "P10–P90 over 30 days" },
+  spo2: { metric: "spo2", low: 97, high: 99, unit: "%", window: "30d", method: "P10–P90 over 30 days" },
+  respiratory_rate: { metric: "respiratory_rate", low: 12, high: 16, unit: "/min", window: "30d", method: "P10–P90 over 30 days" },
+  sleep_duration: { metric: "sleep_duration", low: 380, high: 440, unit: "min", window: "30d", method: "30-day average: 6 h 50 min" },
 };
 
-/** Personal sleep reference: 6 h 50 (30-day mean). */
+/** Personal sleep reference: 6 h 50 min (30-day mean). */
 export const SLEEP_REFERENCE_MIN = 410;
 
 export const latestVitals: LatestValue[] = [
@@ -35,7 +35,7 @@ export const latestVitals: LatestValue[] = [
     measuredAt: "2026-11-14T14:05:30Z",
     receivedAt: "2026-11-14T14:05:31Z",
     origin: "simulated_device",
-    source: { kind: "device", deviceId: "watch-01", label: "Montre (simulée)" },
+    source: { kind: "device", deviceId: "watch-01", label: "Watch (simulated)" },
     quality: "valid",
     reference: references.heart_rate,
     position: "within",
@@ -49,7 +49,7 @@ export const latestVitals: LatestValue[] = [
     measuredAt: "2026-11-14T14:04:00Z",
     receivedAt: "2026-11-14T14:04:02Z",
     origin: "simulated_device",
-    source: { kind: "device", deviceId: "oxi-01", label: "Oxymètre (simulé)" },
+    source: { kind: "device", deviceId: "oxi-01", label: "Oximeter (simulated)" },
     quality: "valid",
     reference: references.spo2,
     position: "within",
@@ -64,7 +64,7 @@ export const latestVitals: LatestValue[] = [
     measuredAt: "2026-11-13T15:02:00Z",
     receivedAt: "2026-11-13T15:02:10Z",
     origin: "manual",
-    source: { kind: "manual", label: "Saisie manuelle" },
+    source: { kind: "manual", label: "Manual entry" },
     quality: "valid",
     nextExpectedAt: "2026-11-14T15:00:00Z",
   },
@@ -77,7 +77,7 @@ export const latestVitals: LatestValue[] = [
     measuredAt: "2026-11-14T14:05:00Z",
     receivedAt: "2026-11-14T14:05:01Z",
     origin: "simulated_device",
-    source: { kind: "device", deviceId: "vest-01", label: "Gilet (simulé)" },
+    source: { kind: "device", deviceId: "vest-01", label: "Vest (simulated)" },
     quality: "valid",
     reference: references.respiratory_rate,
     position: "within",
@@ -120,7 +120,7 @@ function heartRateSeries(): MetricSeries {
       max: Math.max(...values),
       points: values.length,
     },
-    annotations: [{ at: points[37].at, label: "Pic à 84 bpm le 12 nov. pendant la séance d'exercice" }],
+    annotations: [{ at: points[37].at, label: "Peak of 84 bpm on Nov 12 during the exercise session" }],
   };
 }
 
@@ -140,9 +140,9 @@ export const recentVitals: Measurement[] = [
     measuredAt: "2026-11-14T13:52:00Z",
     receivedAt: "2026-11-14T13:52:01Z",
     origin: "simulated_device",
-    source: { kind: "device", deviceId: "watch-01", label: "Montre (simulée)" },
+    source: { kind: "device", deviceId: "watch-01", label: "Watch (simulated)" },
     quality: "suspect",
-    qualityReason: "artefact de mouvement",
+    qualityReason: "motion artifact",
   },
   {
     id: "r5",
@@ -153,9 +153,9 @@ export const recentVitals: Measurement[] = [
     measuredAt: "2026-11-13T21:00:00Z",
     receivedAt: "2026-11-13T21:00:00Z",
     origin: "manual",
-    source: { kind: "manual", label: "Saisie manuelle" },
+    source: { kind: "manual", label: "Manual entry" },
     quality: "missing",
-    qualityReason: "demande sans réponse",
+    qualityReason: "unanswered request",
   },
   { ...latestVitals[2], id: "r6" },
   { ...latestVitals[1], id: "r7", value: 98, measuredAt: "2026-11-13T14:00:00Z" },
@@ -164,8 +164,8 @@ export const recentVitals: Measurement[] = [
 /* ---------- Sleep & mind ---------- */
 
 /**
- * 40 nights ending on the mornings of 6 oct. … 14 nov. The last 14 are the reference
- * scenario (mirrored by backend/src/seed SLEEP_NIGHTS_MIN): a stable habit around 6 h 50,
+ * 40 nights ending on the mornings of Oct 6 … Nov 14. The last 14 are the reference
+ * scenario (mirrored by backend/src/seed SLEEP_NIGHTS_MIN): a stable usual duration around 6 h 50 min,
  * then 5 short nights in a row. The earlier ones only give the 30-day view its weeks.
  */
 const EARLIER_NIGHT_HOURS = [
@@ -191,7 +191,7 @@ export const sleepNights: SleepNight[] = NIGHT_HOURS.map((h, i) => {
     wakeAt: last ? "2026-11-14T05:00:00Z" : null,
     perceivedQuality: i === MISSING_NIGHT ? null : QUALITY[i],
     origin: "simulated_device",
-    source: "Montre (simulée)",
+    source: "Watch (simulated)",
   };
 });
 
@@ -205,7 +205,7 @@ export const sleepForecast: Forecast = {
   metric: "sleep_duration",
   experimental: true,
   method: "linear_regression",
-  trainingWindow: "14 nuits",
+  trainingWindow: "14 nights",
   horizon: 3,
   generatedAt: "2026-11-14T06:00:00Z",
   points: [
@@ -256,20 +256,20 @@ export const exerciseStats = {
   goalReachedDays: 6,
   countedDays: 13,
   breakdown: [
-    { type: "Tapis roulant", minutes: 270, share: 0.38 },
-    { type: "Résistance ARED", minutes: 255, share: 0.35 },
-    { type: "Vélo ergomètre", minutes: 195, share: 0.27 },
+    { type: "Treadmill", minutes: 270, share: 0.38 },
+    { type: "ARED resistance", minutes: 255, share: 0.35 },
+    { type: "Cycle ergometer", minutes: 195, share: 0.27 },
   ],
-  nextSession: { type: "Résistance ARED", at: "2026-11-14T16:00:00Z", durationMin: 45 },
+  nextSession: { type: "ARED resistance", at: "2026-11-14T16:00:00Z", durationMin: 45 },
 };
 
 export const exerciseSessions: ExerciseSession[] = [
-  { id: "s1", startedAt: "2026-11-14T09:30:00Z", type: "Tapis roulant", durationMin: 41, avgHeartRate: 128, perceivedExertion: 6, origin: "simulated_device", source: "Montre (simulée)" },
-  { id: "s2", startedAt: "2026-11-13T16:00:00Z", type: "Résistance ARED", durationMin: 45, avgHeartRate: 112, perceivedExertion: 7, origin: "simulated_device", source: "Montre (simulée)" },
-  { id: "s3", startedAt: "2026-11-13T09:15:00Z", type: "Vélo ergomètre", durationMin: 30, avgHeartRate: 124, perceivedExertion: null, origin: "simulated_device", source: "Montre (simulée)" },
-  { id: "s4", startedAt: "2026-11-12T16:10:00Z", type: "Tapis roulant", durationMin: 38, avgHeartRate: 131, perceivedExertion: 6, origin: "simulated_device", source: "Montre (simulée)" },
-  { id: "s5", startedAt: "2026-11-12T09:00:00Z", type: "Vélo ergomètre", durationMin: 40, avgHeartRate: 109, perceivedExertion: null, origin: "simulated_device", source: "Montre (simulée)" },
-  { id: "s6", startedAt: "2026-11-11T15:45:00Z", type: "Résistance ARED", durationMin: 45, avgHeartRate: 121, perceivedExertion: 7, origin: "simulated_device", source: "Montre (simulée)" },
+  { id: "s1", startedAt: "2026-11-14T09:30:00Z", type: "Treadmill", durationMin: 41, avgHeartRate: 128, perceivedExertion: 6, origin: "simulated_device", source: "Watch (simulated)" },
+  { id: "s2", startedAt: "2026-11-13T16:00:00Z", type: "ARED resistance", durationMin: 45, avgHeartRate: 112, perceivedExertion: 7, origin: "simulated_device", source: "Watch (simulated)" },
+  { id: "s3", startedAt: "2026-11-13T09:15:00Z", type: "Cycle ergometer", durationMin: 30, avgHeartRate: 124, perceivedExertion: null, origin: "simulated_device", source: "Watch (simulated)" },
+  { id: "s4", startedAt: "2026-11-12T16:10:00Z", type: "Treadmill", durationMin: 38, avgHeartRate: 131, perceivedExertion: 6, origin: "simulated_device", source: "Watch (simulated)" },
+  { id: "s5", startedAt: "2026-11-12T09:00:00Z", type: "Cycle ergometer", durationMin: 40, avgHeartRate: 109, perceivedExertion: null, origin: "simulated_device", source: "Watch (simulated)" },
+  { id: "s6", startedAt: "2026-11-11T15:45:00Z", type: "ARED resistance", durationMin: 45, avgHeartRate: 121, perceivedExertion: 7, origin: "simulated_device", source: "Watch (simulated)" },
 ];
 
 export const recovery = {
@@ -286,10 +286,10 @@ export const hydrationToday: HydrationDay = {
   totalMl: 1200,
   goalMl: HYDRATION_GOAL_ML,
   entries: [
-    { id: "h1", at: "2026-11-14T07:15:00Z", drink: "Eau", volumeMl: 300 },
-    { id: "h2", at: "2026-11-14T09:58:00Z", drink: "Boisson électrolytes", volumeMl: 400 },
-    { id: "h3", at: "2026-11-14T11:40:00Z", drink: "Eau", volumeMl: 250 },
-    { id: "h4", at: "2026-11-14T12:30:00Z", drink: "Thé · repas", volumeMl: 250 },
+    { id: "h1", at: "2026-11-14T07:15:00Z", drink: "Water", volumeMl: 300 },
+    { id: "h2", at: "2026-11-14T09:58:00Z", drink: "Electrolyte drink", volumeMl: 400 },
+    { id: "h3", at: "2026-11-14T11:40:00Z", drink: "Water", volumeMl: 250 },
+    { id: "h4", at: "2026-11-14T12:30:00Z", drink: "Tea · meal", volumeMl: 250 },
   ],
   nextRequestAt: "2026-11-14T15:00:00Z",
 };

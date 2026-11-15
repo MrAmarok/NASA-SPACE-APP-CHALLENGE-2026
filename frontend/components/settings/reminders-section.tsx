@@ -21,8 +21,8 @@ export function RemindersSection({
   return (
     <SettingsSection
       id={id}
-      title="Rappels"
-      description="OrVitals vous prévient quand une mesure ou un questionnaire est attendu."
+      title="Reminders"
+      description="OrVitals lets you know when a reading or a questionnaire is due."
     >
       <ul className="flex flex-col">
         {rules.map((rule) => {
@@ -33,7 +33,7 @@ export function RemindersSection({
                 <span className={cn("text-body-strong", on ? "text-fg" : "text-fg-3")}>{rule.label}</span>
                 <span className="text-caption text-fg-2">{rule.sentence}</span>
               </div>
-              <SquareSwitch label={`Rappel « ${rule.label} »`} checked={on} onChange={(v) => onChange(rule.id, v)} />
+              <SquareSwitch label={`Reminder: ${rule.label}`} checked={on} onChange={(v) => onChange(rule.id, v)} />
             </SettingsRow>
           );
         })}

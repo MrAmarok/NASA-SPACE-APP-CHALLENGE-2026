@@ -24,14 +24,14 @@ import { cn } from "@/lib/cn";
 import { missionElapsed } from "@/lib/format";
 import { HAZARDS, HAZARD_BY_ID, RISKS, RISK_CATEGORIES, SOURCES, isTracked, type Risk, type SourceId } from "@/lib/hrp";
 
-export const metadata: Metadata = { title: "Risques de mission — OrVitals" };
+export const metadata: Metadata = { title: "Mission risks — OrVitals" };
 
 /** Measured risks first, then those followed by the medical team, then the operational ones. */
 const TRACKING_ORDER = { tracked: 0, partial: 1, medical: 2, out_of_scope: 3 } as const;
 
 const UNTRACKED_LABEL = {
-  medical: "Non suivi par OrVitals · suivi par l’équipe médicale",
-  out_of_scope: "Hors du périmètre d’OrVitals",
+  medical: "Not tracked by OrVitals · followed by the medical team",
+  out_of_scope: "Outside the scope of OrVitals",
 } as const;
 
 /** Row grid: risk (with its RIDGE letters) · what OrVitals shows · link. */
@@ -44,7 +44,7 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className={cn("text-body-strong", tracked ? "text-fg" : "text-fg-2")}>{risk.name}</h3>
-          <ul className="flex gap-1" aria-label="Dangers liés">
+          <ul className="flex gap-1" aria-label="Related hazards">
             {risk.hazards.map((h) => (
               <li key={h}>
                 <HazardLetter hazard={HAZARD_BY_ID[h]} className="size-5" />
@@ -53,7 +53,7 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
           </ul>
           {risk.lead && (
             <span className="rounded-sm border border-line px-1.5 py-0.5 text-caption text-fg-3">
-              Premier risque de santé selon la NASA
+              NASA’s top health risk
             </span>
           )}
         </div>
@@ -65,7 +65,7 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
           <>
             <span className="text-caption text-fg-3">
               {risk.tracking.metrics.join(" · ")}
-              {risk.tracking.kind === "partial" && " · suivi partiel"}
+              {risk.tracking.kind === "partial" && " · partly tracked"}
             </span>
             {live && (
               <>
@@ -87,9 +87,9 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
             href={risk.tracking.href}
             className="inline-flex items-center gap-1.5 text-caption-strong text-fg-2 transition-colors hover:text-fg"
           >
-            Voir
+            View
             <ArrowRight className="size-3.5" aria-hidden />
-            <span className="sr-only"> le suivi : {risk.name}</span>
+            <span className="sr-only"> tracking: {risk.name}</span>
           </Link>
         )}
       </div>
@@ -98,7 +98,7 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
 }
 
 /**
- * "Risques de mission": the five NASA HRP hazards (RIDGE) and the 17 HRP human health risks,
+ * "Mission risks": the five NASA HRP hazards (RIDGE) and the 17 HRP human health risks,
  * each tied to what OrVitals measures right now. Context only: it reuses the category screens'
  * statuses (personal range, absences) and never adds a clinical judgement.
  */
@@ -128,21 +128,21 @@ export default async function RisksPage() {
   return (
     <PageContainer className="@container">
       <CategoryHeader
-        title="Risques de mission"
-        summary={`${tracked.length} risques sur ${RISKS.length} suivis par OrVitals`}
-        attention={attention > 0 ? `${plural(attention, "point")} à surveiller` : undefined}
+        title="Mission risks"
+        summary={`${tracked.length} of ${RISKS.length} risks tracked by OrVitals`}
+        attention={attention > 0 ? `${plural(attention, "item")} to watch` : undefined}
       />
 
       <p className="max-w-[76ch] text-body text-fg-2">
-        Le programme de recherche humaine de la NASA (<span lang="en">Human Research Program</span>) regroupe les risques du
-        vol spatial habité autour de cinq dangers. Cette page relie chacun à ce que vous mesurez dans OrVitals. Elle ne
-        pose aucun diagnostic : vos valeurs sont toujours comparées à votre propre plage habituelle.
+        NASA’s Human Research Program (HRP) groups the risks of human spaceflight around five hazards. This page links
+        each one to what you measure in OrVitals. It makes no diagnosis: your values are always compared with your own
+        usual range.
       </p>
 
       <section aria-labelledby="hazards-title" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h2 id="hazards-title" className="text-h2 text-fg">
-            Les cinq dangers du vol spatial
+            The five hazards of spaceflight
           </h2>
           <SourceLink id="hrp-hazards" compact />
         </div>
@@ -177,13 +177,15 @@ export default async function RisksPage() {
               title={category.label}
               action={
                 <span className="text-caption text-fg-3">
-                  {count} sur {risks.length} suivi{count > 1 ? "s" : ""} · <span lang="en">{category.nasaLabel}</span>
+                  {count} of {risks.length} tracked
+                  {/* The NASA name only when it adds something to the (English) category label. */}
+                  {category.nasaLabel.toLowerCase() !== category.label.toLowerCase() && ` · ${category.nasaLabel}`}
                 </span>
               }
             />
             <div aria-hidden className={cn("hidden gap-x-6 pb-2 text-caption-strong text-fg-3 @2xl:grid", ROW_GRID)}>
-              <span>Risque · dangers</span>
-              <span>Dans OrVitals</span>
+              <span>Risk · hazards</span>
+              <span>In OrVitals</span>
               <span />
             </div>
             <ul>
@@ -196,12 +198,11 @@ export default async function RisksPage() {
       })}
 
       <Card className="flex flex-col gap-4">
-        <h2 className="text-h2 text-fg">Pourquoi ces données comptent</h2>
+        <h2 className="text-h2 text-fg">Why this data matters</h2>
         <p className="max-w-[76ch] text-body-sm text-fg-2">
-          Les expériences menées sur la Station spatiale servent à repérer et réduire ces risques avant les missions vers la
-          Lune et Mars. Elles profitent aussi à la santé sur Terre : les effets de la microgravité ressemblent à ceux du
-          vieillissement et de la sédentarité, et éclairent les troubles de l’équilibre, l’ostéoporose, les maladies
-          cardiovasculaires et le diabète de type 2.
+          Experiments on the Space Station help identify and reduce these risks before missions to the Moon and Mars.
+          They also benefit health on Earth: the effects of microgravity resemble those of aging and inactivity, and shed
+          light on balance disorders, osteoporosis, cardiovascular disease and type 2 diabetes.
         </p>
         <ul className="flex flex-col gap-1.5 border-t border-line-subtle pt-4">
           {sources.map((id) => (
@@ -211,8 +212,8 @@ export default async function RisksPage() {
           ))}
         </ul>
         <p className="text-caption text-fg-3">
-          Informations générales tirées des pages publiques de la NASA et de l’Agence spatiale canadienne (ASC). Elles ne
-          remplacent pas l’avis de l’équipe médicale.
+          General information from the public pages of NASA and the Canadian Space Agency (CSA). It does not replace the
+          advice of the medical team.
         </p>
       </Card>
     </PageContainer>

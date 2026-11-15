@@ -1,5 +1,5 @@
 /**
- * Typed real-time events (docs/Interface_Donnees_API.md §4) built from
+ * Typed real-time events (docs/Data_API_Interface.md §4) built from
  * persisted rows, and the publish helpers used by the other domains.
  *
  *   publishPersistedTelemetry(row)  → "telemetry" + measurement.created /

@@ -1,7 +1,7 @@
 import { cache } from "react";
 
 /**
- * Formatting helpers (fr-FR, UTC).
+ * Formatting helpers (en-US, UTC).
  *
  * Clock: the demo data (lib/mock) is anchored on a fixed instant, NOW. Real data from the
  * mission server is worded against the real current time. The relative helpers below
@@ -48,51 +48,49 @@ export function formatTimeSeconds(iso: string): string {
   return `${formatTime(iso)}:${pad(d.getUTCSeconds())}`;
 }
 
-const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** "14 nov." */
+/** "Nov 14" */
 export function formatDayMonth(iso: string): string {
   const d = new Date(iso);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-/** "14/11" */
+/** "Nov 14" (month name rather than 11/14, unambiguous for every reader) */
 export function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`;
+  return formatDayMonth(iso);
 }
 
-/** "sam." */
+/** "Sat" */
 export function formatWeekday(iso: string): string {
   return DAYS[new Date(iso).getUTCDay()];
 }
 
-/** "Sam. 14 nov. 2026" */
+/** "Sat, Nov 14, 2026" */
 export function formatLongDate(iso: string): string {
   const d = new Date(iso);
-  const day = DAYS[d.getUTCDay()];
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return `${DAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
-/** Relative wording used across the UI: "il y a 30 s", "il y a 2 min", "il y a 3 h", "hier 15:02", "08/11". */
+/** Relative wording used across the UI: "30 s ago", "2 min ago", "3 h ago", "yesterday 15:02", "Nov 8". */
 export function relativeTime(iso: string, now: string = clockNow()): string {
   const diff = (new Date(now).getTime() - new Date(iso).getTime()) / 1000;
-  if (diff < 0) return `à ${formatTime(iso)}`;
-  if (diff < 60) return `il y a ${Math.round(diff)} s`;
-  if (diff < 3600) return `il y a ${Math.round(diff / 60)} min`;
+  if (diff < 0) return `at ${formatTime(iso)}`;
+  if (diff < 60) return `${Math.round(diff)} s ago`;
+  if (diff < 3600) return `${Math.round(diff / 60)} min ago`;
   const sameDay = new Date(iso).getUTCDate() === new Date(now).getUTCDate();
-  if (sameDay) return `il y a ${Math.round(diff / 3600)} h`;
-  if (diff < 2 * 86400) return `hier ${formatTime(iso)}`;
+  if (sameDay) return `${Math.round(diff / 3600)} h ago`;
+  if (diff < 2 * 86400) return `yesterday ${formatTime(iso)}`;
   return formatShortDate(iso);
 }
 
-/** Minutes until a future instant: "dans 54 min". */
+/** Minutes until a future instant: "in 54 min", "in 9 h 37", or "overdue by 2 h". */
 export function untilTime(iso: string, now: string = clockNow()): string {
   const diff = Math.round((new Date(iso).getTime() - new Date(now).getTime()) / 60000);
-  if (diff <= 0) return `en retard de ${formatLateness(-diff)}`;
-  if (diff < 60) return `dans ${diff} min`;
-  return `dans ${Math.floor(diff / 60)} h ${pad(diff % 60)}`;
+  if (diff <= 0) return `overdue by ${formatLateness(-diff)}`;
+  if (diff < 60) return `in ${diff} min`;
+  return `in ${Math.floor(diff / 60)} h ${pad(diff % 60)}`;
 }
 
 function formatLateness(min: number): string {
@@ -100,31 +98,31 @@ function formatLateness(min: number): string {
   return `${Math.round(min / 60)} h`;
 }
 
-/** 312 → "5h12" */
+/** 312 → "5h 12m" */
 export function formatDuration(min: number): string {
   const sign = min < 0 ? "−" : "";
   const m = Math.abs(Math.round(min));
-  return `${sign}${Math.floor(m / 60)}h${pad(m % 60)}`;
+  return `${sign}${Math.floor(m / 60)}h ${pad(m % 60)}m`;
 }
 
-/** 312 → "5 h 12" */
+/** 312 → "5 h 12 min" */
 export function formatDurationLong(min: number): string {
   const sign = min < 0 ? "−" : "";
   const m = Math.abs(Math.round(min));
-  return `${sign}${Math.floor(m / 60)} h ${pad(m % 60)}`;
+  return `${sign}${Math.floor(m / 60)} h ${pad(m % 60)} min`;
 }
 
-/** French decimal: 1.2 → "1,2" */
+/** US decimal: 1234.5 → "1,234.5" */
 export function formatNumber(value: number, digits = 1): string {
-  return value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** Mission elapsed time: "T+042j 13:22" and day number. */
+/** Mission elapsed time: "T+042d 13:22" and day number. */
 export function missionElapsed(startedAt: string, now: string = clockNow()) {
   const ms = new Date(now).getTime() - new Date(startedAt).getTime();
   const totalMin = Math.floor(ms / 60000);
   const days = Math.floor(totalMin / 1440);
   const hours = Math.floor((totalMin % 1440) / 60);
   const minutes = totalMin % 60;
-  return { days, label: `T+${String(days).padStart(3, "0")}j ${pad(hours)}:${pad(minutes)}` };
+  return { days, label: `T+${String(days).padStart(3, "0")}d ${pad(hours)}:${pad(minutes)}` };
 }

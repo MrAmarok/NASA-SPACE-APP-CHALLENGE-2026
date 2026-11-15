@@ -33,9 +33,9 @@ import { WidgetDrawer } from "./widget-drawer";
 type DisplayPeriod = Exclude<Period, "custom">;
 
 const PERIOD_LABEL: Record<DisplayPeriod, string> = {
-  "24h": "dernières 24 h",
-  "7d": "7 derniers jours",
-  "30d": "30 derniers jours",
+  "24h": "last 24 h",
+  "7d": "last 7 days",
+  "30d": "last 30 days",
 };
 
 /* ---- saved layout: localStorage cache (read on the client only, no hydration mismatch),
@@ -79,7 +79,7 @@ export function DashboardView({
   todo: ReactNode;
   /** Server-rendered body of every catalog widget. */
   widgets: Record<WidgetId, ReactNode>;
-  /** Layout from the API (Elena's saved layout); also the "Réinitialiser" target. */
+  /** Layout from the API (Elena's saved layout); also the "Reset" target. */
   layout: DashboardWidget[];
   catalog: WidgetCatalogItem[];
   /** Server dashboard behind `layout` (GET /dashboards), when the page knows it. */
@@ -98,8 +98,8 @@ export function DashboardView({
     return sessionSaved ?? (fromStorage ? normalizeLayout(fromStorage, catalog) : defaultLayout);
   }, [sessionSaved, stored, catalog, defaultLayout]);
 
-  // Working copy while customising; null in reading mode. Entering edit mode snapshots the
-  // saved layout, so "Annuler" simply drops the draft.
+  // Working copy while customizing; null in reading mode. Entering edit mode snapshots the
+  // saved layout, so "Cancel" simply drops the draft.
   const [draft, setDraft] = useState<LayoutItem[] | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -142,7 +142,7 @@ export function DashboardView({
   const saveMessage =
     saveResult &&
     (saveResult.status === "sent" || (saveResult.status === "queued" && outbox.ready && outbox.pending === 0)
-      ? "Disposition enregistrée et synchronisée."
+      ? "Layout saved and synced."
       : writeStatusMessage(saveResult));
 
   const updateDraft = (fn: (d: LayoutItem[]) => LayoutItem[]) => setDraft((d) => (d ? fn(d) : d));
@@ -165,37 +165,37 @@ export function DashboardView({
       <PageContainer className="min-w-0 flex-1">
         {editing ? (
           <PageHeader
-            title="Mode personnalisation"
-            subtitle="Glissez un widget par sa poignée pour le déplacer, tirez son coin pour le redimensionner."
+            title="Customize mode"
+            subtitle="Drag a widget by its handle to move it, pull its corner to resize it."
             actions={
               <>
                 {!drawerOpen && (
                   <Button variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={() => setDrawerOpen(true)}>
-                    Ajouter un widget
+                    Add a widget
                   </Button>
                 )}
                 <Button variant="ghost" leadingIcon={<RefreshCw aria-hidden />} onClick={reset}>
-                  Réinitialiser
+                  Reset
                 </Button>
                 <Button variant="secondary" onClick={cancel}>
-                  Annuler
+                  Cancel
                 </Button>
                 <Button leadingIcon={<Check aria-hidden />} onClick={save}>
-                  Enregistrer la disposition
+                  Save layout
                 </Button>
               </>
             }
           />
         ) : (
           <PageHeader
-            title={`Bonjour, ${firstname}`}
+            title={`Hello, ${firstname}`}
             subtitle={subtitle}
             actions={
               <>
                 <PeriodSelector value={period} />
                 <ExportPdfButton report={report} />
                 <Button variant="secondary" leadingIcon={<LayoutGrid aria-hidden />} onClick={startEditing}>
-                  Personnaliser
+                  Customize
                 </Button>
               </>
             }
@@ -205,25 +205,25 @@ export function DashboardView({
         {editing ? (
           <p className="flex items-center gap-2 rounded-md border border-line-subtle bg-surface px-4 py-3 text-caption text-fg-2">
             <Lock className="size-4 shrink-0 text-fg-2" strokeWidth={1.75} aria-hidden />
-            « À faire aujourd’hui » reste fixe en haut du tableau de bord et n’est pas déplaçable.
+            “To do today” stays fixed at the top of the dashboard and cannot be moved.
           </p>
         ) : (
           todo
         )}
 
-        <section aria-labelledby="mes-widgets" className="flex flex-col gap-4">
+        <section aria-labelledby="my-widgets" className="flex flex-col gap-4">
           <SectionHeader
-            id="mes-widgets"
-            title="Mes widgets"
+            id="my-widgets"
+            title="My widgets"
             meta={
               editing
-                ? `${plural(count, "widget", "widgets")} · grille de 12 colonnes · 2 rangées libres pour déposer`
-                : `Disposition personnelle · ${plural(count, "widget", "widgets")} · ${PERIOD_LABEL[period]}`
+                ? `${plural(count, "widget", "widgets")} · 12-column grid · 2 free rows to drop into`
+                : `Personal layout · ${plural(count, "widget", "widgets")} · ${PERIOD_LABEL[period]}`
             }
           />
           {storageFailed && !editing && (
             <p role="status" className="text-caption text-caution">
-              Disposition appliquée pour cette session : le navigateur n’a pas pu l’enregistrer.
+              Layout applied for this session: the browser could not save it.
             </p>
           )}
           {saveMessage && !editing && !storageFailed && (
@@ -242,7 +242,7 @@ export function DashboardView({
           />
           {count === 0 && !editing && (
             <p className="text-body-sm text-fg-3">
-              Aucun widget sur le tableau. Utilisez « Personnaliser » pour en ajouter.
+              No widget on the dashboard. Use “Customize” to add some.
             </p>
           )}
         </section>

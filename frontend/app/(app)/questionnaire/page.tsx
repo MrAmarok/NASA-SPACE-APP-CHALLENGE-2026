@@ -5,7 +5,7 @@ import { getMyAlerts, getMyRequests, getQuestionnaireDefinition, getSyncStatus }
 import { cn } from "@/lib/cn";
 import { clockNow, formatTime, untilTime } from "@/lib/format";
 
-/** V2 · 10 — Questionnaire fatigue & humeur. */
+/** V2 · 10 — Fatigue & mood questionnaire. */
 export default async function QuestionnairePage() {
   const [definition, requests, alerts, sync] = await Promise.all([
     getQuestionnaireDefinition(),
@@ -22,14 +22,14 @@ export default async function QuestionnairePage() {
 
   const subtitle = (
     <span className={cn(late && "text-caution")}>
-      {request ? `Prévu à ${formatTime(request.dueAt)} · ${untilTime(request.dueAt)} · environ 1 minute` : "Environ 1 minute"}
+      {request ? `Due at ${formatTime(request.dueAt)} · ${untilTime(request.dueAt)} · about 1 minute` : "About 1 minute"}
     </span>
   );
 
   // Why we ask today: the active sleep / mind alert if there is one, otherwise the reminder rule.
   const sleepAlert = alerts.find((a) => a.category === "sleep_mind");
   const why = sleepAlert
-    ? `${sleepAlert.summary} : ces réponses aident l’équipe médicale à suivre votre état.`
+    ? `${sleepAlert.summary}: your answers help the medical team follow how you are doing.`
     : (request?.reason ?? null);
 
   return (
@@ -41,7 +41,7 @@ export default async function QuestionnairePage() {
         why={why}
         subtitle={subtitle}
         breadcrumb={
-          <Breadcrumb parent={{ href: "/sommeil", label: "Sommeil & Mental" }} current="Questionnaire quotidien" />
+          <Breadcrumb parent={{ href: "/sleep", label: "Sleep & Mind" }} current="Daily questionnaire" />
         }
       />
     </PageContainer>

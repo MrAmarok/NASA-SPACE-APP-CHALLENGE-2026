@@ -3,7 +3,7 @@
  *
  * The mission API has no CORS and the session token lives in an httpOnly cookie, so client
  * components never call the backend directly. The forwarder:
- *  - only forwards whitelisted API roots (docs/Interface_Donnees_API.md §3), segment by segment,
+ *  - only forwards whitelisted API roots (docs/Data_API_Interface.md §3), segment by segment,
  *    so a caller cannot point the request (and its token) at another route or host;
  *  - adds `Authorization: Bearer <token>` from the session cookie;
  *  - streams request bodies (JSON or multipart uploads) and responses without buffering;

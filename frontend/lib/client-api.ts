@@ -2,7 +2,7 @@
  * Browser-side API client. Every call goes through the same-origin BFF (`/api/astra/*`,
  * app/api/astra) which adds the session token; the mission API is never called directly.
  *
- * One typed helper per write of docs/Interface_Donnees_API.md §3. Writes carry a `clientId`
+ * One typed helper per write of docs/Data_API_Interface.md §3. Writes carry a `clientId`
  * (§1 idempotence) so the offline outbox (lib/outbox.ts) can replay them safely.
  *
  * Errors are thrown as `ApiError`, classified for the outbox:
@@ -267,7 +267,7 @@ export const putDashboard = (id: string, body: DashboardBody, call?: CallOptions
   apiFetch<{ dashboard: ApiDashboard }>("PUT", `dashboards/${seg(id)}`, { json: body, ...as(call) });
 
 /**
- * PUT with conflict resolution (§6.1, "le plus récent l'emporte"): on 409 the server copy is
+ * PUT with conflict resolution (§6.1, "most recent wins"): on 409 the server copy is
  * re-read; when it carries a newer `updatedAt` than our local edit it wins (returned with
  * `kept: "server"`), otherwise our layout is written again on top of the current version.
  */
@@ -311,7 +311,7 @@ export const acknowledgeAlert = (alertId: string, body: { clientId: string }, ca
     ...as(call),
   });
 
-/** POST /alerts/:alertId/escalate — « Prévenir l'équipe médicale » */
+/** POST /alerts/:alertId/escalate — "Notify the medical team" */
 export const escalateAlert = (alertId: string, body: { clientId: string; message?: string }, call?: CallOptions) =>
   apiFetch<{ alert?: unknown }>("POST", `alerts/${seg(alertId)}/escalate`, { json: body, ...as(call) });
 
@@ -389,7 +389,7 @@ export async function getMedicalDocumentUrl(recordId: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
-/** POST /me/exercise/sessions/:sessionId/exertion — effort ressenti 1–10 (`{ value }`). */
+/** POST /me/exercise/sessions/:sessionId/exertion — perceived exertion 1–10 (`{ value }`). */
 export const postExertion = (sessionId: string, { clientId, perceivedExertion }: WithClientId<ExertionInput>, call?: CallOptions) =>
   apiFetch<{ session?: unknown }>("POST", `me/exercise/sessions/${seg(sessionId)}/exertion`, {
     json: { clientId, value: perceivedExertion },

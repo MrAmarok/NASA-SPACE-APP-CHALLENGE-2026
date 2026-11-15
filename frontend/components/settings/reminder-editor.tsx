@@ -8,25 +8,25 @@ import { queueWrite, writeStatusMessage, type EnqueueResult } from "@/lib/outbox
 import type { ReminderRule } from "@/lib/types";
 
 const METRICS: { value: ReminderRule["metric"]; label: string }[] = [
-  { value: "questionnaire.daily_wellbeing", label: "Questionnaire fatigue & humeur" },
-  { value: "blood_pressure", label: "Pression artérielle" },
-  { value: "hydration", label: "Hydratation" },
-  { value: "sleep_quality", label: "Qualité du sommeil" },
-  { value: "body_mass", label: "Masse corporelle" },
-  { value: "body_temperature", label: "Température corporelle" },
+  { value: "questionnaire.daily_wellbeing", label: "Fatigue & mood questionnaire" },
+  { value: "blood_pressure", label: "Blood pressure" },
+  { value: "hydration", label: "Hydration" },
+  { value: "sleep_quality", label: "Sleep quality" },
+  { value: "body_mass", label: "Body mass" },
+  { value: "body_temperature", label: "Body temperature" },
 ];
 
 const CADENCES: { value: ReminderRule["cadence"]; label: string }[] = [
-  { value: "daily", label: "Tous les jours" },
-  { value: "every_n_hours", label: "Toutes les N heures" },
-  { value: "weekly", label: "Chaque semaine" },
-  { value: "on_wake", label: "Au réveil" },
+  { value: "daily", label: "Every day" },
+  { value: "every_n_hours", label: "Every N hours" },
+  { value: "weekly", label: "Every week" },
+  { value: "on_wake", label: "On waking" },
 ];
 
-const WEEKDAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /**
- * « Ajouter un rappel »: a personal reminder (never a medical protocol), POST /me/reminder-rules
+ * "Add a reminder": a personal reminder (never a medical protocol), POST /me/reminder-rules
  * through the offline outbox. Times are UTC, like the mission clock. The list shows the new rule
  * once the server answered (refresh after sync).
  */
@@ -48,7 +48,7 @@ export function ReminderEditor() {
     e.preventDefault();
     if (sending) return;
     if (cadence === "every_n_hours" && from >= to) {
-      setError("La plage horaire doit commencer avant sa fin.");
+      setError("The time window must start before it ends.");
       return;
     }
     setError(null);
@@ -84,21 +84,21 @@ export function ReminderEditor() {
           setOpen(true);
         }}
       >
-        Ajouter un rappel
+        Add a reminder
       </Button>
       {result && result.status !== "rejected" && (
         <p role="status" className="px-3 text-caption text-fg-2">
-          {writeStatusMessage(result, "Rappel ajouté.")}
+          {writeStatusMessage(result, "Reminder added.")}
         </p>
       )}
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Ajouter un rappel"
-        description="Préférence personnelle : elle ne remplace pas un protocole médical. Heures en UTC."
+        title="Add a reminder"
+        description="A personal preference: it does not replace a medical protocol. Times are in UTC."
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <Field label="Mesure ou questionnaire" htmlFor={id("metric")}>
+          <Field label="Reading or questionnaire" htmlFor={id("metric")}>
             <select id={id("metric")} value={metric} onChange={(e) => setMetric(e.target.value as ReminderRule["metric"])} className={inputClasses}>
               {METRICS.map((m) => (
                 <option key={m.value} value={m.value}>
@@ -107,7 +107,7 @@ export function ReminderEditor() {
               ))}
             </select>
           </Field>
-          <Field label="Fréquence" htmlFor={id("cadence")}>
+          <Field label="Frequency" htmlFor={id("cadence")}>
             <select id={id("cadence")} value={cadence} onChange={(e) => setCadence(e.target.value as ReminderRule["cadence"])} className={inputClasses}>
               {CADENCES.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -117,7 +117,7 @@ export function ReminderEditor() {
             </select>
           </Field>
           {cadence === "weekly" && (
-            <Field label="Jour" htmlFor={id("weekday")}>
+            <Field label="Day" htmlFor={id("weekday")}>
               <select id={id("weekday")} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} className={inputClasses}>
                 {WEEKDAYS.map((d, i) => (
                   <option key={d} value={i}>
@@ -128,13 +128,13 @@ export function ReminderEditor() {
             </Field>
           )}
           {(cadence === "daily" || cadence === "weekly") && (
-            <Field label="Heure (UTC)" htmlFor={id("time")}>
+            <Field label="Time (UTC)" htmlFor={id("time")}>
               <input id={id("time")} type="time" required value={time} onChange={(e) => setTime(e.target.value)} className={inputClasses} />
             </Field>
           )}
           {cadence === "every_n_hours" && (
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Toutes les (h)" htmlFor={id("every")}>
+              <Field label="Every (h)" htmlFor={id("every")}>
                 <input
                   id={id("every")}
                   type="number"
@@ -145,25 +145,25 @@ export function ReminderEditor() {
                   className={inputClasses}
                 />
               </Field>
-              <Field label="De" htmlFor={id("from")}>
+              <Field label="From" htmlFor={id("from")}>
                 <input id={id("from")} type="time" value={from} onChange={(e) => setFrom(e.target.value)} className={inputClasses} />
               </Field>
-              <Field label="À" htmlFor={id("to")}>
+              <Field label="To" htmlFor={id("to")}>
                 <input id={id("to")} type="time" value={to} onChange={(e) => setTo(e.target.value)} className={inputClasses} />
               </Field>
             </div>
           )}
           {(error || result?.status === "rejected") && (
             <p role="alert" className="text-caption text-caution">
-              {error ?? "Rappel refusé par le serveur de mission : vérifiez l’horaire."}
+              {error ?? "Reminder refused by the mission server: check the time."}
             </p>
           )}
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setOpen(false)}>
-              Annuler
+              Cancel
             </Button>
             <Button type="submit" disabled={sending}>
-              {sending ? "Enregistrement…" : "Ajouter"}
+              {sending ? "Saving…" : "Add"}
             </Button>
           </div>
         </form>

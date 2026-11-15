@@ -1,5 +1,5 @@
 /**
- * Offline outbox (docs/Stack_Technique.md "offline-first", Interface_Donnees_API.md §1).
+ * Offline outbox (docs/Tech_Stack.md "offline-first", Data_API_Interface.md §1).
  *
  * Every browser write is an entry `{ clientId, kind, payload }`:
  *  - persisted first (IndexedDB, else localStorage, else memory — every access in try/catch),
@@ -10,12 +10,12 @@
  *
  * Flush triggers: right after `enqueue`, the reconnection (`online` event, or a /health probe
  * answering again after a failure — every 10 s while offline), window focus / tab visible, an
- * interval, and « Réessayer la synchro » (`flush({ force: true, includeFailed: true })`). A
+ * interval, and "Retry sync" (`flush({ force: true, includeFailed: true })`). A
  * reconnection first resumes an offline login (Server Action), then replays everything (force).
  * A flush stops at the first connectivity failure (offline / 502 / 504), keeping the order of what
  * is left. A 501 (domain not persisted yet) or 5xx is retried later with backoff; a 404 on a
  * content-less toggle (read / acknowledge / skip…) is dropped as obsolete; other 4xx are moved
- * aside as `failed` (shown, retried by « Réessayer », discarded by « Écarter »).
+ * aside as `failed` (shown, retried by "Retry", discarded by "Discard").
  *
  * Shared station, signed in or not: each entry remembers its author (astronaut code, set by the
  * app shell — `setCurrentOwner`) and is sent with `x-astra-owner`. The BFF uses the session when
@@ -544,7 +544,7 @@ export class Outbox {
 
   /**
    * Replays the due entries — all of them with `force`, plus the refused ones with
-   * `includeFailed` (« Réessayer la synchro »). Single-flight.
+   * `includeFailed` ("Retry sync"). Single-flight.
    */
   flush({ force = false, includeFailed = false }: { force?: boolean; includeFailed?: boolean } = {}): Promise<FlushReport> {
     if (this.flushing) {
@@ -743,7 +743,7 @@ export class Outbox {
     console.warn(`[outbox] ${entry.kind} ${entry.clientId} refused by the server:`, errorText(error));
   }
 
-  /** Clears the refused writes kept for diagnostics (« Écarter »). */
+  /** Clears the refused writes kept for diagnostics ("Discard"). */
   async clearFailed() {
     for (const e of this.failedEntries()) await this.drop(e.clientId);
     this.changed();
@@ -849,7 +849,7 @@ export function createOutbox(opts: OutboxOptions): Outbox {
 /* Senders: one per kind, all through the BFF                                                  */
 /* ------------------------------------------------------------------------------------------ */
 
-export const DASHBOARD_NAME = "OrVitals — personnel";
+export const DASHBOARD_NAME = "OrVitals — personal";
 /** Fired after a dashboard layout was written (or the server copy won a conflict). */
 export const DASHBOARD_SYNCED_EVENT = "astra:dashboard-synced";
 export type DashboardSyncedDetail = { astronautId?: string; dashboard: ApiDashboard; kept: "local" | "server" };
@@ -992,7 +992,7 @@ function reconnect(outbox: Outbox, { includeFailed = false }: { includeFailed?: 
   if (reconnecting && !includeFailed) return reconnecting;
   const previous = reconnecting;
   const run: Promise<void> = (async () => {
-    // « Réessayer » during a reconnection: after it, never two resumes at once.
+    // "Retry" during a reconnection: after it, never two resumes at once.
     if (previous) await previous.catch(() => {});
     await outbox.init();
     if (!(await outbox.probe())) return;
@@ -1079,7 +1079,7 @@ function subscribeOutbox(listener: () => void) {
 }
 
 /**
- * « Réessayer la synchro »: checks the connection, resumes an offline login, then replays
+ * "Retry sync": checks the connection, resumes an offline login, then replays
  * everything now — refused writes included.
  */
 export async function retrySync(): Promise<void> {
@@ -1087,14 +1087,14 @@ export async function retrySync(): Promise<void> {
   await reconnect(getOutbox(), { includeFailed: true });
 }
 
-/** « Écarter »: forgets the writes the server refused (they stay on the device otherwise). */
+/** "Discard": forgets the writes the server refused (they stay on the device otherwise). */
 export async function discardFailed(): Promise<void> {
   await getOutbox().clearFailed();
 }
 
 /**
- * Live outbox state for the UI ("N données en file d'attente", online flag, last sync) plus
- * `retry()` for « Réessayer la synchro » and `discard()` for « Écarter ». `ready` is false before
+ * Live outbox state for the UI ("N items queued", online flag, last sync) plus
+ * `retry()` for "Retry sync" and `discard()` for "Discard". `ready` is false before
  * hydration: fall back to the server-provided values meanwhile.
  */
 export function useOutbox(): OutboxSnapshot & {
@@ -1123,10 +1123,10 @@ export function queueWrite<K extends OutboxKind>(
   return outbox.enqueue({ kind, payload, coalesceKey: opts.coalesceKey }, { waitMs: opts.waitMs });
 }
 
-/** French status line for an EnqueueResult (optimistic UI). */
-export function writeStatusMessage(result: EnqueueResult, sentText = "Enregistré"): string {
+/** Status line for an EnqueueResult (optimistic UI). */
+export function writeStatusMessage(result: EnqueueResult, sentText = "Saved"): string {
   if (result.status === "sent") return sentText;
-  if (result.status === "rejected") return "Refusé par le serveur de mission : modification conservée sur l’appareil uniquement";
-  if (result.reason === "unauthorized") return "Enregistré localement — reconnectez-vous pour synchroniser";
-  return "Enregistré localement — synchronisé à la reconnexion";
+  if (result.status === "rejected") return "Refused by the mission server: change kept on this device only";
+  if (result.reason === "unauthorized") return "Saved on this device — sign in again to sync";
+  return "Saved on this device — will sync when back online";
 }

@@ -151,7 +151,7 @@ export const interfaceRoutes = new Elysia()
         tags: ["Missions"],
         summary: "Get mission metadata",
         description:
-          "Name, `startedAt` (J1, used for the MET and the mission day), `missionDay` and crew count.",
+          "Name, `startedAt` (mission day 1, used for the MET and the mission day), `missionDay` and crew count.",
       },
     },
   )
@@ -396,8 +396,8 @@ export const interfaceRoutes = new Elysia()
         unit: "mL",
         measuredAt: body.at,
         origin: "manual",
-        source: { label: "Saisie manuelle" },
-        drink: body.drink ?? "Eau",
+        source: { label: "Manual entry" },
+        drink: body.drink ?? "Water",
         requestId: body.requestId,
       });
       return { entry: measurement ?? null, duplicate: !measurement };
@@ -535,10 +535,10 @@ export const interfaceRoutes = new Elysia()
     id: "daily_wellbeing",
     version: 1,
     questions: [
-      { key: "fatigue", label: "Comment évaluez-vous votre fatigue en ce moment ?", help: "Sensation globale, indépendamment de la charge de travail prévue.", scale: { min: 1, max: 5, minLabel: "Reposé·e", maxLabel: "Épuisé·e" } },
-      { key: "mood", label: "Comment décririez-vous votre humeur aujourd'hui ?", help: "Tendance générale de la journée.", scale: { min: 1, max: 5, minLabel: "Très basse", maxLabel: "Très bonne" } },
-      { key: "stress", label: "Quel niveau de stress ressentez-vous ?", help: "Stress perçu, pas une mesure physiologique.", scale: { min: 1, max: 5, minLabel: "Aucun", maxLabel: "Très élevé" } },
-      { key: "sleep_quality", label: "Comment évaluez-vous la qualité de votre dernière nuit ?", help: "La durée mesurée de la dernière nuit est rappelée (GET /me/sleep?nights=1).", scale: { min: 1, max: 5, minLabel: "Très mauvaise", maxLabel: "Excellente" } },
+      { key: "fatigue", label: "How would you rate your fatigue right now?", help: "Your overall feeling, regardless of the planned workload.", scale: { min: 1, max: 5, minLabel: "Rested", maxLabel: "Exhausted" } },
+      { key: "mood", label: "How would you describe your mood today?", help: "Your general mood over the day.", scale: { min: 1, max: 5, minLabel: "Very low", maxLabel: "Very good" } },
+      { key: "stress", label: "How much stress are you feeling?", help: "Perceived stress, not a physiological measurement.", scale: { min: 1, max: 5, minLabel: "None", maxLabel: "Very high" } },
+      { key: "sleep_quality", label: "How would you rate last night's sleep?", help: "Last night's measured duration is shown as a reminder (GET /me/sleep?nights=1).", scale: { min: 1, max: 5, minLabel: "Very poor", maxLabel: "Excellent" } },
     ],
   }))
   .get("/me/questionnaires", async ({ headers, query, set }) => {
@@ -620,8 +620,8 @@ export const interfaceRoutes = new Elysia()
               unit: "mL",
               measuredAt: payload.at,
               origin: "manual",
-              source: { label: "Saisie manuelle" },
-              drink: payload.drink ?? "Eau",
+              source: { label: "Manual entry" },
+              drink: payload.drink ?? "Water",
               requestId: payload.requestId,
             });
             if (!measurement) rejected.push({ clientId: operation.clientId, reason: "duplicate" });

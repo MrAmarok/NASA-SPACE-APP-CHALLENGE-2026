@@ -1,5 +1,5 @@
 /**
- * Live data (docs/Interface_Donnees_API.md §4) without re-rendering the route.
+ * Live data (docs/Data_API_Interface.md §4) without re-rendering the route.
  *
  * The server renders each screen with request-time data; this store then receives the
  * mission server's WebSocket events (`/events`) and keeps the newest value of each thing a
@@ -25,7 +25,7 @@ import type { Alert, DataRequest, EnvironmentReading, LatestValue, Measurement, 
 export const WS_URL = process.env.NEXT_PUBLIC_ASTRA_WS_URL || "ws://localhost:3001/events";
 
 const MAX_RECONNECT_MS = 60_000;
-/** Measurements kept for the "Dernières mesures" lists. */
+/** Measurements kept for the "Latest readings" lists. */
 const RECENT_LIMIT = 50;
 
 /** An alert as the store keeps it: `resolvedAt` set = no longer active. */
@@ -440,7 +440,7 @@ function useLive<T>(select: (state: LiveState) => T): T {
 }
 
 /**
- * "Now" for relative times ("il y a 2 min") in client leaves. On the client, `clockNow()` is
+ * "Now" for relative times ("2 min ago") in client leaves. On the client, `clockNow()` is
  * the fixed demo instant, so pass the server's `clockNow()` as `serverNow`: it is used for
  * hydration, then the real clock takes over (every `everyMs`) when the server rendered with
  * the live clock (within 10 min of this browser's). A demo render keeps its fixed instant.
@@ -460,7 +460,7 @@ export function useNow(serverNow: string, everyMs = 30_000): string {
   return real ?? serverNow;
 }
 
-/** True while the socket is open (e.g. a "temps réel" hint). */
+/** True while the socket is open (e.g. a "live" hint). */
 export const useLiveConnected = () => useLive((s) => s.connected);
 
 /** Latest value of one metric: the server's, or a newer one received since. */

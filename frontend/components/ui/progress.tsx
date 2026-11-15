@@ -40,7 +40,7 @@ export function ProgressBar({
   );
 }
 
-/** 1–N segmented scale (fatigue / humeur / stress / qualité). */
+/** 1–N segmented scale (fatigue / mood / stress / quality). */
 export function SegmentScale({
   value,
   max = 5,

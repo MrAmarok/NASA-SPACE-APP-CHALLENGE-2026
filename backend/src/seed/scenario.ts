@@ -4,7 +4,7 @@
  * The values mirror the frontend mocks (frontend/lib/mock/*), which are written
  * for the instant MOCK_NOW. Every mock timestamp is shifted by the same offset
  * so that MOCK_NOW maps onto the seed time: relative wording such as
- * "il y a 30 s" or "hier 15:02" (relative to the real now) stays the same.
+ * "30 s ago" or "yesterday 15:02" (relative to the real now) stays the same.
  *
  * Pure module (no database access) so it can be unit-tested.
  */
@@ -31,12 +31,12 @@ export type CrewSeed = {
 };
 
 export const CREW: CrewSeed[] = [
-  { code: "AX-01", firstname: "Elena", lastname: "Vasquez", role: "Commandante" },
-  { code: "AX-02", firstname: "Kenji", lastname: "Mori", role: "Pilote" },
-  { code: "AX-03", firstname: "Amara", lastname: "Okafor", role: "Médecin de bord" },
-  { code: "AX-04", firstname: "Lukas", lastname: "Brandt", role: "Ingénieur systèmes" },
-  { code: "AX-05", firstname: "Sofia", lastname: "Lindqvist", role: "Spécialiste mission" },
-  { code: "AX-06", firstname: "Rahul", lastname: "Desai", role: "Ingénieur de vol" },
+  { code: "AX-01", firstname: "Elena", lastname: "Vasquez", role: "Commander" },
+  { code: "AX-02", firstname: "Kenji", lastname: "Mori", role: "Pilot" },
+  { code: "AX-03", firstname: "Amara", lastname: "Okafor", role: "Medical officer" },
+  { code: "AX-04", firstname: "Lukas", lastname: "Brandt", role: "Systems engineer" },
+  { code: "AX-05", firstname: "Sofia", lastname: "Lindqvist", role: "Mission specialist" },
+  { code: "AX-06", firstname: "Rahul", lastname: "Desai", role: "Flight engineer" },
 ].map((member) => ({
   ...member,
   email: `${member.code.toLowerCase()}@artemis-5.astra.local`,
@@ -57,15 +57,16 @@ export const scenarioClock = (now: Date) => {
   };
 };
 
-const MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const dayMonthFr = (date: Date) => `${date.getUTCDate()} ${MONTHS_FR[date.getUTCMonth()]}`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Nov 14" (frontend/lib/format.ts short date). */
+const monthDay = (date: Date) => `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
 
 type Source = { id: string; label: string };
 
-const watch = (n: number): Source => ({ id: `watch-0${n}`, label: "Montre (simulée)" });
-const vest = (n: number): Source => ({ id: `vest-0${n}`, label: "Gilet (simulé)" });
-const oximeter = (n: number): Source => ({ id: `oxi-0${n}`, label: "Oxymètre (simulé)" });
-const dosimeter = (n: number): Source => ({ id: `DP-0${n}`, label: "Dosimètre (simulé)" });
+const watch = (n: number): Source => ({ id: `watch-0${n}`, label: "Watch (simulated)" });
+const vest = (n: number): Source => ({ id: `vest-0${n}`, label: "Vest (simulated)" });
+const oximeter = (n: number): Source => ({ id: `oxi-0${n}`, label: "Oximeter (simulated)" });
+const dosimeter = (n: number): Source => ({ id: `DP-0${n}`, label: "Dosimeter (simulated)" });
 
 /* ---------- Elena (AX-01) reference data, from frontend/lib/mock/health.ts ---------- */
 
@@ -112,10 +113,10 @@ const QUESTIONNAIRES = [
 ];
 
 const HYDRATION_ELENA = [
-  { at: "2026-11-14T07:15:00Z", drink: "Eau", volumeMl: 300 },
-  { at: "2026-11-14T09:58:00Z", drink: "Boisson électrolytes", volumeMl: 400 },
-  { at: "2026-11-14T11:40:00Z", drink: "Eau", volumeMl: 250 },
-  { at: "2026-11-14T12:30:00Z", drink: "Thé · repas", volumeMl: 250 },
+  { at: "2026-11-14T07:15:00Z", drink: "Water", volumeMl: 300 },
+  { at: "2026-11-14T09:58:00Z", drink: "Electrolyte drink", volumeMl: 400 },
+  { at: "2026-11-14T11:40:00Z", drink: "Water", volumeMl: 250 },
+  { at: "2026-11-14T12:30:00Z", drink: "Tea · meal", volumeMl: 250 },
 ];
 
 const BODY_MASS = [
@@ -173,27 +174,27 @@ export const CREW_STATUS: Record<
   string,
   { status: "nominal" | "caution" | "critical"; statusLabel: string; headline: string | null; pendingRequests: number; pendingLabel: string; at: string }
 > = {
-  "AX-01": { status: "caution", statusLabel: "Sommeil à surveiller", headline: "Sommeil en baisse sur 5 nuits", pendingRequests: 2, pendingLabel: "2 choses à faire aujourd'hui", at: "2026-11-14T13:54:02Z" },
-  "AX-02": { status: "nominal", statusLabel: "Tout va bien", headline: null, pendingRequests: 0, pendingLabel: "Rien à faire aujourd'hui", at: "2026-11-14T06:00:00Z" },
-  "AX-03": { status: "critical", statusLabel: "SpO₂ à revérifier", headline: "SpO₂ 91 % · mesure à refaire", pendingRequests: 1, pendingLabel: "1 mesure à refaire", at: "2026-11-14T13:58:11Z" },
-  "AX-04": { status: "nominal", statusLabel: "Tout va bien", headline: null, pendingRequests: 1, pendingLabel: "1 questionnaire à remplir", at: "2026-11-14T06:00:00Z" },
-  "AX-05": { status: "caution", statusLabel: "Hydratation à surveiller", headline: "Hydratation : 1,1 L / 2,5 L", pendingRequests: 1, pendingLabel: "1 chose à faire aujourd'hui", at: "2026-11-14T13:32:40Z" },
-  "AX-06": { status: "nominal", statusLabel: "Tout va bien", headline: null, pendingRequests: 0, pendingLabel: "Rien à faire aujourd'hui", at: "2026-11-14T06:00:00Z" },
+  "AX-01": { status: "caution", statusLabel: "Sleep to watch", headline: "Sleep down over 5 nights", pendingRequests: 2, pendingLabel: "2 things to do today", at: "2026-11-14T13:54:02Z" },
+  "AX-02": { status: "nominal", statusLabel: "All good", headline: null, pendingRequests: 0, pendingLabel: "Nothing to do today", at: "2026-11-14T06:00:00Z" },
+  "AX-03": { status: "critical", statusLabel: "SpO₂ to recheck", headline: "SpO₂ 91% · reading to retake", pendingRequests: 1, pendingLabel: "1 reading to retake", at: "2026-11-14T13:58:11Z" },
+  "AX-04": { status: "nominal", statusLabel: "All good", headline: null, pendingRequests: 1, pendingLabel: "1 questionnaire to fill in", at: "2026-11-14T06:00:00Z" },
+  "AX-05": { status: "caution", statusLabel: "Hydration to watch", headline: "Hydration: 1.1 L / 2.5 L", pendingRequests: 1, pendingLabel: "1 thing to do today", at: "2026-11-14T13:32:40Z" },
+  "AX-06": { status: "nominal", statusLabel: "All good", headline: null, pendingRequests: 0, pendingLabel: "Nothing to do today", at: "2026-11-14T06:00:00Z" },
 };
 
 const HYDRATION_AX05 = [
-  { at: "2026-11-14T07:40:00Z", drink: "Eau", volumeMl: 300 },
-  { at: "2026-11-14T10:15:00Z", drink: "Eau", volumeMl: 400 },
-  { at: "2026-11-14T13:32:00Z", drink: "Boisson électrolytes", volumeMl: 400 },
+  { at: "2026-11-14T07:40:00Z", drink: "Water", volumeMl: 300 },
+  { at: "2026-11-14T10:15:00Z", drink: "Water", volumeMl: 400 },
+  { at: "2026-11-14T13:32:00Z", drink: "Electrolyte drink", volumeMl: 400 },
 ];
 
 /* ---------- Environment, from frontend/lib/mock/environment.ts ---------- */
 
 export const MODULE_SENSORS: Record<string, Source> = {
-  laboratory: { id: "ENV-LAB-1", label: "Capteur Laboratoire (simulé)" },
-  habitat: { id: "ENV-HAB-1", label: "Capteur Habitat (simulé)" },
-  node_2: { id: "ENV-N2-1", label: "Capteur Nœud 2 (simulé)" },
-  airlock: { id: "ENV-SAS-1", label: "Capteur Sas (simulé)" },
+  laboratory: { id: "ENV-LAB-1", label: "Laboratory sensor (simulated)" },
+  habitat: { id: "ENV-HAB-1", label: "Habitat sensor (simulated)" },
+  node_2: { id: "ENV-N2-1", label: "Node 2 sensor (simulated)" },
+  airlock: { id: "ENV-SAS-1", label: "Airlock sensor (simulated)" },
 };
 
 /** Hourly CO₂ in the habitat over 24 h (mock `co2Series24h`, mean 2.8). */
@@ -375,7 +376,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       receivedAt: plus(row.at, row.delayMs ?? 10_000),
       properties: {
         origin: "manual",
-        sourceLabel: row.label ?? "Saisie manuelle",
+        sourceLabel: row.label ?? "Manual entry",
         quality: row.quality ?? "valid",
         qualityReason: row.qualityReason,
         ...row.extra,
@@ -512,7 +513,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
   if (elena) {
     const hr = heartRateSlots();
     const annotations = new Map([
-      [37, `Pic à 84 bpm le ${dayMonthFr(new Date(currentBucket - (55 - 37) * BUCKET_MS))} pendant la séance d'exercice`],
+      [37, `Peak of 84 bpm on ${monthDay(new Date(currentBucket - (55 - 37) * BUCKET_MS))} during the exercise session`],
     ]);
     aggregates({
       userId: elena,
@@ -546,12 +547,12 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       spread: (value) => ({ min: value - 2, max: value + 2 }),
     });
 
-    // Latest vitals and the "Dernières mesures" list (mock recentVitals).
+    // Latest vitals and the "Latest readings" list (mock recentVitals).
     fromDevice({ userId: elena, source: watch(1), metric: "heart_rate", value: 74, unit: "bpm", at: at("2026-11-14T14:05:30Z") });
     fromDevice({ userId: elena, source: vest(1), metric: "respiratory_rate", value: 14, unit: "/min", at: at("2026-11-14T14:05:00Z") });
     fromDevice({ userId: elena, source: oximeter(1), metric: "spo2", value: 97, unit: "%", at: at("2026-11-14T14:04:00Z"), delayMs: 2000 });
-    fromDevice({ userId: elena, source: watch(1), metric: "heart_rate", value: 112, unit: "bpm", at: at("2026-11-14T13:52:00Z"), quality: "suspect", qualityReason: "artefact de mouvement" });
-    manual({ userId: elena, metric: "blood_pressure", value: null, unit: "mmHg", at: at("2026-11-13T21:00:00Z"), quality: "missing", qualityReason: "demande sans réponse", delayMs: 0 });
+    fromDevice({ userId: elena, source: watch(1), metric: "heart_rate", value: 112, unit: "bpm", at: at("2026-11-14T13:52:00Z"), quality: "suspect", qualityReason: "motion artifact" });
+    manual({ userId: elena, metric: "blood_pressure", value: null, unit: "mmHg", at: at("2026-11-13T21:00:00Z"), quality: "missing", qualityReason: "unanswered request", delayMs: 0 });
     for (const reading of BLOOD_PRESSURE) {
       manual({
         userId: elena,
@@ -564,10 +565,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     }
     fromDevice({ userId: elena, source: oximeter(1), metric: "spo2", value: 98, unit: "%", at: at("2026-11-13T14:00:00Z") });
 
-    reference(elena, "heart_rate", "bpm", 62, 78, "P10–P90 sur 30 jours");
-    reference(elena, "spo2", "%", 97, 99, "P10–P90 sur 30 jours");
-    reference(elena, "respiratory_rate", "/min", 12, 16, "P10–P90 sur 30 jours");
-    reference(elena, "sleep_duration", "min", 380, 440, "Moyenne 30 jours : 6 h 50", 410);
+    reference(elena, "heart_rate", "bpm", 62, 78, "P10–P90 over 30 days");
+    reference(elena, "spo2", "%", 97, 99, "P10–P90 over 30 days");
+    reference(elena, "respiratory_rate", "/min", 12, 16, "P10–P90 over 30 days");
+    reference(elena, "sleep_duration", "min", 380, 440, "30-day average: 6 h 50 min", 410);
 
     // 14 nights of sleep with bed/wake times and the perceived quality on waking.
     SLEEP_NIGHTS_MIN.forEach((durationMin, i) => {
@@ -589,7 +590,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
         value: SLEEP_QUALITY[i],
         unit: "/5",
         at: plus(wakeAt, 20 * MINUTE_MS),
-        label: "Questionnaire au réveil",
+        label: "Questionnaire on waking",
       });
       if (i === 13) {
         const answeredAt = plus(wakeAt, 20 * MINUTE_MS);
@@ -620,7 +621,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
           origin: "predicted",
           experimental: true,
           method: "linear_regression",
-          trainingWindow: "14 nuits",
+          trainingWindow: "14 nights",
           generatedAt: generatedAt.toISOString(),
           step: index + 1,
           lower: point.lower,
@@ -662,7 +663,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
         extra: { components: { from: recovery.from, to: recovery.to } },
       });
     }
-    manual({ userId: elena, metric: "perceived_exertion", value: 6, unit: "/10", at: at("2026-11-14T09:58:00Z"), label: "Saisie après séance" });
+    manual({ userId: elena, metric: "perceived_exertion", value: 6, unit: "/10", at: at("2026-11-14T09:58:00Z"), label: "Post-session entry" });
 
     for (const mass of BODY_MASS) {
       push({
@@ -674,11 +675,11 @@ export function buildScenario(options: ScenarioOptions): Scenario {
         unit: "kg",
         at: at(mass.at),
         receivedAt: plus(at(mass.at), MINUTE_MS),
-        properties: { origin: "simulated_device", sourceLabel: "Balance inertielle (simulée)", quality: "valid" },
+        properties: { origin: "simulated_device", sourceLabel: "Inertial scale (simulated)", quality: "valid" },
       });
     }
 
-    // Personal dosimeter: daily cumulative dose since J1 and a 24 h dose rate.
+    // Personal dosimeter: daily cumulative dose since mission day 1 and a 24 h dose rate.
     for (let day = 0; day < 41; day += 1) {
       fromDevice({
         userId: elena,
@@ -708,10 +709,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       });
     });
 
-    deviceStatus({ userId: elena, id: "watch-01", kind: "watch", label: "Montre", status: "connected", at: at("2026-11-14T14:05:30Z"), astronautCode: "AX-01" });
-    deviceStatus({ userId: elena, id: "vest-01", kind: "vest", label: "Gilet connecté", status: "connected", at: at("2026-11-14T14:05:00Z"), astronautCode: "AX-01" });
-    deviceStatus({ userId: elena, id: "oxi-01", kind: "oximeter", label: "Oxymètre", status: "connected", at: at("2026-11-14T14:04:00Z"), astronautCode: "AX-01" });
-    deviceStatus({ userId: elena, id: "DP-01", kind: "dosimeter", label: "Dosimètre personnel", status: "weak_signal", at: at("2026-11-14T13:58:00Z"), astronautCode: "AX-01" });
+    deviceStatus({ userId: elena, id: "watch-01", kind: "watch", label: "Watch", status: "connected", at: at("2026-11-14T14:05:30Z"), astronautCode: "AX-01" });
+    deviceStatus({ userId: elena, id: "vest-01", kind: "vest", label: "Smart vest", status: "connected", at: at("2026-11-14T14:05:00Z"), astronautCode: "AX-01" });
+    deviceStatus({ userId: elena, id: "oxi-01", kind: "oximeter", label: "Oximeter", status: "connected", at: at("2026-11-14T14:04:00Z"), astronautCode: "AX-01" });
+    deviceStatus({ userId: elena, id: "DP-01", kind: "dosimeter", label: "Personal dosimeter", status: "weak_signal", at: at("2026-11-14T13:58:00Z"), astronautCode: "AX-01" });
 
     crewStatus(elena, "AX-01");
     sync(elena, "2026-11-14T14:02:00Z");
@@ -820,10 +821,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       fromDevice({ userId, source: dosimeter(n), metric: "radiation_dose_rate", value: 9 + n / 10 + (slot % 3) / 10, unit: "µGy/h", at: plus(syncAt, -3 * MINUTE_MS - slot * 30 * MINUTE_MS) });
     }
 
-    reference(userId, "heart_rate", "bpm", profile.heartRateRef[0], profile.heartRateRef[1], "P10–P90 sur 30 jours");
-    reference(userId, "spo2", "%", 97, 99, "P10–P90 sur 30 jours");
-    reference(userId, "respiratory_rate", "/min", profile.respiratoryRef[0], profile.respiratoryRef[1], "P10–P90 sur 30 jours");
-    reference(userId, "sleep_duration", "min", profile.sleepRef[0], profile.sleepRef[1], "Moyenne 30 jours", profile.sleepRef[2]);
+    reference(userId, "heart_rate", "bpm", profile.heartRateRef[0], profile.heartRateRef[1], "P10–P90 over 30 days");
+    reference(userId, "spo2", "%", 97, 99, "P10–P90 over 30 days");
+    reference(userId, "respiratory_rate", "/min", profile.respiratoryRef[0], profile.respiratoryRef[1], "P10–P90 over 30 days");
+    reference(userId, "sleep_duration", "min", profile.sleepRef[0], profile.sleepRef[1], "30-day average", profile.sleepRef[2]);
 
     if (profile.code === "AX-05") {
       for (const entry of HYDRATION_AX05) {
@@ -835,10 +836,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       }
     }
 
-    deviceStatus({ userId, id: watch(n).id, kind: "watch", label: "Montre", status: "connected", at: heartRateAt, astronautCode: profile.code });
-    deviceStatus({ userId, id: vest(n).id, kind: "vest", label: "Gilet connecté", status: "connected", at: vitalsAt, astronautCode: profile.code });
-    deviceStatus({ userId, id: oximeter(n).id, kind: "oximeter", label: "Oxymètre", status: "connected", at: spo2At, astronautCode: profile.code });
-    deviceStatus({ userId, id: dosimeter(n).id, kind: "dosimeter", label: "Dosimètre personnel", status: "connected", at: plus(syncAt, -3 * MINUTE_MS), astronautCode: profile.code });
+    deviceStatus({ userId, id: watch(n).id, kind: "watch", label: "Watch", status: "connected", at: heartRateAt, astronautCode: profile.code });
+    deviceStatus({ userId, id: vest(n).id, kind: "vest", label: "Smart vest", status: "connected", at: vitalsAt, astronautCode: profile.code });
+    deviceStatus({ userId, id: oximeter(n).id, kind: "oximeter", label: "Oximeter", status: "connected", at: spo2At, astronautCode: profile.code });
+    deviceStatus({ userId, id: dosimeter(n).id, kind: "dosimeter", label: "Personal dosimeter", status: "connected", at: plus(syncAt, -3 * MINUTE_MS), astronautCode: profile.code });
 
     crewStatus(userId, profile.code);
     sync(userId, profile.syncAt);
@@ -905,7 +906,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       unit: metric.unit,
       at: at(AIRLOCK_MISSING),
       quality: "missing",
-      qualityReason: "capteur muet",
+      qualityReason: "sensor silent",
       extra: { module: "airlock" },
     });
   }
@@ -916,7 +917,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       userId: null,
       id: sensor.id,
       kind: "env_sensor",
-      label: sensor.label.replace(" (simulé)", ""),
+      label: sensor.label.replace(" (simulated)", ""),
       status: airlock ? "offline" : "connected",
       at: airlock ? at(AIRLOCK_MISSING) : lastSample,
       module,

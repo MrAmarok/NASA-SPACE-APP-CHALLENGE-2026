@@ -17,7 +17,7 @@ export function ModulesCard({ modules }: { modules: ModuleStatus[] }) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-3">
         <h2 className="text-h2 text-fg">Modules</h2>
         <p className="text-caption text-fg-3">
-          {modules.length} modules suivis{lastAt ? ` · dernier relevé ${formatTime(lastAt)}` : ""}
+          {modules.length} module{modules.length === 1 ? "" : "s"} tracked{lastAt ? ` · last reading ${formatTime(lastAt)}` : ""}
         </p>
       </div>
 
@@ -30,7 +30,7 @@ export function ModulesCard({ modules }: { modules: ModuleStatus[] }) {
       <div className="pt-3">
         {/* TODO(route): environment readings detail page (GET /missions/:missionId/environment/series). */}
         <Button variant="ghost" size="sm" trailingIcon={<ArrowRight aria-hidden />}>
-          Voir le détail des relevés
+          View reading details
         </Button>
       </div>
     </Card>
@@ -42,15 +42,15 @@ function ModuleRow({ module: m }: { module: ModuleStatus }) {
   const state = ok
     ? "Normal"
     : m.lastReadingAt
-      ? `Pas de données depuis ${formatTime(m.lastReadingAt)}`
-      : "Aucune donnée reçue";
+      ? `No data since ${formatTime(m.lastReadingAt)}`
+      : "No data received";
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-subtle py-3.5">
       <StatusDot tone={ok ? "nominal" : "caution"} className="[&>span:first-child]:size-2.5" />
       <span className={cn("w-40 shrink-0 text-body-strong", ok ? "text-fg-2" : "text-fg")}>{m.label}</span>
       <span className={cn("min-w-0 flex-1", ok ? "text-mono-sm text-fg-3" : "text-body-sm text-fg-2")}>
-        {ok ? moduleValuesLine(m.values) : m.status === "offline" ? "Aucune mesure reçue" : moduleAbsenceLine(m.values)}
+        {ok ? moduleValuesLine(m.values) : m.status === "offline" ? "No reading received" : moduleAbsenceLine(m.values)}
       </span>
       <span className={cn("shrink-0 whitespace-nowrap text-body-sm", ok ? "text-nominal" : "text-caution")}>{state}</span>
     </li>

@@ -159,7 +159,7 @@ export const medicalRecordRoutes = new Elysia({ prefix: "/me/medical-records" })
         tags: ["ASTRA"],
         summary: "Get pre-signed document URLs",
         description:
-          "Short-lived (5 min) pre-signed URLs of the record's stored files; `url` is the first document (« Ouvrir le PDF »).",
+          "Short-lived (5 min) pre-signed URLs of the record's stored files; `url` is the first document (\"Open the PDF\").",
         security: [{ bearerAuth: [] }],
       },
     },
@@ -194,7 +194,7 @@ export const medicalRecordRoutes = new Elysia({ prefix: "/me/medical-records" })
       detail: {
         tags: ["ASTRA"],
         summary: "Add a note to a medical record",
-        description: "« Ajouter une note ». `clientId` makes outbox retries idempotent.",
+        description: "\"Add a note\". `clientId` makes outbox retries idempotent.",
         security: [{ bearerAuth: [] }],
       },
     },
@@ -218,7 +218,7 @@ export const medicalRecordRoutes = new Elysia({ prefix: "/me/medical-records" })
       detail: {
         tags: ["ASTRA"],
         summary: "Mark a medical record as read",
-        description: "Moves the record from « Nouveau » to « Consulté ».",
+        description: "Moves the record from \"New\" to \"Read\".",
         security: [{ bearerAuth: [] }],
       },
     },

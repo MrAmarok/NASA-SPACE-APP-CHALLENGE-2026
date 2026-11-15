@@ -28,22 +28,22 @@ export function Co2Card({
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 className="text-h2 text-fg">CO₂ sur 24 h</h2>
+        <h2 className="text-h2 text-fg">CO₂ over 24 h</h2>
         <ProvenanceTag variant="text">
-          {originToLabel(origin)} · capteur {module.toLowerCase()}
+          {originToLabel(origin)} · {module} sensor
         </ProvenanceTag>
       </div>
 
       {stats ? (
         <>
           <p className="text-body-sm text-fg-2">
-            Moyenne {formatNumber(stats.avg)} {unit} · min {formatNumber(stats.min)} · max {formatNumber(stats.max)}
+            Average {formatNumber(stats.avg)} {unit} · min {formatNumber(stats.min)} · max {formatNumber(stats.max)}
           </p>
           <Plot series={series} min={stats.min} max={stats.max} unit={unit} />
         </>
       ) : (
         <p className="flex h-[180px] items-center justify-center rounded-md border border-dashed border-line text-body-sm text-fg-3">
-          Aucun relevé de CO₂ sur les dernières 24 h
+          No CO₂ reading in the last 24 h
         </p>
       )}
     </Card>
@@ -87,7 +87,7 @@ function Plot({ series, min, max, unit }: { series: SeriesPoint[]; min: number; 
               points={series}
               domain={[lo, hi]}
               height={inner}
-              label={`CO₂ heure par heure sur 24 h, entre ${formatNumber(min)} et ${formatNumber(max)} ${unit}`}
+              label={`CO₂ hour by hour over 24 h, between ${formatNumber(min)} and ${formatNumber(max)} ${unit}`}
             />
           </div>
         </div>
