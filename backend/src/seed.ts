@@ -1,9 +1,9 @@
 /**
- * LUNA-7 demo scenario (idempotent).
+ * ARTEMIS-5 demo scenario (idempotent).
  *
  *   cd backend && bun --env-file=../.env run src/seed.ts
  *
- * - mission `luna-7`, J1 = 42 d 13 h 22 before the seed time;
+ * - mission `artemis-5`, J1 = 42 d 13 h 22 before the seed time;
  * - 6 crew accounts AX-01…AX-06 (PIN from SEED_PIN, default 123456);
  * - the telemetry history read by the interface routes, shifted so that the
  *   frontend mocks' "now" maps onto the seed time;

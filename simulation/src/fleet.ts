@@ -1,5 +1,5 @@
 /**
- * The whole station fleet (LUNA-7 by default) in one process: 4 wearables per crew member plus the
+ * The whole station fleet (ARTEMIS-5 by default) in one process: 4 wearables per crew member plus the
  * habitat sensors, each with its own MQTT connection and retained status.
  */
 import { fleetCatalogue, fleetOptionsFromEnv } from "./catalogue";

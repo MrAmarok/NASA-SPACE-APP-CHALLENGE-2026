@@ -45,7 +45,7 @@ Ce que fait `scripts/start-simulation.ts`, dans l’ordre :
 2. installe les dépendances du backend ;
 3. applique les migrations et crée la clé d’ingestion (`simulation:setup`, qui l’écrit dans
    `.env`) ;
-4. charge le scénario de démo LUNA-7 (`db:seed`) : équipage AX-01 à AX-06, PIN `123456` ;
+4. charge le scénario de démo ARTEMIS-5 (`db:seed`) : équipage AX-01 à AX-06, PIN `123456` ;
 5. lance le **backend en conteneur** sur http://localhost:3001, le pont MQTT et les capteurs
    simulés (`station-devices`).
 

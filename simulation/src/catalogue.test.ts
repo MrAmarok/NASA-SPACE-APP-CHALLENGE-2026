@@ -17,7 +17,7 @@ import {
   type Reading,
 } from "./telemetry";
 
-const MISSION = "luna-7";
+const MISSION = "artemis-5";
 const T0 = Date.parse("2026-11-14T14:10:00Z");
 const topicOf = (data: Reading) => `missions/${data.missionId}/devices/${data.source}/telemetry`;
 const readingsOf = (spec: DeviceSpec, random = Math.random) =>
@@ -270,13 +270,13 @@ describe("parseReading", () => {
     expect(() => parse({ ...data, properties: { ...data.properties, deviceId: "watch-02" } })).toThrow();
     expect(() => parse({ ...data, properties: { ...data.properties, astronautId: undefined } })).toThrow();
     expect(() => parse(data, topic.replace("watch-01", "watch-02"))).toThrow();
-    expect(() => parse(data, topic.replace("luna-7", "demo-mission"))).toThrow();
+    expect(() => parse(data, topic.replace("artemis-5", "demo-mission"))).toThrow();
     expect(() => parse(data, topic.replace("/telemetry", "/status"))).toThrow();
   });
 });
 
 describe("environment variables", () => {
-  test("fleet defaults to LUNA-7 and accepts overrides", () => {
+  test("fleet defaults to ARTEMIS-5 and accepts overrides", () => {
     expect(fleetOptionsFromEnv({})).toEqual(defaultFleetOptions());
     const options = fleetOptionsFromEnv({ MISSION_ID: "luna-8", CREW: "AX-01, AX-03", WATCH_INTERVAL_MS: "5000", ENV_INTERVAL_MS: "30000" });
     expect(options.missionId).toBe("luna-8");

@@ -11,7 +11,7 @@ const trimSlash = (url: string) => url.replace(/\/+$/, "");
 export const API_URL = trimSlash(process.env.ASTRA_API_URL || "http://localhost:3001");
 
 /** Mission shown on the crew screen and used by the /missions/:missionId routes. */
-export const MISSION_ID = process.env.ASTRA_MISSION_ID || "luna-7";
+export const MISSION_ID = process.env.ASTRA_MISSION_ID || "artemis-5";
 
 /**
  * Lets the PIN screen open an offline session when the mission server is unreachable: PIN

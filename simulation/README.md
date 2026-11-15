@@ -1,8 +1,8 @@
 # Station device simulation
 
-Simulated MQTT devices for the LUNA-7 demo mission. They carry on the seeded
+Simulated MQTT devices for the ARTEMIS-5 demo mission. They carry on the seeded
 scenario (`backend/src/seed/scenario.ts`, `frontend/lib/mock/*`) without
-contradicting it. They use the same mission (`luna-7`), crew codes
+contradicting it. They use the same mission (`artemis-5`), crew codes
 (AX-01…AX-06), device ids, units and latest values, so the live readings
 continue the seeded history in the app.
 
@@ -80,7 +80,7 @@ The default fleet has 24 wearables and 3 habitat sensors. It sends about
 | Variable | Default | Meaning |
 |---|---|---|
 | `MQTT_URL` | `mqtt://localhost:1883` | Broker |
-| `MISSION_ID` | `luna-7` | Mission in the topics and payloads |
+| `MISSION_ID` | `artemis-5` | Mission in the topics and payloads |
 | `CREW` | `AX-01,AX-02,AX-03,AX-04,AX-05,AX-06` | Crew codes; 4 wearables each (`AX-07` → `watch-07`…) |
 | `WATCH_INTERVAL_MS` | `10000` | Heart rate |
 | `VEST_INTERVAL_MS` | `30000` | Respiratory rate |
@@ -128,7 +128,7 @@ DEVICE_KIND=env_sensor MODULE=airlock bun run device     # ENV-SAS-1
 | Variable | Default | Meaning |
 |---|---|---|
 | `MQTT_URL` | `mqtt://localhost:1883` | Broker |
-| `MISSION_ID` | `luna-7` | Mission to observe |
+| `MISSION_ID` | `artemis-5` | Mission to observe |
 | `MONITOR_PORT` | `3002` | HTTP port |
 | `MONITOR_HOST` | `127.0.0.1` | Bind address |
 
@@ -143,7 +143,7 @@ DEVICE_KIND=env_sensor MODULE=airlock bun run device     # ENV-SAS-1
 
 ```json
 {
-  "anonymousId": "oxi-03", "name": "metric", "missionId": "luna-7", "source": "oxi-03",
+  "anonymousId": "oxi-03", "name": "metric", "missionId": "artemis-5", "source": "oxi-03",
   "metric": "spo2", "value": 91, "unit": "%", "sequence": 12,
   "timestamp": "2026-11-14T14:12:00.000Z",
   "properties": {
@@ -188,7 +188,7 @@ clinically validated measurements.
 
 For a backend running directly on the host, copy `.env.example` to `.env` if you
 do not have one. Then start the infrastructure, migrate, save an ingestion key,
-seed LUNA-7 and start the backend:
+seed ARTEMIS-5 and start the backend:
 
 ```bash
 # From the repository root. The temporary value is only for Compose validation.
