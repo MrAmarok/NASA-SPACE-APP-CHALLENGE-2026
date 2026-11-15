@@ -82,18 +82,28 @@ export function bucketMs(bucket: string | undefined): number | null {
   return n > 0 ? n * { m: 60_000, h: HOUR_MS, d: 24 * HOUR_MS }[m[2] as "m" | "h" | "d"] : null;
 }
 
+/** Median spacing of the points: the bucket size of a series that does not state it (demo data). */
+export function inferredBucketMs(points: Pick<SeriesPoint, "at">[]): number | null {
+  const gaps = points
+    .slice(1)
+    .map((p, i) => Date.parse(p.at) - Date.parse(points[i].at))
+    .filter((g) => g >= 60_000)
+    .sort((a, b) => a - b);
+  return gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+}
+
 /**
  * The whole period, bucket by bucket (24 h → 24 hours, 7 days → 56 × 3 h, 30 days → 30 days),
  * ending with the bucket of `now`: a bucket without readings is an explicit gap (value null).
  * Without it, 8 days of readings would stretch over the full width of a "30 days" chart.
- * Buckets are aligned like the server's (epoch multiples). Unknown period or bucket: the
- * points as they are.
+ * Buckets are aligned like the server's (epoch multiples). A series without a bucket uses the
+ * spacing of its points. Unknown period, or no spacing to go by: the points as they are.
  */
 export function fillPeriod(
   points: SeriesPoint[],
   { period, bucket, now }: { period: string; bucket?: string; now: string },
 ): { points: SeriesPoint[]; dataFrom: string | null } {
-  const size = bucketMs(bucket);
+  const size = bucketMs(bucket) ?? inferredBucketMs(points);
   const span = PERIOD_MS[period];
   const nowMs = Date.parse(now);
   const firstData = points.find((p) => p.value != null)?.at ?? null;

@@ -64,7 +64,9 @@ test("30 days with 8 days of readings: the axis is 30 days, the first 22 are exp
   assert.equal(startsEmpty(points), true);
   // 7 days of 3 h buckets: 56 slots; unknown bucket: points as they are.
   assert.equal(fillPeriod([], { period: "7d", bucket: "3h", now: "2026-11-15T11:14:00Z" }).points.length, 56);
-  assert.equal(fillPeriod(days, { period: "30d", now: "2026-11-15T11:14:00Z" }).points.length, 8);
+  // A series that does not state its bucket (demo data): the spacing of its points.
+  assert.equal(fillPeriod(days, { period: "30d", now: "2026-11-15T11:14:00Z" }).points.length, 30);
+  assert.equal(fillPeriod([days[0]], { period: "30d", now: "2026-11-15T11:14:00Z" }).points.length, 1);
 });
 
 test("30 days: Mondays only; 24 h: every 3 hours", () => {
