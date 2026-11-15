@@ -39,5 +39,5 @@ export const radiationCumulative: SeriesPoint[] = Array.from({ length: 42 }, (_,
   value: Math.round(((i + 1) * 18.4) / 42 * 100) / 100,
 }));
 
-/** Validated alert thresholds: none configured yet (docs §8.7). */
+/** Validated alert thresholds: none configured yet — the onboard doctor validates them (docs §8.7). */
 export const thresholds: never[] = [];

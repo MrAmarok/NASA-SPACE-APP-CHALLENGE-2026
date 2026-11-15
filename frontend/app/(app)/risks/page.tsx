@@ -11,9 +11,11 @@ import { PageContainer } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import {
   getActivity,
+  getCrew,
   getEnvironment,
   getHydration,
   getLatestVitals,
+  getMe,
   getMission,
   getQuestionnaires,
   getRadiation,
@@ -22,7 +24,9 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { missionElapsed } from "@/lib/format";
+import { isDoctorRole } from "@/lib/roles";
 import { HAZARDS, HAZARD_BY_ID, RISKS, RISK_CATEGORIES, SOURCES, isTracked, type Risk, type SourceId } from "@/lib/hrp";
+import { MedicalFollowUp } from "@/components/risks/medical-follow-up";
 
 export const metadata: Metadata = { title: "Mission risks — OrVitals" };
 
@@ -37,7 +41,7 @@ const UNTRACKED_LABEL = {
 /** Row grid: risk (with its RIDGE letters) · what OrVitals shows · link. */
 const ROW_GRID = "@2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_64px]";
 
-function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
+function RiskRow({ risk, live, action }: { risk: Risk; live: LiveStatus | undefined; action?: React.ReactNode }) {
   const tracked = isTracked(risk);
   return (
     <li className={cn("grid gap-x-6 gap-y-3 border-t border-line-subtle py-4 @2xl:items-center", ROW_GRID)}>
@@ -75,9 +79,12 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
             )}
           </>
         ) : (
-          <span className="text-caption text-fg-3">
-            {UNTRACKED_LABEL[risk.tracking.kind === "out_of_scope" ? "out_of_scope" : "medical"]}
-          </span>
+          <>
+            <span className="text-caption text-fg-3">
+              {UNTRACKED_LABEL[risk.tracking.kind === "out_of_scope" ? "out_of_scope" : "medical"]}
+            </span>
+            {action}
+          </>
         )}
       </div>
 
@@ -103,7 +110,7 @@ function RiskRow({ risk, live }: { risk: Risk; live: LiveStatus | undefined }) {
  * statuses (personal range, absences) and never adds a clinical judgement.
  */
 export default async function RisksPage() {
-  const [mission, vitals, sleep, questionnaires, activity, hydration, radiation, environment, sync] = await Promise.all([
+  const [mission, vitals, sleep, questionnaires, activity, hydration, radiation, environment, sync, me] = await Promise.all([
     getMission(),
     getLatestVitals(),
     getSleep(14),
@@ -113,7 +120,20 @@ export default async function RisksPage() {
     getRadiation(),
     getEnvironment(),
     getSyncStatus(),
+    getMe(),
   ]);
+  const isDoctor = isDoctorRole(me.role);
+  const crew = isDoctor
+    ? (await getCrew())
+      .filter((member) => member.astronaut.id !== me.id)
+      .map((member) => ({
+        id: member.astronaut.id,
+        name: `${member.astronaut.firstname} ${member.astronaut.lastname}`,
+      }))
+    : [];
+  /** "Followed by the medical team": the onboard doctor records the follow-up in the app. */
+  const followUp = (risk: Risk) =>
+    isDoctor && risk.tracking.kind === "medical" ? <MedicalFollowUp riskName={risk.name} crew={crew} /> : null;
   const input = { vitals, sleep, questionnaires, activity, hydration, radiation, environment };
   const live = riskLiveStatus(input);
   const hazards = hazardLiveStatus({ ...input, missionDay: missionElapsed(mission.startedAt).days, sync });
@@ -190,7 +210,7 @@ export default async function RisksPage() {
             </div>
             <ul>
               {risks.map((r) => (
-                <RiskRow key={r.id} risk={r} live={live[r.id]} />
+                <RiskRow key={r.id} risk={r} live={live[r.id]} action={followUp(r)} />
               ))}
             </ul>
           </Card>

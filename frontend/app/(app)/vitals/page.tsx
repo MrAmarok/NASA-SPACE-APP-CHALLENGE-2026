@@ -18,6 +18,7 @@ import { LiveVitalCard } from "@/components/vitals/live-vital-card";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { CrewVitalsEditor } from "@/components/vitals/crew-vitals-editor";
 import { getMe, getCrew } from "@/lib/api";
+import { isDoctorRole } from "@/lib/roles";
 import { VITALS, vitalLabel } from "@/components/vitals/vitals-meta";
 import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals } from "@/lib/api";
 import { PAGE_RISKS } from "@/lib/hrp";
@@ -32,7 +33,7 @@ export const metadata: Metadata = { title: "Vitals — OrVitals" };
 export default async function VitalsPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["24h", "7d", "30d"] as const, "7d");
   const me = await getMe();
-  const isDoctor = /^(medecin|doctor|physician|medical officer)(\s|$)/.test(me.role.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim());
+  const isDoctor = isDoctorRole(me.role);
   const crew = isDoctor ? (await getCrew()).filter((member) => member.astronaut.id !== me.id).map((member) => ({
     id: member.astronaut.id,
     name: `${member.astronaut.firstname} ${member.astronaut.lastname}`,

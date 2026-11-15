@@ -63,6 +63,17 @@ export type Astronaut = {
   missionId: string;
 };
 
+/** A validated alert threshold of the mission (environment readings), set by the onboard doctor. */
+export type EnvironmentThreshold = {
+  id: string;
+  metric: string;
+  low: number;
+  high: number;
+  note: string | null;
+  validatedBy: string;
+  validatedAt: string;
+};
+
 export type Source = {
   kind: "device" | "manual" | "import";
   deviceId?: string;

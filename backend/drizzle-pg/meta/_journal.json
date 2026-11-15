@@ -50,6 +50,13 @@
       "when": 1794736305103,
       "tag": "0006_exercise_source_default_en",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794739306201,
+      "tag": "0007_third_robbie_robertson",
+      "breakpoints": true
     }
   ]
 }

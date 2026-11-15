@@ -70,6 +70,7 @@ import type {
   DataRequest,
   Device,
   EnvironmentReading,
+  EnvironmentThreshold,
   ExerciseDay,
   ExerciseSession,
   Forecast,
@@ -574,8 +575,22 @@ export type EnvironmentData = {
   modules: ModuleStatus[];
   /** CO₂ of the habitat over 24 h, oldest first. */
   co2Series: SeriesPoint[];
-  /** Validated thresholds (none until a validated source exists, docs §8.7). */
-  thresholds: unknown[];
+  /** Validated alert thresholds: empty until the onboard doctor validates one (docs §8.7). */
+  thresholds: EnvironmentThreshold[];
+};
+
+/** A validated threshold row of the mission API (see routes/environment-thresholds.ts). */
+const toThreshold = (raw: unknown): EnvironmentThreshold => {
+  const value = raw as Record<string, unknown>;
+  return {
+    id: String(value.id ?? ""),
+    metric: String(value.metric ?? ""),
+    low: Number(value.low),
+    high: Number(value.high),
+    note: value.note == null ? null : String(value.note),
+    validatedBy: String(value.validatedBy ?? value.validated_by ?? ""),
+    validatedAt: String(value.validatedAt ?? value.validated_at ?? ""),
+  };
 };
 
 /** GET /missions/:missionId/environment/latest, raw (shared with the ambient radiation). */
@@ -596,7 +611,7 @@ export const getEnvironment = cache(async (): Promise<EnvironmentData> =>
         latest: toEnvironmentReadings(latest),
         modules: compact(asList(modules, "modules").map(toModuleStatus)),
         co2Series: toSeries(co2, "co2", "24h").points,
-        thresholds: asList(thresholds, "thresholds"),
+        thresholds: asList(thresholds, "thresholds").map(toThreshold),
       };
     },
     {

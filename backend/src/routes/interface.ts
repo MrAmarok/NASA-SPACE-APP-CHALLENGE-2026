@@ -443,7 +443,6 @@ export const interfaceRoutes = new Elysia()
     },
   })
   .get("/missions/:missionId/modules", async ({ params }) => interfaceData.modules(params.missionId))
-  .get("/missions/:missionId/thresholds", () => ({ thresholds: [] }))
   .get("/missions/:missionId/environment/export", async ({ params, query, set }) => {
     const range = parsePeriod(query.period, query.from, query.to);
     const events = await db
