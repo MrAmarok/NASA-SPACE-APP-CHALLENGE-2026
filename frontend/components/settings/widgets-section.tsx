@@ -16,13 +16,11 @@ const INITIAL_ROWS = 7;
 /** Widget visibility + starting size. Position and exact size are edited on the dashboard itself. */
 export function WidgetsSection({
   id,
-  tabId,
   catalog,
   prefs,
   onChange,
 }: {
   id: string;
-  tabId: string;
   catalog: WidgetCatalogItem[];
   prefs: Record<string, WidgetPref>;
   onChange: (widgetId: string, pref: WidgetPref) => void;
@@ -35,7 +33,6 @@ export function WidgetsSection({
   return (
     <SettingsSection
       id={id}
-      tabId={tabId}
       title="Widgets du tableau de bord"
       description="Choisissez ce que vous voulez voir et la taille de départ de chaque widget."
     >

@@ -9,13 +9,11 @@ import { SquareSwitch } from "./square-switch";
 /** Reminder rules written as plain sentences, each with an on/off toggle. */
 export function RemindersSection({
   id,
-  tabId,
   rules,
   active,
   onChange,
 }: {
   id: string;
-  tabId: string;
   rules: ReminderRule[];
   active: Record<string, boolean>;
   onChange: (ruleId: string, value: boolean) => void;
@@ -23,7 +21,6 @@ export function RemindersSection({
   return (
     <SettingsSection
       id={id}
-      tabId={tabId}
       title="Rappels"
       description="OrVitals vous prévient quand une mesure ou un questionnaire est attendu."
     >

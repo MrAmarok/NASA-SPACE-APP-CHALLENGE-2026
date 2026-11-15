@@ -1,31 +1,30 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 
 /** Settings card: title + optional one-line explanation, then rows separated by hairlines. */
 export function SettingsSection({
   id,
-  tabId,
   title,
   description,
   children,
 }: {
   id: string;
-  tabId: string;
   title: string;
   description?: string;
   children: ReactNode;
 }) {
+  const titleId = useId();
+
   return (
     <Card
       id={id}
-      role="tabpanel"
-      aria-labelledby={tabId}
-      tabIndex={-1}
+      role="region"
+      aria-labelledby={titleId}
       className="flex scroll-mt-8 flex-col gap-1 focus-visible:outline-offset-4"
     >
       <div className="flex flex-col gap-1 pb-1">
-        <h2 className="text-h2 text-fg">{title}</h2>
+        <h2 id={titleId} className="text-h2 text-fg">{title}</h2>
         {description && <p className="text-body-sm text-fg-2">{description}</p>}
       </div>
       {children}

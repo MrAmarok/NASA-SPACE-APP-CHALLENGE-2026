@@ -8,13 +8,11 @@ import { SquareSwitch } from "./square-switch";
 /** Three plain-language privacy toggles + the offline encryption note. */
 export function PrivacySection({
   id,
-  tabId,
   prefs,
   sessionLockMinutes,
   onChange,
 }: {
   id: string;
-  tabId: string;
   prefs: PrivacyPrefs;
   sessionLockMinutes: number;
   onChange: (key: keyof PrivacyPrefs, value: boolean) => void;
@@ -26,7 +24,7 @@ export function PrivacySection({
   ];
 
   return (
-    <SettingsSection id={id} tabId={tabId} title="Confidentialité">
+    <SettingsSection id={id} title="Confidentialité">
       <ul className="flex flex-col">
         {items.map((item) => (
           <SettingsRow key={item.key}>
