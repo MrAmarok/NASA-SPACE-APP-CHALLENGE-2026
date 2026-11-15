@@ -152,7 +152,8 @@ export type Study = { name: string; summary: string; source: SourceId };
  * How OrVitals follows the risk:
  * - `tracked`: measured in the app (the risk screen shows the live status of `metrics`);
  * - `partial`: only part of the risk is measured (e.g. hydration and body mass, not the diet);
- * - `medical`: followed by the medical team (exams), not by OrVitals;
+ * - `medical`: not measured by OrVitals; the onboard doctor astronaut records the follow-up
+ *   as an observation in the crew's medical records;
  * - `out_of_scope`: operational risk outside OrVitals.
  */
 export type RiskTracking =

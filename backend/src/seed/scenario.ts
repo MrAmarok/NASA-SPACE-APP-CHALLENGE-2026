@@ -112,6 +112,7 @@ const QUESTIONNAIRES = [
   { due: "2026-11-09T21:00:00Z", answered: "2026-11-09T21:08:00Z", answers: { fatigue: 2, mood: 4, stress: 2, sleep_quality: 4 } },
 ];
 
+/** Elena's drinks today (mock day 2026-11-14): 1.2 L by 14:06. */
 const HYDRATION_ELENA = [
   { at: "2026-11-14T07:15:00Z", drink: "Water", volumeMl: 300 },
   { at: "2026-11-14T09:58:00Z", drink: "Electrolyte drink", volumeMl: 400 },
@@ -119,14 +120,75 @@ const HYDRATION_ELENA = [
   { at: "2026-11-14T12:30:00Z", drink: "Tea · meal", volumeMl: 250 },
 ];
 
-const BODY_MASS = [
-  { at: "2026-10-05T07:00:00Z", kg: 69.6 },
-  { at: "2026-10-12T07:00:00Z", kg: 69.4 },
-  { at: "2026-10-19T07:00:00Z", kg: 69.2 },
-  { at: "2026-10-26T07:00:00Z", kg: 68.9 },
-  { at: "2026-11-02T07:00:00Z", kg: 68.7 },
-  { at: "2026-11-09T07:00:00Z", kg: 68.4 },
+/*
+ * Body mass and hydration histories for the Activity & Recovery charts, on the mock clock
+ * from mission day 1 (2026-10-03) to today (2026-11-14). Deterministic: the frontend mocks
+ * (frontend/lib/mock/health.ts) generate the same values — keep both in sync.
+ */
+const HISTORY_FIRST_DAY = "2026-10-03";
+/** 2026-10-03 → 2026-11-14 (today), both included. */
+const HISTORY_DAYS = 43;
+
+/** Deterministic noise in [0, 1). */
+const jitter = (i: number, salt: number) => {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+const historyAt = (day: number, minutes: number) =>
+  new Date(Date.parse(`${HISTORY_FIRST_DAY}T00:00:00Z`) + day * DAY_MS + minutes * MINUTE_MS).toISOString();
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * Elena's weigh-ins: after waking most days, in the evening about three days in four
+ * (+0.4 to 0.9 kg: meals and fluids), none on a few days; slow in-flight loss, 69.8 → 68.3 kg.
+ * Today: the morning weigh-in and one after the morning treadmill session.
+ */
+export const BODY_MASS: { at: string; kg: number }[] = (() => {
+  const readings: { at: string; kg: number }[] = [];
+  for (let day = 0; day < HISTORY_DAYS; day += 1) {
+    const today = day === HISTORY_DAYS - 1;
+    if (!today && jitter(day, 5) < 0.08) continue;
+    const morning = 69.8 - 0.035 * day + (jitter(day, 1) - 0.5) * 0.3;
+    readings.push({ at: historyAt(day, 400 + Math.round(jitter(day, 2) * 25)), kg: round1(morning) });
+    if (today) readings.push({ at: historyAt(day, 665), kg: round1(morning - 0.3) });
+    else if (jitter(day, 4) > 0.25) {
+      readings.push({ at: historyAt(day, 1270 + Math.round(jitter(day, 6) * 30)), kg: round1(morning + 0.4 + jitter(day, 3) * 0.5) });
+    }
+  }
+  return readings;
+})();
+
+/** Usual drinking moments (minutes after midnight) and what is drunk then. */
+const DRINK_SLOTS = [
+  { minutes: 430, drink: "Coffee", other: "Water" },
+  { minutes: 560, drink: "Water" },
+  { minutes: 680, drink: "Electrolyte drink", other: "Water" },
+  { minutes: 790, drink: "Tea · meal", other: "Water" },
+  { minutes: 920, drink: "Water" },
+  { minutes: 1060, drink: "Water" },
+  { minutes: 1200, drink: "Tea · meal", other: "Water" },
 ];
+const DRINK_VOLUMES_ML = [300, 350, 400, 450, 500, 550];
+
+/**
+ * Drinks of the past days (today excluded), about 2.5 L a day with real day-to-day spread:
+ * some days under the 2.5 L goal. `salt` gives each crew member their own days.
+ */
+export function hydrationHistory(salt: number): { at: string; drink: string; volumeMl: number }[] {
+  const entries: { at: string; drink: string; volumeMl: number }[] = [];
+  for (let day = 0; day < HISTORY_DAYS - 1; day += 1) {
+    DRINK_SLOTS.forEach((slot, k) => {
+      const i = day * DRINK_SLOTS.length + k;
+      if (jitter(i, 7 + salt) < 0.15) return;
+      entries.push({
+        at: historyAt(day, slot.minutes - 15 + Math.round(jitter(i, 10 + salt) * 35)),
+        drink: slot.other && jitter(i, 9 + salt) < 0.5 ? slot.other : slot.drink,
+        volumeMl: DRINK_VOLUMES_ML[Math.floor(jitter(i, 8 + salt) * DRINK_VOLUMES_ML.length)],
+      });
+    });
+  }
+  return entries;
+}
 
 const RECOVERY = [
   { at: "2026-11-11T16:32:00Z", from: 136, to: 115 },
@@ -648,7 +710,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       });
     }
 
-    for (const entry of HYDRATION_ELENA) {
+    for (const entry of [...hydrationHistory(0), ...HYDRATION_ELENA]) {
       manual({ userId: elena, metric: "hydration", value: entry.volumeMl, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
     }
 
@@ -808,6 +870,10 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     }
     for (const reading of BODY_MASS) {
       fromDevice({ userId, source: { id: `mass-${n}`, label: "Inertial scale (simulated)" }, metric: "body_mass", value: Math.round((reading.kg + n * 2) * 10) / 10, unit: "kg", at: at(reading.at) });
+    }
+    // Past days only: today's drinks of the other crew members are left as they were.
+    for (const entry of hydrationHistory(n)) {
+      manual({ userId, metric: "hydration", value: entry.volumeMl, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
     }
     for (const recovery of RECOVERY) {
       fromDevice({ userId, source: watch(n), metric: "recovery_hr_1min", value: recovery.to - recovery.from, unit: "bpm", at: at(recovery.at), extra: { components: { from: recovery.from, to: recovery.to } } });

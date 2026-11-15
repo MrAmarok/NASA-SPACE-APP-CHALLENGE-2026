@@ -18,7 +18,8 @@ export async function generateStaticParams() {
 /** V2 · 02 — Sign in (PIN). */
 export default function IdentificationPage({ params }: PageProps<"/sign-in/[astronautId]">) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <div aria-hidden className="page-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px]" />
       <Suspense fallback={<AppHeaderBones />}>
         <AppHeader />
       </Suspense>

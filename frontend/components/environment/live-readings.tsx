@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveEnvironment } from "@/lib/live-store";
-import type { EnvironmentReading, ModuleStatus } from "@/lib/types";
+import type { EnvironmentReading, EnvironmentThreshold, ModuleStatus } from "@/lib/types";
 import { AirStatus } from "./air-status";
 import { useLiveModules } from "./live-modules";
 import { MetricTile } from "./metric-tile";
@@ -16,15 +16,27 @@ import { ModulesCard } from "./modules-card";
 export function LiveAirStatus({
   latest,
   modules,
-  thresholdsConfigured,
+  thresholds,
+  isDoctor,
+  missionId,
 }: {
   latest: EnvironmentReading[];
   modules: ModuleStatus[];
-  thresholdsConfigured: boolean;
+  thresholds: EnvironmentThreshold[];
+  isDoctor: boolean;
+  missionId: string;
 }) {
   const readings = useLiveEnvironment(latest);
   const liveModules = useLiveModules(modules);
-  return <AirStatus latest={readings} modules={liveModules} thresholdsConfigured={thresholdsConfigured} />;
+  return (
+    <AirStatus
+      latest={readings}
+      modules={liveModules}
+      thresholds={thresholds}
+      isDoctor={isDoctor}
+      missionId={missionId}
+    />
+  );
 }
 
 /** The metric tiles (the grid around them stays on the server). */

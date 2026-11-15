@@ -146,6 +146,7 @@ export type QuestionnaireInput = {
 export type HydrationInput = { volumeMl: number; drink?: string; at: string; requestId?: string };
 
 export type MeasurementInput = {
+  astronautId?: string;
   metric: MetricKey;
   value: number | null;
   components?: Record<string, number>;
@@ -156,6 +157,9 @@ export type MeasurementInput = {
   quality?: "valid" | "suspect" | "missing";
   qualityReason?: string;
   requestId?: string;
+  /** sleep_duration: the night's bedtime and wake-up (ISO, UTC). */
+  bedAt?: string;
+  wakeAt?: string;
 };
 
 export type PreferencesPatch = {

@@ -13,10 +13,13 @@ import { PageContainer } from "@/components/layout/page-header";
 import { QuestionnaireList } from "@/components/sleep/questionnaire-list";
 import { SleepAlert } from "@/components/sleep/sleep-alert";
 import { SleepChart } from "@/components/sleep/sleep-chart";
+import { LastNightLog } from "@/components/sleep/last-night-log";
+import { SleepLog } from "@/components/sleep/sleep-log";
+import { SleepLogProvider } from "@/components/sleep/sleep-log-context";
 import { WellbeingCard } from "@/components/sleep/wellbeing-card";
 import { ButtonLink } from "@/components/ui/button";
-import { getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForecast } from "@/lib/api";
-import { formatDuration, formatDurationLong, formatTime, untilTime } from "@/lib/format";
+import { getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForecast, getUserSettings } from "@/lib/api";
+import { clockNow, formatDuration, formatDurationLong, formatTime, untilTime } from "@/lib/format";
 import type { PersonalReference, SleepNight } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Sleep & Mind — OrVitals" };
@@ -47,13 +50,14 @@ function lastNightStatus(night: SleepNight | undefined, referenceMin: number, ra
 
 export default async function SleepPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["24h", "7d", "14d", "30d"] as const, "14d");
-  const [sleep, forecast, questionnaires, alerts, requests] = await Promise.all([
+  const [sleep, forecast, questionnaires, alerts, requests, settings] = await Promise.all([
     // The 24 h view still charts the current week; the other periods chart their own nights.
     getSleep(Math.max(7, periodDays(period))),
     getSleepForecast(),
     getQuestionnaires(),
     getMyAlerts(),
     getMyRequests(),
+    getUserSettings(),
   ]);
 
   const range = sleep.reference;
@@ -93,61 +97,68 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
         }
       />
 
-      {sleepAlert && <SleepAlert alert={sleepAlert} actionHref={`#${NIGHTS_ANCHOR}`} />}
+      {/* Last night at the top (confirm / correct without scrolling) and the full log below share one state. */}
+      <SleepLogProvider nights={sleep.nights} schedule={settings.sleepSchedule} now={clockNow()}>
+        <LastNightLog />
 
-      <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
-        <MetricCard
-          icon={<Moon aria-hidden />}
-          label="Last night"
-          value={lastNight?.durationMin != null ? formatDuration(lastNight.durationMin) : "—"}
-          valueClassName={nightStatus.tone === "caution" ? "text-caution" : undefined}
-          status={nightStatus}
-          provenance={
-            lastNight &&
-            provenanceLine(
-              lastNight.origin,
-              shortSource(lastNight.source),
-              lastNight.wakeAt && `woke at ${formatTime(lastNight.wakeAt)}`,
-            )
-          }
-        />
-        <MetricCard
-          icon={<ClipboardList aria-hidden />}
-          label="Perceived quality"
-          value={quality ?? "—"}
-          unit={quality != null ? "/ 5" : undefined}
-          valueClassName={quality != null && quality <= 2 ? "text-caution" : undefined}
-          status={
-            quality != null
-              ? { tone: quality <= 2 ? "caution" : "nominal", label: QUALITY_LABEL[quality] }
-              : { tone: "missing", label: "Not answered" }
-          }
-          provenance={latest.sleepQualityAt ? provenanceLine("manual", dayMoment(latest.sleepQualityAt)) : "Self-reported · no answer received"}
-        />
-        {latestKnown ? (
-          <WellbeingCard wellbeing={latest} />
+        {sleepAlert && <SleepAlert alert={sleepAlert} actionHref={`#${NIGHTS_ANCHOR}`} />}
+
+        <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+          <MetricCard
+            icon={<Moon aria-hidden />}
+            label="Last night"
+            value={lastNight?.durationMin != null ? formatDuration(lastNight.durationMin) : "—"}
+            valueClassName={nightStatus.tone === "caution" ? "text-caution" : undefined}
+            status={nightStatus}
+            provenance={
+              lastNight &&
+              provenanceLine(
+                lastNight.origin,
+                shortSource(lastNight.source),
+                lastNight.wakeAt && `woke at ${formatTime(lastNight.wakeAt)}`,
+              )
+            }
+          />
+          <MetricCard
+            icon={<ClipboardList aria-hidden />}
+            label="Perceived quality"
+            value={quality ?? "—"}
+            unit={quality != null ? "/ 5" : undefined}
+            valueClassName={quality != null && quality <= 2 ? "text-caution" : undefined}
+            status={
+              quality != null
+                ? { tone: quality <= 2 ? "caution" : "nominal", label: QUALITY_LABEL[quality] }
+                : { tone: "missing", label: "Not answered" }
+            }
+            provenance={latest.sleepQualityAt ? provenanceLine("manual", dayMoment(latest.sleepQualityAt)) : "Self-reported · no answer received"}
+          />
+          {latestKnown ? (
+            <WellbeingCard wellbeing={latest} />
+          ) : (
+            <EmptyCard title="How you feel" height={96}>
+              No questionnaire filled in yet.
+            </EmptyCard>
+          )}
+        </div>
+
+        {sleep.nights.length > 0 ? (
+          <SleepChart
+            id={NIGHTS_ANCHOR}
+            nights={sleep.nights}
+            forecast={forecast}
+            period={period}
+            referenceMin={referenceMin}
+            // No personal range yet: no night is highlighted as "shorter".
+            personalLowMin={range?.low ?? 0}
+          />
         ) : (
-          <EmptyCard title="How you feel" height={96}>
-            No questionnaire filled in yet.
+          <EmptyCard title="Sleep duration" height={180} className="scroll-mt-8">
+            <span id={NIGHTS_ANCHOR}>No nights received yet.</span>
           </EmptyCard>
         )}
-      </div>
 
-      {sleep.nights.length > 0 ? (
-        <SleepChart
-          id={NIGHTS_ANCHOR}
-          nights={sleep.nights}
-          forecast={forecast}
-          period={period}
-          referenceMin={referenceMin}
-          // No personal range yet: no night is highlighted as "shorter".
-          personalLowMin={range?.low ?? 0}
-        />
-      ) : (
-        <EmptyCard title="Sleep duration" height={180} className="scroll-mt-8">
-          <span id={NIGHTS_ANCHOR}>No nights received yet.</span>
-        </EmptyCard>
-      )}
+        <SleepLog />
+      </SleepLogProvider>
 
       {questionnaires.history.length > 0 ? (
         <QuestionnaireList history={questionnaires.history} />

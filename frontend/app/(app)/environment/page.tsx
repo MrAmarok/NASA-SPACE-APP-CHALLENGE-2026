@@ -6,14 +6,18 @@ import { LiveAirStatus, LiveMetricTiles, LiveModulesCard } from "@/components/en
 import { RadiationCard } from "@/components/environment/radiation-card";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
-import { getDevices, getEnvironment, getRadiation } from "@/lib/api";
+import { getDevices, getEnvironment, getMe, getRadiation } from "@/lib/api";
 import { PAGE_HAZARDS, PAGE_RISKS } from "@/lib/hrp";
+import { isDoctorRole } from "@/lib/roles";
+import { MISSION_ID } from "@/lib/server/config";
 
 export const metadata: Metadata = { title: "Environment — OrVitals" };
 
 export default async function EnvironmentPage() {
-  const [env, radiation, devices] = await Promise.all([getEnvironment(), getRadiation(), getDevices()]);
+  const [env, radiation, devices, me] = await Promise.all([getEnvironment(), getRadiation(), getDevices(), getMe()]);
+  const isDoctor = isDoctorRole(me.role);
   const co2 = env.latest.find((r) => r.metric === "co2");
+  const co2Threshold = env.thresholds.find((t) => t.metric === "co2");
   const dosimeter = devices.find((d) => d.id === radiation.status.dosimeter.id);
 
   return (
@@ -32,7 +36,13 @@ export default async function EnvironmentPage() {
         />
 
         {env.latest.length > 0 ? (
-          <LiveAirStatus latest={env.latest} modules={env.modules} thresholdsConfigured={env.thresholds.length > 0} />
+          <LiveAirStatus
+            latest={env.latest}
+            modules={env.modules}
+            thresholds={env.thresholds}
+            isDoctor={isDoctor}
+            missionId={MISSION_ID}
+          />
         ) : (
           <EmptyCard title="Cabin air" height={72}>
             No air sensor readings received yet.
@@ -56,6 +66,7 @@ export default async function EnvironmentPage() {
             unit={co2?.unit ?? "mmHg"}
             origin={co2?.origin ?? "simulated_device"}
             module={co2?.module ?? "Habitat"}
+            threshold={co2Threshold}
           />
         </div>
 

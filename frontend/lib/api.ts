@@ -70,6 +70,7 @@ import type {
   DataRequest,
   Device,
   EnvironmentReading,
+  EnvironmentThreshold,
   ExerciseDay,
   ExerciseSession,
   Forecast,
@@ -86,6 +87,7 @@ import type {
   QuestionnaireResponse,
   RadiationStatus,
   ReminderRule,
+  VitalMetric,
   SeriesPoint,
   SleepNight,
   SyncStatus,
@@ -316,15 +318,20 @@ export async function getMetricHistory(metric: "heart_rate" | "spo2" | "respirat
 }
 
 /** Full period series for statistics; do not compute extrema from a sampled sparkline. */
-export async function getVitalPeriodSeries(metric: "spo2" | "respiratory_rate", period: "24h" | "7d" | "30d") {
-  return loadPersonal(
+export async function getVitalPeriodSeries(metric: VitalMetric, period: "24h" | "7d" | "30d") {  return loadPersonal(
     `GET /me/metrics/${metric}/series`,
     async (token) => toSeries(await apiRequest(`/me/metrics/${metric}/series`, {
       token, query: { period, bucket: period === "24h" ? "1h" : "3h" },
     }), metric, period),
-    { mock: () => toSeries({ points: health.sparklines[metric].map((value, i) => ({
-      at: new Date(Date.parse(clockNow()) - (health.sparklines[metric].length - i - 1) * 3600_000).toISOString(), value,
-    })) }, metric, period), empty: () => toSeries(null, metric, period) },
+    {
+      // The heart-rate demo is a full 7-day series; the other metrics have a short history.
+      mock: () => metric === "heart_rate"
+        ? toSeries({ ...health.heartRate7d, period, points: pointsForPeriod(health.heartRate7d.points, period), summary: undefined }, metric, period)
+        : toSeries({ points: health.sparklines[metric].map((value, i) => ({
+          at: new Date(Date.parse(clockNow()) - (health.sparklines[metric].length - i - 1) * 3600_000).toISOString(), value,
+        })) }, metric, period),
+      empty: () => toSeries(null, metric, period),
+    },
   );
 }
 
@@ -567,6 +574,62 @@ export const getHydration = cache(async (): Promise<HydrationDay> =>
   ),
 );
 
+/** A reading of a metric: its time and value (raw points of GET /me/metrics/:metric/series). */
+export type TimedValue = { at: string; value: number };
+
+/**
+ * Window of `days` whole UTC days ending now: today since midnight plus the `days - 1`
+ * previous days, so per-day aggregates never cut a day in half.
+ */
+function dayWindow(days: number): { from: string; to: string } {
+  const to = clockNow();
+  const midnight = Date.parse(`${utcDay(to)}T00:00:00Z`);
+  return { from: new Date(midnight - (Math.max(1, days) - 1) * 86_400_000).toISOString(), to };
+}
+
+/** Readings inside a day window, oldest first. */
+function inDayWindow(points: TimedValue[], { from, to }: { from: string; to: string }): TimedValue[] {
+  const [start, end] = [Date.parse(from), Date.parse(to)];
+  return points
+    .filter((p) => Date.parse(p.at) >= start && Date.parse(p.at) <= end)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/**
+ * Raw readings of a personal metric over a day window, oldest first (no bucketing).
+ * The window is computed inside each loader, never before: `clockNow()` is the demo instant
+ * until loadPersonal has reached the server and switched this render to the real clock.
+ */
+async function rawMetricReadings(
+  metric: "body_mass" | "hydration",
+  days: number,
+  mock: () => TimedValue[],
+): Promise<TimedValue[]> {
+  return loadPersonal(
+    `GET /me/metrics/${metric}/series`,
+    async (token) => {
+      const window = dayWindow(days);
+      const series = toSeries(
+        await apiRequest(`/me/metrics/${metric}/series`, { token, query: { period: "custom", ...window } }),
+        metric,
+        "30d",
+      );
+      return inDayWindow(series.points.flatMap((p) => (p.value == null ? [] : [{ at: p.at, value: p.value }])), window);
+    },
+    { mock: () => inDayWindow(mock(), dayWindow(days)), empty: () => [] },
+  );
+}
+
+/** GET /me/metrics/body_mass/series (raw weigh-ins, kg) over the last `days` UTC days. */
+export const getBodyMassReadings = cache(async (days: number): Promise<TimedValue[]> =>
+  rawMetricReadings("body_mass", days, () => health.bodyMassReadings.map((r) => ({ at: r.at, value: r.kg }))),
+);
+
+/** GET /me/metrics/hydration/series (every drink, mL) over the last `days` UTC days. */
+export const getHydrationHistory = cache(async (days: number): Promise<TimedValue[]> =>
+  rawMetricReadings("hydration", days, () => health.hydrationHistory.map((e) => ({ at: e.at, value: e.volumeMl }))),
+);
+
 /* ---------------- Environment, radiation ---------------- */
 
 export type EnvironmentData = {
@@ -574,8 +637,22 @@ export type EnvironmentData = {
   modules: ModuleStatus[];
   /** CO₂ of the habitat over 24 h, oldest first. */
   co2Series: SeriesPoint[];
-  /** Validated thresholds (none until a validated source exists, docs §8.7). */
-  thresholds: unknown[];
+  /** Validated alert thresholds: empty until the onboard doctor validates one (docs §8.7). */
+  thresholds: EnvironmentThreshold[];
+};
+
+/** A validated threshold row of the mission API (see routes/environment-thresholds.ts). */
+const toThreshold = (raw: unknown): EnvironmentThreshold => {
+  const value = raw as Record<string, unknown>;
+  return {
+    id: String(value.id ?? ""),
+    metric: String(value.metric ?? ""),
+    low: Number(value.low),
+    high: Number(value.high),
+    note: value.note == null ? null : String(value.note),
+    validatedBy: String(value.validatedBy ?? value.validated_by ?? ""),
+    validatedAt: String(value.validatedAt ?? value.validated_at ?? ""),
+  };
 };
 
 /** GET /missions/:missionId/environment/latest, raw (shared with the ambient radiation). */
@@ -596,7 +673,7 @@ export const getEnvironment = cache(async (): Promise<EnvironmentData> =>
         latest: toEnvironmentReadings(latest),
         modules: compact(asList(modules, "modules").map(toModuleStatus)),
         co2Series: toSeries(co2, "co2", "24h").points,
-        thresholds: asList(thresholds, "thresholds"),
+        thresholds: asList(thresholds, "thresholds").map(toThreshold),
       };
     },
     {
