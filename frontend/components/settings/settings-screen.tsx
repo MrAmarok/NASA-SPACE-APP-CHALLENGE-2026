@@ -6,16 +6,25 @@ import { applyWidgetPrefs, currentAstronaut, readCache, saveDashboardLayout } fr
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { queueWrite, useOutbox, type EnqueueResult } from "@/lib/outbox";
+import { isSleepSchedule, normalizeClock } from "@/lib/sleep-schedule";
+import type { SleepSchedule } from "@/lib/types";
 import type { DashboardWidget, Device, ReminderRule, UserSettings, WidgetCatalogItem } from "@/lib/types";
 import { AppearanceSection } from "./appearance-section";
 import { countChanges, initialPrefs, type PrivacyPrefs, type Prefs } from "./prefs";
 import { PrivacySection } from "./privacy-section";
 import { RemindersSection } from "./reminders-section";
+import { SleepScheduleSection } from "./sleep-schedule-section";
 import { SourcesSection } from "./sources-section";
 import { WidgetsSection } from "./widgets-section";
 import { sizePresets } from "./widget-sizes";
 
 type SaveOutcome = "synced" | "queued" | "auth" | "rejected";
+
+/** Typed times as "HH:MM" ("2230" → "22:30"); left as typed when not a time. */
+const normalizedSchedule = (s: SleepSchedule): SleepSchedule => ({
+  bedtime: normalizeClock(s.bedtime) ?? s.bedtime,
+  wakeTime: normalizeClock(s.wakeTime) ?? s.wakeTime,
+});
 
 /** UserSettings.privacy from the three toggles (the full object, so the latest save wins). */
 function privacySettings(p: PrivacyPrefs, current: UserSettings["privacy"]): UserSettings["privacy"] & Record<string, unknown> {
@@ -69,6 +78,7 @@ export function SettingsScreen({
   const [draft, setDraft] = useState<Prefs>(saved);
   const [justSaved, setJustSaved] = useState(false);
   const changes = countChanges(saved, draft);
+  const scheduleInvalid = draft.sleepSchedule != null && !isSleepSchedule(normalizedSchedule(draft.sleepSchedule));
 
   function update(fn: (p: Prefs) => Prefs) {
     setDraft(fn);
@@ -91,6 +101,22 @@ export function SettingsScreen({
           "preferences",
           { settings: { privacy: privacySettings(next.privacy, settings.privacy) } },
           { coalesceKey: "preferences.privacy" },
+        ),
+      );
+    }
+
+    // PATCH /preferences — settings.sleepSchedule, the usual sleep hours (UTC).
+    const schedule = next.sleepSchedule && normalizedSchedule(next.sleepSchedule);
+    if (
+      schedule &&
+      isSleepSchedule(schedule) &&
+      (schedule.bedtime !== before.sleepSchedule?.bedtime || schedule.wakeTime !== before.sleepSchedule?.wakeTime)
+    ) {
+      writes.push(
+        queueWrite(
+          "preferences",
+          { settings: { sleepSchedule: { bedtime: schedule.bedtime, wakeTime: schedule.wakeTime } } },
+          { coalesceKey: "preferences.sleepSchedule" },
         ),
       );
     }
@@ -173,7 +199,7 @@ export function SettingsScreen({
             <Button variant="secondary" onClick={cancel} disabled={changes === 0}>
               Cancel
             </Button>
-            <Button onClick={save} disabled={changes === 0}>
+            <Button onClick={save} disabled={changes === 0 || scheduleInvalid}>
               Save
             </Button>
           </>
@@ -196,6 +222,11 @@ export function SettingsScreen({
           />
         </div>
         <div className="flex w-full flex-col gap-6 xl:w-[400px] xl:shrink-0">
+          <SleepScheduleSection
+            id="settings-sleep-schedule"
+            schedule={draft.sleepSchedule}
+            onChange={(sleepSchedule) => update((p) => ({ ...p, sleepSchedule }))}
+          />
           <SourcesSection id="settings-sources" devices={devices} />
           <PrivacySection
             id="settings-privacy"

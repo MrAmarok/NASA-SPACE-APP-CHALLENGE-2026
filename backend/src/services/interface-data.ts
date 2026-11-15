@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, SQL } from "
 import { db } from "../db";
 import { astronaut, telemetryEvent, user } from "../schemas";
 import { sleepForecast } from "./sleep-forecast";
+import { pickNights } from "./sleep-nights";
 import {
   bucketSamples,
   DAY_MS,
@@ -788,24 +789,38 @@ export class InterfaceData {
 
   /* ---------- Sleep and forecasts ---------- */
 
-  /** GET /me/sleep — nights oldest first (§5.5). */
+  /**
+   * GET /me/sleep — the last `nights` nights, oldest first (§5.5), one entry per night: a
+   * manual entry (hours confirmed or adjusted by the astronaut) wins over the watch, and the
+   * latest correction wins (services/sleep-nights.ts).
+   */
   public async sleep(userId: string, nights = 14, now = new Date()) {
     const count = Math.max(1, Math.min(nights, 90));
-    const rows = (
-      await db
-        .select()
-        .from(telemetryEvent)
-        .where(
-          and(
-            eq(telemetryEvent.userId, userId),
-            inArray(telemetryEvent.name, MEASUREMENT_NAMES),
-            eq(telemetryEvent.metric, "sleep_duration"),
-            lte(telemetryEvent.occurredAt, now),
-          ),
-        )
-        .orderBy(desc(telemetryEvent.occurredAt))
-        .limit(count)
-    ).reverse();
+    const candidates = await db
+      .select()
+      .from(telemetryEvent)
+      .where(
+        and(
+          eq(telemetryEvent.userId, userId),
+          inArray(telemetryEvent.name, MEASUREMENT_NAMES),
+          eq(telemetryEvent.metric, "sleep_duration"),
+          gte(telemetryEvent.occurredAt, new Date(now.getTime() - (count + 1) * DAY_MS)),
+          lte(telemetryEvent.occurredAt, now),
+        ),
+      )
+      .orderBy(asc(telemetryEvent.occurredAt));
+    const rows = pickNights(
+      candidates,
+      (row) => {
+        const properties = record(row.properties);
+        return {
+          wakeAt: text(properties.wakeAt) ?? row.occurredAt.toISOString(),
+          manual: properties.origin === "manual",
+          createdAt: row.createdAt.getTime(),
+        };
+      },
+      count,
+    );
     const qualities = rows.length
       ? await db
           .select()
