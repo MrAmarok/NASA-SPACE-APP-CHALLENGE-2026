@@ -25,6 +25,13 @@ station devices. The command waits for service health before starting
 the bridge. An existing `.env` is preserved. Use `bun run simulation:stop` to
 stop the stack while keeping its data. Port 3001 must be available.
 
+To present the app rather than develop it, `bun run demo:up` (or
+`docker compose -f compose.demo.yml up -d --build --wait`) builds and starts everything in
+Docker: production builds of the app and API, the seeded ARTEMIS-5 scenario and the live
+station fleet. Open [localhost:8080](http://localhost:8080), and see
+[docs/demo-deployment.md](docs/demo-deployment.md). The demo stack runs next to the dev
+stack without sharing its ports or data.
+
 The steps below are an alternative for running the backend directly on the host.
 
 1. From the repository root, create the environment file and start the infrastructure. Keep an existing `.env` if you already have one.

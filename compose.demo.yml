@@ -1,0 +1,237 @@
+# OrVitals demo stack: production builds, ARTEMIS-5 simulated data, live station fleet.
+#
+#   docker compose -f compose.demo.yml up -d --build --wait   (or: bun run demo:up)
+#
+#   App               http://localhost:8080  (crew AX-01…AX-06, PIN 123456)
+#   API docs          http://localhost:8080/docs
+#   Fleet monitor     http://localhost:8081
+#
+# Each `up` re-runs the `setup` service: it migrates the database, checks the ingestion
+# key, and re-anchors the seeded history on the current time. Self-contained: it has its own
+# project name, network and volumes, and publishes only the two web ports, so it runs
+# next to the dev stack (docker-compose.yml). Settings: DEMO_* variables, see
+# docs/demo-deployment.md.
+name: orvitals-demo
+
+x-mission-env: &mission-env
+  NODE_ENV: production
+  LOG_LEVEL: ${DEMO_LOG_LEVEL:-info}
+  DATABASE_URL: postgres://mission:${DEMO_POSTGRES_PASSWORD:-orvitals-demo}@timescaledb:5432/mission_monitoring
+  REDIS_URL: redis://redis:6379
+  NATS_URL: nats://nats:4222
+  S3_ENDPOINT: http://object-storage:4566
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: mission
+  S3_SECRET_KEY: orvitals-demo
+  S3_BUCKET: mission-telemetry
+
+x-backend-image: &backend-image
+  build: ./backend
+  image: orvitals-demo/backend:latest
+
+x-simulation-image: &simulation-image
+  build: ./simulation
+  image: orvitals-demo/simulation:latest
+
+services:
+  # --- Infrastructure (internal only) -------------------------------------------------
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mission_monitoring
+      POSTGRES_USER: mission
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:-orvitals-demo}
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mission -d mission_monitoring"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "--store_dir", "/data", "--http_port", "8222"]
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # S3 stand-in (raw telemetry archive, medical PDFs). The free edition does not keep
+  # objects across restarts; the setup puts the seeded PDFs back on every `up`.
+  object-storage:
+    image: localstack/localstack:3.8.1
+    restart: unless-stopped
+    environment:
+      SERVICES: s3
+    volumes:
+      - object-storage-data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./simulation/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+
+  # --- Mission server -----------------------------------------------------------------
+  # One-shot: migrations, ingestion key (written to the shared volume for the bridge),
+  # then the idempotent ARTEMIS-5 seed anchored on "now".
+  setup:
+    <<: *backend-image
+    command:
+      - sh
+      - -c
+      - >-
+        touch "$$SIMULATION_ENV_FILE" &&
+        bun --env-file="$$SIMULATION_ENV_FILE" run src/setup-simulation.ts &&
+        exec bun run src/seed.ts
+    environment:
+      <<: *mission-env
+      SIMULATION_ENV_FILE: /var/lib/orvitals/simulation.env
+      SEED_PIN: ${DEMO_PIN:-123456}
+      SEED_RESET: ${DEMO_SEED_RESET:-0}
+    volumes:
+      - simulation-key:/var/lib/orvitals
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      object-storage:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    <<: *backend-image
+    restart: unless-stopped
+    environment:
+      <<: *mission-env
+      PORT: "3001"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, bun, -e, "fetch('http://127.0.0.1:3001/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # --- Web app ------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      additional_contexts:
+        backend: ./backend
+      args:
+        NEXT_PUBLIC_ASTRA_WS_URL: /events
+    image: orvitals-demo/frontend:latest
+    restart: unless-stopped
+    environment:
+      ASTRA_API_URL: http://backend:3001
+      ASTRA_MISSION_ID: artemis-5
+      # Fixed key: queued writes of signed-out crew survive a restart of the app.
+      ASTRA_SESSION_SECRET: ${DEMO_SESSION_SECRET:-orvitals-demo-sync-key-change-me-for-anything-public}
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  gateway:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "${DEMO_BIND:-0.0.0.0}:${DEMO_PORT:-8080}:80"
+    volumes:
+      - ./deploy/demo/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+  # --- Simulation ---------------------------------------------------------------------
+  mqtt-bridge:
+    <<: *simulation-image
+    restart: unless-stopped
+    command: [bun, --env-file=/var/lib/orvitals/simulation.env, run, src/bridge.ts]
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+      API_URL: http://backend:3001
+    volumes:
+      - simulation-key:/var/lib/orvitals:ro
+    depends_on:
+      mqtt:
+        condition: service_started
+      backend:
+        condition: service_healthy
+
+  # Wearables of AX-01…AX-06 and the habitat sensors, in one process (simulation/README.md).
+  station-devices:
+    <<: *simulation-image
+    restart: unless-stopped
+    command: [bun, run, src/fleet.ts]
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+      MISSION_ID: artemis-5
+      CREW: AX-01,AX-02,AX-03,AX-04,AX-05,AX-06
+      ENABLE_AIRLOCK: ${DEMO_ENABLE_AIRLOCK:-false}
+      WATCH_INTERVAL_MS: ${DEMO_WATCH_INTERVAL_MS:-}
+      VEST_INTERVAL_MS: ${DEMO_VEST_INTERVAL_MS:-}
+      OXIMETER_INTERVAL_MS: ${DEMO_OXIMETER_INTERVAL_MS:-}
+      DOSIMETER_INTERVAL_MS: ${DEMO_DOSIMETER_INTERVAL_MS:-}
+      ENV_INTERVAL_MS: ${DEMO_ENV_INTERVAL_MS:-}
+    depends_on:
+      mqtt-bridge:
+        condition: service_started
+
+  monitor:
+    <<: *simulation-image
+    restart: unless-stopped
+    command: [bun, run, src/monitor.ts]
+    environment:
+      MQTT_URL: mqtt://mqtt:1883
+      MISSION_ID: artemis-5
+      MONITOR_HOST: 0.0.0.0
+      MONITOR_PORT: "3002"
+    ports:
+      - "${DEMO_BIND:-0.0.0.0}:${DEMO_MONITOR_PORT:-8081}:3002"
+    depends_on:
+      mqtt:
+        condition: service_started
+
+volumes:
+  timescaledb-data:
+  redis-data:
+  nats-data:
+  object-storage-data:
+  mqtt-data:
+  simulation-key:

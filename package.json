@@ -3,6 +3,10 @@
   "private": true,
   "scripts": {
     "simulation:start": "bun run scripts/start-simulation.ts",
-    "simulation:stop": "docker compose --profile simulation stop"
+    "simulation:stop": "docker compose --profile simulation stop",
+    "demo:up": "docker compose -f compose.demo.yml up -d --build --wait --wait-timeout 300",
+    "demo:reseed": "docker compose -f compose.demo.yml run --rm setup",
+    "demo:logs": "docker compose -f compose.demo.yml logs -f --tail 50 backend mqtt-bridge station-devices",
+    "demo:down": "docker compose -f compose.demo.yml down"
   }
 }

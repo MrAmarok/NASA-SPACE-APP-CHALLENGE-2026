@@ -1,0 +1,16 @@
+# Single entry point of the demo stack: the web app, plus the mission server's live
+# event socket and API docs on the same origin (no CORS, works from any host name).
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	@mission path /events /docs /docs/*
+	handle @mission {
+		reverse_proxy backend:3001
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

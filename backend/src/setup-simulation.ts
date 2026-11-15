@@ -6,7 +6,10 @@ import { eq } from "drizzle-orm";
 import { apiKey, user } from "./schemas";
 import { apiKeyService } from "./services/api-key";
 
-const envPath = fileURLToPath(new URL("../../.env", import.meta.url));
+// Root .env by default; the demo stack (compose.demo.yml) points it at a volume shared
+// with the MQTT bridge.
+const envPath =
+  Bun.env.SIMULATION_ENV_FILE || fileURLToPath(new URL("../../.env", import.meta.url));
 try {
   await migrate(db, {
     migrationsFolder: fileURLToPath(new URL("../drizzle-pg", import.meta.url)),
@@ -31,7 +34,7 @@ try {
     : `${content.trimEnd()}\n${line}\n`;
   await writeFile(envPath, content, { mode: 0o600 });
   await chmod(envPath, 0o600);
-  console.log("Database migrated. Valid ingestion key saved to root .env without printing its secret.");
+  console.log(`Database migrated. Valid ingestion key saved to ${Bun.env.SIMULATION_ENV_FILE ? envPath : "root .env"} without printing its secret.`);
 } finally {
   await client.end();
 }

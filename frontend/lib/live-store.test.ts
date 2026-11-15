@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { LiveStore, mergeAlerts, mergeEnvironment, mergeLatest, mergeRecent, mergeRequests, type LiveAlert } from "./live-store";
+import { LiveStore, mergeAlerts, mergeEnvironment, mergeLatest, mergeRecent, mergeRequests, resolveWsUrl, type LiveAlert } from "./live-store";
 import type { Alert, DataRequest, EnvironmentReading, LatestValue, Measurement } from "./types";
 
 const rawMeasurement = (over: Record<string, unknown> = {}) => ({
@@ -214,5 +214,16 @@ describe("store older than the props (it outlives navigations)", () => {
     const acked = alert({ acknowledgedAt: "2026-11-15T07:30:00.000Z", acknowledgedBy: "AX-01" });
     const stale = new Map<string, LiveAlert>([["a-1", { ...alert(), resolvedAt: null }]]);
     assert.equal(mergeAlerts([acked], stale)[0].acknowledgedAt, "2026-11-15T07:30:00.000Z");
+  });
+});
+
+describe("socket URL", () => {
+  test("an absolute URL is kept", () => {
+    assert.equal(resolveWsUrl("ws://localhost:3001/events", { protocol: "https:", host: "demo.example" }), "ws://localhost:3001/events");
+  });
+
+  test("a path resolves against the page origin (behind the demo gateway)", () => {
+    assert.equal(resolveWsUrl("/events", { protocol: "http:", host: "192.168.1.20:8080" }), "ws://192.168.1.20:8080/events");
+    assert.equal(resolveWsUrl("/events", { protocol: "https:", host: "demo.example" }), "wss://demo.example/events");
   });
 });
