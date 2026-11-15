@@ -1,3 +1,4 @@
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { selectedPeriod, periodDays, type PeriodSearchParams } from "@/lib/period";
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
@@ -49,6 +50,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
               ]}
             />
             {/* TODO(backend): open the manual entry form (exercise, hydration, effort) → offline outbox. */}
+            <ExportPdfButton report={{ title: "Activité et récupération", period, data: { "Activité": activity, "Hydratation du jour": hydration } }} />
             <MeasurementEntry metrics={["hydration", "body_mass"]} label="Ajouter une saisie" />
           </>
         }

@@ -1,3 +1,4 @@
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { ImportDocumentButton } from "@/components/medical/import-document";
 import { MedicalHistory } from "@/components/medical/medical-history";
@@ -14,7 +15,10 @@ export default async function MedicalHistoryPage() {
           title="Historique médical"
           subtitle="Vos examens ponctuels. Ce ne sont pas des mesures en continu."
           actions={
-            <ImportDocumentButton />
+            <>
+              <ExportPdfButton report={{ title: "Historique médical", data: { "Examens": sorted } }} />
+              <ImportDocumentButton />
+            </>
           }
         />
         <MedicalHistory records={sorted} online={sync.online} />

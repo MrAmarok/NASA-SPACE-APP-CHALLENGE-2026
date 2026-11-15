@@ -1,11 +1,10 @@
-import { ArrowRight } from "lucide-react";
+import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { EmptyCard } from "@/app/_ui/empty";
 import { Co2Card } from "@/components/environment/co2-card";
 import { LiveAirStatus, LiveMetricTiles, LiveModulesCard } from "@/components/environment/live-readings";
 import { RadiationCard } from "@/components/environment/radiation-card";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
 import { getDevices, getEnvironment, getRadiation } from "@/lib/api";
 import { PAGE_HAZARDS, PAGE_RISKS } from "@/lib/hrp";
 
@@ -21,10 +20,11 @@ export default async function EnvironmentPage() {
           title="Environnement"
           subtitle="L’air de l’habitacle et la radiation, en un coup d’œil"
           actions={
-            // TODO(route): export of the environment readings (CSV) — no backend route documented yet.
-            <Button variant="secondary" leadingIcon={<ArrowRight aria-hidden />}>
-              Exporter les relevés
-            </Button>
+            <ExportPdfButton report={{
+              title: "Environnement",
+              period: "Derniers relevés et historique CO2 sur 24 h",
+              data: { "Environnement": env, "Radiation": radiation.available ? radiation : null },
+            }} />
           }
         />
 

@@ -140,6 +140,25 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
       astronautId={me.id}
       firstname={me.firstname}
       subtitle={subtitle}
+      report={{
+        title: "Tableau de bord",
+        period,
+        data: {
+          Profil: me,
+          Mission: mission,
+          Vitals: vitals,
+          "Historique cardiaque": heartRate7d,
+          "Historique SpO2": spo2History,
+          "Historique respiratoire": respirationHistory,
+          Sommeil: { ...sleep, nights: sleep.nights.slice(-periodDays(period)) },
+          "Prévision expérimentale": forecast,
+          Questionnaires: questionnaires.history,
+          Activité: activity,
+          "Hydratation du jour": hydration,
+          Environnement: environment,
+          Radiation: radiation.available ? radiation : null,
+        },
+      }}
       todo={<LiveTodoStrip alerts={alerts} requests={requests} astronautId={me.id} serverNow={clockNow()} />}
       widgets={widgets}
       layout={dashboard.layout}
