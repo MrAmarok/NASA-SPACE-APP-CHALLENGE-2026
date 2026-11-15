@@ -518,7 +518,7 @@ export function toForecast(raw: unknown, metric: MetricKey): Forecast {
   return {
     metric,
     experimental: true,
-    method: "linear_regression",
+    method: f.method === "sleep_autoregression" ? "sleep_autoregression" : "linear_regression",
     trainingWindow: str(f.trainingWindow) ?? "",
     horizon: num(f.horizon) ?? points.length,
     generatedAt: str(f.generatedAt) ?? new Date(0).toISOString(),

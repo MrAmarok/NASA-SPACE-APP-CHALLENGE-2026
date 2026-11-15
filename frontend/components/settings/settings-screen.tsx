@@ -1,11 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { normalizeLayout, parseStoredLayout } from "@/components/dashboard/layout";
 import { applyWidgetPrefs, currentAstronaut, readCache, saveDashboardLayout } from "@/components/dashboard/persist";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
 import { queueWrite, useOutbox, type EnqueueResult } from "@/lib/outbox";
 import type { DashboardWidget, Device, ReminderRule, UserSettings, WidgetCatalogItem } from "@/lib/types";
 import { AppearanceSection } from "./appearance-section";
@@ -15,15 +14,6 @@ import { RemindersSection } from "./reminders-section";
 import { SourcesSection } from "./sources-section";
 import { WidgetsSection } from "./widgets-section";
 import { sizePresets } from "./widget-sizes";
-
-const TABS = [
-  { key: "widgets", label: "Widgets" },
-  { key: "rappels", label: "Rappels" },
-  { key: "sources", label: "Sources" },
-  { key: "confidentialite", label: "Confidentialité" },
-  { key: "apparence", label: "Apparence" },
-] as const;
-type TabKey = (typeof TABS)[number]["key"];
 
 type SaveOutcome = "synced" | "queued" | "auth" | "rejected";
 
@@ -47,8 +37,8 @@ function outcomeOf(results: EnqueueResult[]): SaveOutcome {
 }
 
 /**
- * Settings screen (client): every section is rendered as in the design; the tabs
- * select a section and bring it into view. Edits stay local until "Enregistrer", which
+ * Settings screen (client): all sections are visible on one page.
+ * Edits stay local until "Enregistrer", which
  * writes PATCH /preferences, PUT /dashboards/:id and PATCH /me/reminder-rules/:id through
  * the offline outbox (applied locally right away, synchronised when the server answers).
  */
@@ -78,12 +68,6 @@ export function SettingsScreen({
   const [saved, setSaved] = useState<Prefs>(() => initialPrefs({ catalog, layout, rules, settings }));
   const [draft, setDraft] = useState<Prefs>(saved);
   const [justSaved, setJustSaved] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabKey>("widgets");
-  const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
-  const base = useId();
-  const tabId = (k: TabKey) => `${base}-tab-${k}`;
-  const panelId = (k: TabKey) => `${base}-panel-${k}`;
-
   const changes = countChanges(saved, draft);
 
   function update(fn: (p: Prefs) => Prefs) {
@@ -160,26 +144,6 @@ export function SettingsScreen({
     setJustSaved(false);
   }
 
-  function selectTab(key: TabKey, focus = false) {
-    setActiveTab(key);
-    if (focus) tabRefs.current[key]?.focus();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(panelId(key))?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }
-
-  function onTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = TABS.length - 1;
-    const next =
-      e.key === "ArrowRight" ? (index === last ? 0 : index + 1)
-      : e.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
-      : e.key === "Home" ? 0
-      : e.key === "End" ? last
-      : null;
-    if (next == null) return;
-    e.preventDefault();
-    selectTab(TABS[next].key, true);
-  }
-
   const synced = saveOutcome === "synced" || (saveOutcome === "queued" && outbox.ready && outbox.pending === 0);
   const status =
     changes > 0
@@ -216,61 +180,30 @@ export function SettingsScreen({
         }
       />
 
-      <div role="tablist" aria-label="Sections des paramètres" className="flex gap-2 overflow-x-auto border-b border-line-subtle">
-        {TABS.map((tab, i) => {
-          const active = tab.key === activeTab;
-          return (
-            <button
-              key={tab.key}
-              ref={(el) => {
-                tabRefs.current[tab.key] = el;
-              }}
-              id={tabId(tab.key)}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={panelId(tab.key)}
-              tabIndex={active ? 0 : -1}
-              onClick={() => selectTab(tab.key)}
-              onKeyDown={(e) => onTabKeyDown(e, i)}
-              className={cn(
-                "-mb-px shrink-0 border-b-2 px-1 py-2.5 text-body-strong whitespace-nowrap transition-colors",
-                active ? "border-accent text-fg" : "border-transparent text-fg-3 hover:text-fg-2",
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
       <div className="flex flex-col items-start gap-6 xl:flex-row">
         <div className="flex w-full min-w-0 flex-1 flex-col gap-6">
           <WidgetsSection
-            id={panelId("widgets")}
-            tabId={tabId("widgets")}
+            id="settings-widgets"
             catalog={catalog}
             prefs={draft.widgets}
             onChange={(widgetId, pref) => update((p) => ({ ...p, widgets: { ...p.widgets, [widgetId]: pref } }))}
           />
           <RemindersSection
-            id={panelId("rappels")}
-            tabId={tabId("rappels")}
+            id="settings-rappels"
             rules={rules}
             active={draft.reminders}
             onChange={(ruleId, value) => update((p) => ({ ...p, reminders: { ...p.reminders, [ruleId]: value } }))}
           />
         </div>
         <div className="flex w-full flex-col gap-6 xl:w-[400px] xl:shrink-0">
-          <SourcesSection id={panelId("sources")} tabId={tabId("sources")} devices={devices} />
+          <SourcesSection id="settings-sources" devices={devices} />
           <PrivacySection
-            id={panelId("confidentialite")}
-            tabId={tabId("confidentialite")}
+            id="settings-confidentialite"
             prefs={draft.privacy}
             sessionLockMinutes={settings.privacy.sessionLockMinutes}
             onChange={(key, value) => update((p) => ({ ...p, privacy: { ...p.privacy, [key]: value } }))}
           />
-          <AppearanceSection id={panelId("apparence")} tabId={tabId("apparence")} />
+          <AppearanceSection id="settings-apparence" />
         </div>
       </div>
     </div>

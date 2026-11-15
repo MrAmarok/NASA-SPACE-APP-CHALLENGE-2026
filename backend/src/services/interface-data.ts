@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, SQL } from "drizzle-orm";
 import { db } from "../db";
 import { astronaut, telemetryEvent, user } from "../schemas";
+import { sleepForecast } from "./sleep-forecast";
 import {
   bucketSamples,
   DAY_MS,
@@ -887,7 +888,7 @@ export class InterfaceData {
     const generation = stored
       .filter((row) => text(record(row.properties).generatedAt) === latestGeneration)
       .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
-    if (latestGeneration && generation.length) {
+    if (metric !== "sleep_duration" && latestGeneration && generation.length) {
       const properties = record(generation[0].properties);
       return {
         metric,
@@ -918,14 +919,20 @@ export class InterfaceData {
             inArray(telemetryEvent.name, MEASUREMENT_NAMES),
             eq(telemetryEvent.metric, metric),
             lte(telemetryEvent.occurredAt, now),
+            gte(telemetryEvent.occurredAt, new Date(now.getTime() - 160 * DAY_MS)),
+            sql`coalesce(${telemetryEvent.properties}->>'quality', 'valid') = 'valid'`,
           ),
         )
         .orderBy(desc(telemetryEvent.occurredAt))
-        .limit(14)
+        .limit(metric === "sleep_duration" ? 160 : 14)
     )
       .filter((row) => row.value !== null && qualityOf(row) === "valid")
       .reverse()
       .map((row) => ({ at: row.occurredAt.getTime(), value: row.value! }));
+    if (metric === "sleep_duration") {
+      const trained = sleepForecast(observations, steps);
+      if (trained) return { metric, experimental: true as const, generatedAt: now.toISOString(), ...trained };
+    }
     const gaps = observations.slice(1).map((item, i) => item.at - observations[i].at).sort((a, b) => a - b);
     const step = gaps.length ? gaps[Math.floor(gaps.length / 2)] : DAY_MS;
     return {
@@ -935,7 +942,7 @@ export class InterfaceData {
       trainingWindow: `${observations.length} observations`,
       horizon: steps,
       generatedAt: now.toISOString(),
-      points: linearForecast(observations, steps, step),
+      points: linearForecast(observations.slice(-14), steps, step),
     };
   }
 

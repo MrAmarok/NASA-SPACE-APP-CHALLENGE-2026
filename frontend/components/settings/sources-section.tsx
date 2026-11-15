@@ -22,14 +22,13 @@ function deviceSubline(d: Device): string {
 }
 
 /** Data sources (devices) with their connection state. Read-only. */
-export function SourcesSection({ id, tabId, devices }: { id: string; tabId: string; devices: Device[] }) {
+export function SourcesSection({ id, devices }: { id: string; devices: Device[] }) {
   const hardware = devices.filter((d) => d.kind !== "manual");
   const allSimulated = hardware.length > 0 && hardware.every((d) => d.simulated);
 
   return (
     <SettingsSection
       id={id}
-      tabId={tabId}
       title="Sources de données"
       description={allSimulated ? "Les appareils de cette démo sont simulés." : undefined}
     >

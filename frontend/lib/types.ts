@@ -237,7 +237,7 @@ export type ForecastPoint = { at: string; value: number; lower: number; upper: n
 export type Forecast = {
   metric: MetricKey;
   experimental: true;
-  method: "linear_regression";
+  method: "linear_regression" | "sleep_autoregression";
   trainingWindow: string;
   horizon: number;
   generatedAt: string;

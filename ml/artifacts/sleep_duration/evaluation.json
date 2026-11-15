@@ -1,0 +1,625 @@
+{
+  "generatedAt": "2026-11-15T08:49:54.442Z",
+  "source": "five-month synthetic seed scenario",
+  "unit": "min",
+  "results": [
+    {
+      "crew": "AX-01",
+      "method": "sleep_autoregression",
+      "trainingWindow": "153 nights",
+      "horizon": 3,
+      "points": [
+        {
+          "at": "2026-11-15T23:43:00.000Z",
+          "value": 331.9,
+          "lower": 309.9,
+          "upper": 354
+        },
+        {
+          "at": "2026-11-16T23:43:00.000Z",
+          "value": 333.9,
+          "lower": 303.8,
+          "upper": 363.9
+        },
+        {
+          "at": "2026-11-17T23:43:00.000Z",
+          "value": 326.7,
+          "lower": 294.2,
+          "upper": 359.3
+        }
+      ],
+      "evaluation": [
+        {
+          "horizon": 1,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 10.277896773082148
+            },
+            {
+              "model": "ridge100",
+              "mae": 12.431426272613697
+            },
+            {
+              "model": "mean7",
+              "mae": 12.968944099378877
+            },
+            {
+              "model": "mean28",
+              "mae": 14.341614906832296
+            }
+          ],
+          "testSamples": 23,
+          "testMaeMinutes": 20.119680404408495,
+          "testCoverage": 0.7391304347826086
+        },
+        {
+          "horizon": 2,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 12.921311635606651
+            },
+            {
+              "model": "ridge100",
+              "mae": 13.002818105221495
+            },
+            {
+              "model": "mean7",
+              "mae": 13.038961038961036
+            },
+            {
+              "model": "mean28",
+              "mae": 14.55681818181818
+            }
+          ],
+          "testSamples": 22,
+          "testMaeMinutes": 28.78029294304807,
+          "testCoverage": 0.7727272727272727
+        },
+        {
+          "horizon": 3,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 11.760001929178914
+            },
+            {
+              "model": "ridge100",
+              "mae": 12.805162349220014
+            },
+            {
+              "model": "mean7",
+              "mae": 13.054421768707487
+            },
+            {
+              "model": "mean28",
+              "mae": 14.552721088435376
+            }
+          ],
+          "testSamples": 21,
+          "testMaeMinutes": 32.86718771307332,
+          "testCoverage": 0.7619047619047619
+        }
+      ]
+    },
+    {
+      "crew": "AX-02",
+      "method": "sleep_autoregression",
+      "trainingWindow": "153 nights",
+      "horizon": 3,
+      "points": [
+        {
+          "at": "2026-11-15T23:53:00.000Z",
+          "value": 423.5,
+          "lower": 403.4,
+          "upper": 443.6
+        },
+        {
+          "at": "2026-11-16T23:53:00.000Z",
+          "value": 426.7,
+          "lower": 400.3,
+          "upper": 453.1
+        },
+        {
+          "at": "2026-11-17T23:53:00.000Z",
+          "value": 427.9,
+          "lower": 401.8,
+          "upper": 454
+        }
+      ],
+      "evaluation": [
+        {
+          "horizon": 1,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 10.420965933041948
+            },
+            {
+              "model": "ridge100",
+              "mae": 12.46032904366216
+            },
+            {
+              "model": "mean7",
+              "mae": 12.732919254658384
+            },
+            {
+              "model": "mean28",
+              "mae": 13.14285714285714
+            }
+          ],
+          "testSamples": 23,
+          "testMaeMinutes": 10.465222928313072,
+          "testCoverage": 0.8260869565217391
+        },
+        {
+          "horizon": 2,
+          "model": "mean7",
+          "candidates": [
+            {
+              "model": "mean7",
+              "mae": 13.435064935064934
+            },
+            {
+              "model": "ridge10",
+              "mae": 13.468003249139633
+            },
+            {
+              "model": "mean28",
+              "mae": 13.527597402597404
+            },
+            {
+              "model": "ridge100",
+              "mae": 13.626907279558479
+            }
+          ],
+          "testSamples": 22,
+          "testMaeMinutes": 11.824675324675326,
+          "testCoverage": 0.8636363636363636
+        },
+        {
+          "horizon": 3,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 13.791612963960606
+            },
+            {
+              "model": "mean28",
+              "mae": 13.887755102040817
+            },
+            {
+              "model": "mean7",
+              "mae": 14.61224489795918
+            },
+            {
+              "model": "ridge100",
+              "mae": 14.83255845277102
+            }
+          ],
+          "testSamples": 21,
+          "testMaeMinutes": 13.398053165555966,
+          "testCoverage": 0.8571428571428571
+        }
+      ]
+    },
+    {
+      "crew": "AX-03",
+      "method": "sleep_autoregression",
+      "trainingWindow": "153 nights",
+      "horizon": 3,
+      "points": [
+        {
+          "at": "2026-11-15T23:28:00.000Z",
+          "value": 378.9,
+          "lower": 358.6,
+          "upper": 399.3
+        },
+        {
+          "at": "2026-11-16T23:28:00.000Z",
+          "value": 381.7,
+          "lower": 355.6,
+          "upper": 407.9
+        },
+        {
+          "at": "2026-11-17T23:28:00.000Z",
+          "value": 384.9,
+          "lower": 361.9,
+          "upper": 407.9
+        }
+      ],
+      "evaluation": [
+        {
+          "horizon": 1,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 11.172479210471913
+            },
+            {
+              "model": "ridge100",
+              "mae": 13.093586293738491
+            },
+            {
+              "model": "mean7",
+              "mae": 13.540372670807452
+            },
+            {
+              "model": "mean28",
+              "mae": 14.423913043478256
+            }
+          ],
+          "testSamples": 23,
+          "testMaeMinutes": 8.865788456280223,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 2,
+          "model": "mean7",
+          "candidates": [
+            {
+              "model": "mean7",
+              "mae": 14.915584415584412
+            },
+            {
+              "model": "ridge100",
+              "mae": 15.026778706855623
+            },
+            {
+              "model": "ridge10",
+              "mae": 15.090750347594705
+            },
+            {
+              "model": "mean28",
+              "mae": 15.12987012987013
+            }
+          ],
+          "testSamples": 22,
+          "testMaeMinutes": 10.71428571428572,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 3,
+          "model": "mean28",
+          "candidates": [
+            {
+              "model": "mean28",
+              "mae": 15.362244897959183
+            },
+            {
+              "model": "ridge10",
+              "mae": 16.86616011768055
+            },
+            {
+              "model": "mean7",
+              "mae": 16.97959183673469
+            },
+            {
+              "model": "ridge100",
+              "mae": 17.241289475989458
+            }
+          ],
+          "testSamples": 21,
+          "testMaeMinutes": 10.202380952380949,
+          "testCoverage": 0.9047619047619048
+        }
+      ]
+    },
+    {
+      "crew": "AX-04",
+      "method": "sleep_autoregression",
+      "trainingWindow": "153 nights",
+      "horizon": 3,
+      "points": [
+        {
+          "at": "2026-11-15T23:48:00.000Z",
+          "value": 413.7,
+          "lower": 383.9,
+          "upper": 443.5
+        },
+        {
+          "at": "2026-11-16T23:48:00.000Z",
+          "value": 415.5,
+          "lower": 381.9,
+          "upper": 449
+        },
+        {
+          "at": "2026-11-17T23:48:00.000Z",
+          "value": 418.8,
+          "lower": 381,
+          "upper": 456.7
+        }
+      ],
+      "evaluation": [
+        {
+          "horizon": 1,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 9.644554229362269
+            },
+            {
+              "model": "ridge100",
+              "mae": 11.82053244027803
+            },
+            {
+              "model": "mean7",
+              "mae": 12.366459627329196
+            },
+            {
+              "model": "mean28",
+              "mae": 14.731366459627324
+            }
+          ],
+          "testSamples": 23,
+          "testMaeMinutes": 8.453818168186137,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 2,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 12.76142533376797
+            },
+            {
+              "model": "ridge100",
+              "mae": 12.997097817307303
+            },
+            {
+              "model": "mean7",
+              "mae": 13.038961038961036
+            },
+            {
+              "model": "mean28",
+              "mae": 15.237012987012985
+            }
+          ],
+          "testSamples": 22,
+          "testMaeMinutes": 9.265886037139712,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 3,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 12.560246675543148
+            },
+            {
+              "model": "ridge100",
+              "mae": 13.416953796420106
+            },
+            {
+              "model": "mean7",
+              "mae": 13.49659863945578
+            },
+            {
+              "model": "mean28",
+              "mae": 15.552721088435376
+            }
+          ],
+          "testSamples": 21,
+          "testMaeMinutes": 9.265132813277045,
+          "testCoverage": 1
+        }
+      ]
+    },
+    {
+      "crew": "AX-05",
+      "method": "sleep_autoregression",
+      "trainingWindow": "153 nights",
+      "horizon": 3,
+      "points": [
+        {
+          "at": "2026-11-15T23:38:00.000Z",
+          "value": 388.9,
+          "lower": 357.1,
+          "upper": 420.7
+        },
+        {
+          "at": "2026-11-16T23:38:00.000Z",
+          "value": 390.9,
+          "lower": 354.1,
+          "upper": 427.7
+        },
+        {
+          "at": "2026-11-17T23:38:00.000Z",
+          "value": 394.4,
+          "lower": 353.2,
+          "upper": 435.7
+        }
+      ],
+      "evaluation": [
+        {
+          "horizon": 1,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 8.890688502205844
+            },
+            {
+              "model": "ridge100",
+              "mae": 10.895483470627022
+            },
+            {
+              "model": "mean7",
+              "mae": 11.30434782608695
+            },
+            {
+              "model": "mean28",
+              "mae": 11.984472049689442
+            }
+          ],
+          "testSamples": 23,
+          "testMaeMinutes": 8.07798941957065,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 2,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 11.128935848722842
+            },
+            {
+              "model": "ridge100",
+              "mae": 11.473894582613582
+            },
+            {
+              "model": "mean7",
+              "mae": 11.487012987012982
+            },
+            {
+              "model": "mean28",
+              "mae": 12.217532467532463
+            }
+          ],
+          "testSamples": 22,
+          "testMaeMinutes": 9.12062622804754,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 3,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 10.804409314627177
+            },
+            {
+              "model": "ridge100",
+              "mae": 11.587658146758864
+            },
+            {
+              "model": "mean7",
+              "mae": 11.65986394557823
+            },
+            {
+              "model": "mean28",
+              "mae": 12.307823129251698
+            }
+          ],
+          "testSamples": 21,
+          "testMaeMinutes": 9.769222969108828,
+          "testCoverage": 1
+        }
+      ]
+    },
+    {
+      "crew": "AX-06",
+      "method": "sleep_autoregression",
+      "trainingWindow": "153 nights",
+      "horizon": 3,
+      "points": [
+        {
+          "at": "2026-11-16T00:03:00.000Z",
+          "value": 438.1,
+          "lower": 409.8,
+          "upper": 466.5
+        },
+        {
+          "at": "2026-11-17T00:03:00.000Z",
+          "value": 437,
+          "lower": 400.6,
+          "upper": 473.5
+        },
+        {
+          "at": "2026-11-18T00:03:00.000Z",
+          "value": 437,
+          "lower": 400.4,
+          "upper": 473.7
+        }
+      ],
+      "evaluation": [
+        {
+          "horizon": 1,
+          "model": "ridge10",
+          "candidates": [
+            {
+              "model": "ridge10",
+              "mae": 10.087003194511977
+            },
+            {
+              "model": "mean28",
+              "mae": 12.108695652173912
+            },
+            {
+              "model": "ridge100",
+              "mae": 12.134953386518815
+            },
+            {
+              "model": "mean7",
+              "mae": 12.40993788819876
+            }
+          ],
+          "testSamples": 23,
+          "testMaeMinutes": 8.832756261647969,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 2,
+          "model": "mean28",
+          "candidates": [
+            {
+              "model": "mean28",
+              "mae": 12.620129870129874
+            },
+            {
+              "model": "ridge10",
+              "mae": 12.862410129364816
+            },
+            {
+              "model": "mean7",
+              "mae": 12.993506493506493
+            },
+            {
+              "model": "ridge100",
+              "mae": 13.298901473334677
+            }
+          ],
+          "testSamples": 22,
+          "testMaeMinutes": 10.956168831168823,
+          "testCoverage": 1
+        },
+        {
+          "horizon": 3,
+          "model": "mean28",
+          "candidates": [
+            {
+              "model": "mean28",
+              "mae": 12.60714285714286
+            },
+            {
+              "model": "mean7",
+              "mae": 13.748299319727886
+            },
+            {
+              "model": "ridge10",
+              "mae": 14.087750856978923
+            },
+            {
+              "model": "ridge100",
+              "mae": 14.251905311120161
+            }
+          ],
+          "testSamples": 21,
+          "testMaeMinutes": 10.828231292517005,
+          "testCoverage": 1
+        }
+      ]
+    }
+  ]
+}
