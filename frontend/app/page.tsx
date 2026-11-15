@@ -22,7 +22,8 @@ const INTRO = (
  */
 export default function CrewSelectionPage() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <div aria-hidden className="page-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px]" />
       <Suspense fallback={<AppHeaderBones />}>
         <AppHeader />
       </Suspense>
@@ -30,7 +31,7 @@ export default function CrewSelectionPage() {
         <Suspense fallback={<CrewSkeleton />}>
           <CrewSection />
         </Suspense>
-        <div className="flex flex-col gap-4 px-10 pb-10 pt-8">
+        <div className="flex flex-col gap-4 px-10 pb-10 pt-6">
           <Suspense fallback={<StationSkeleton />}>
             <StationSection />
           </Suspense>
@@ -64,7 +65,7 @@ async function CrewSection() {
     <CrewCarousel total={crew.length} intro={INTRO}>
       {crew.map((member) => (
         // Last profile used on this station (remembered after logout).
-        <CrewCard key={member.astronaut.id} member={member} highlighted={member.astronaut.id === lastProfile} />
+        <CrewCard key={member.astronaut.id} member={member} lastUsed={member.astronaut.id === lastProfile} />
       ))}
     </CrewCarousel>
   );
@@ -96,7 +97,7 @@ async function StationSection() {
 function CrewSkeleton() {
   return (
     <div role="status" aria-label="Loading crew">
-      <div className="flex items-end justify-between gap-6 px-10 pb-8 pt-10">
+      <div className="flex items-end justify-between gap-6 px-10 pb-6 pt-10">
         {INTRO}
         <div aria-hidden className="flex shrink-0 animate-pulse items-center gap-4">
           <Bone className="h-4 w-16" />
@@ -104,7 +105,7 @@ function CrewSkeleton() {
           <Bone className="size-10 rounded-full" />
         </div>
       </div>
-      <div className="flex gap-6 overflow-hidden px-10">
+      <div className="flex gap-6 overflow-hidden px-10 pb-6 pt-2">
         {Array.from({ length: 4 }, (_, i) => (
           <CardBones key={i} className="w-[300px] shrink-0 gap-5">
             <Bone className="size-[72px] rounded-full" />
