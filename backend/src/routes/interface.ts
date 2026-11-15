@@ -37,6 +37,19 @@ const parsePeriod = (period?: string, from?: string, to?: string) => {
   return { from: new Date(end.getTime() - duration), to: end };
 };
 
+/**
+ * A negative hydration volume is a correction ("I logged too much"). It may not take the
+ * total of its UTC day below 0 mL; returns the refusal reason, or null when the entry is fine.
+ */
+const hydrationCorrectionError = async (userId: string, volumeMl: number, at: string) => {
+  if (!(volumeMl < 0)) return null;
+  const day = utcDayKey(new Date(at));
+  const { totalMl } = await interfaceData.hydrationDay(userId, day, { goalMl: HYDRATION_GOAL_ML, nextRequestAt: null });
+  return totalMl + volumeMl < 0
+    ? `A correction of ${volumeMl} mL would take the ${day} total (${totalMl} mL) below 0 mL`
+    : null;
+};
+
 const insertMeasurement = async (
   userId: string,
   body: {
@@ -364,6 +377,11 @@ export const interfaceRoutes = new Elysia()
         set.status = 401;
         return authError;
       }
+      const correctionError = await hydrationCorrectionError(user.getUuid(), body.volumeMl, body.at);
+      if (correctionError) {
+        set.status = 400;
+        return { error: correctionError };
+      }
       const measurement = await insertMeasurement(user.getUuid(), {
         clientId: body.clientId,
         metric: "hydration",
@@ -380,7 +398,8 @@ export const interfaceRoutes = new Elysia()
     {
       body: t.Object({
         clientId: t.String({ minLength: 1 }),
-        volumeMl: t.Number({ minimum: 0 }),
+        // Negative = a correction of what was logged (see hydrationCorrectionError).
+        volumeMl: t.Number({ minimum: -5000, maximum: 5000 }),
         drink: t.Optional(t.String()),
         at: t.String(),
         requestId: t.Optional(t.String()),
@@ -588,6 +607,11 @@ export const interfaceRoutes = new Elysia()
               at: string;
               requestId?: string;
             };
+            const correctionError = await hydrationCorrectionError(user.getUuid(), payload.volumeMl, payload.at);
+            if (correctionError) {
+              rejected.push({ clientId: operation.clientId, reason: correctionError });
+              continue;
+            }
             const measurement = await insertMeasurement(user.getUuid(), {
               clientId: operation.clientId,
               metric: "hydration",

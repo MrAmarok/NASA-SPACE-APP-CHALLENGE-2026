@@ -116,11 +116,39 @@ describe("buildScenario", () => {
   });
 
   test("hydration today totals 1.2 L, dose reaches 18.4 mGy", () => {
-    const hydration = of("AX-01", "measurement", "hydration");
+    const todayFrom = scenarioClock(now).at("2026-11-14T00:00:00Z").getTime();
+    const hydration = of("AX-01", "measurement", "hydration").filter(
+      (row) => new Date(row.occurredAt!).getTime() >= todayFrom,
+    );
     expect(hydration.reduce((sum, row) => sum + (row.value ?? 0), 0)).toBe(1200);
     const dose = of("AX-01", "measurement", "radiation_dose_cumulative");
     expect(dose).toHaveLength(42);
     expect(Math.max(...dose.map((row) => row.value ?? 0))).toBe(18.4);
+  });
+
+  test("body mass and hydration histories cover the past days for the Activity charts", () => {
+    const clock = scenarioClock(now);
+    const todayFrom = clock.at("2026-11-14T00:00:00Z").getTime();
+    const dayOf = (row: { occurredAt?: Date | null }) =>
+      Math.floor((new Date(row.occurredAt!).getTime() - clock.at("2026-10-03T00:00:00Z").getTime()) / DAY_MS);
+    for (const { code } of CREW) {
+      const mass = of(code, "measurement", "body_mass");
+      // Most days have a weigh-in, several of them twice; none is in the future.
+      expect(new Set(mass.map(dayOf)).size).toBeGreaterThanOrEqual(35);
+      expect(mass.length).toBeGreaterThan(new Set(mass.map(dayOf)).size + 20);
+      expect(mass.every((row) => new Date(row.occurredAt!).getTime() <= clock.now.getTime())).toBe(true);
+
+      const past = of(code, "measurement", "hydration").filter((row) => new Date(row.occurredAt!).getTime() < todayFrom);
+      const totals = new Map<number, number>();
+      for (const row of past) totals.set(dayOf(row), (totals.get(dayOf(row)) ?? 0) + (row.value ?? 0));
+      expect(totals.size).toBe(42);
+      const mean = [...totals.values()].reduce((a, b) => a + b, 0) / totals.size;
+      expect(mean).toBeGreaterThan(2000);
+      expect(mean).toBeLessThan(3000);
+      // Real spread around the 2.5 L goal: some days under it, some over.
+      expect([...totals.values()].some((ml) => ml < 2500)).toBe(true);
+      expect([...totals.values()].some((ml) => ml >= 2500)).toBe(true);
+    }
   });
 
   test("other crew members have latest vitals, status and devices", () => {
