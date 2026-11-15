@@ -1,0 +1,57 @@
+/**
+ * Scales of the large vital trend chart: round Y ticks, day / hour labels at their points.
+ * Run with `bun test components/vitals/trend-scale.test.ts` (node:test API).
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { indexX, niceScale, thinTicks, timeTicks } from "./trend-scale";
+
+test("round Y ticks with air around the data and the usual range", () => {
+  // Heart rate 60–84 with a usual range 62–78: was 57 · 72 · 87.
+  const hr = niceScale(60, 84);
+  assert.deepEqual(hr.ticks, [50, 60, 70, 80, 90]);
+  assert.deepEqual(hr.domain, [50, 90]);
+  // SpO₂ 97–99: whole percents.
+  assert.deepEqual(niceScale(97, 99).ticks, [96, 97, 98, 99, 100]);
+  // Blood pressure 117–120 mmHg: 1 mmHg steps.
+  assert.deepEqual(niceScale(117, 120).ticks, [116, 117, 118, 119, 120, 121]);
+  // Breathing rate 12–16 /min.
+  const br = niceScale(12, 16);
+  assert.ok(br.domain[0] < 12 && br.domain[1] > 16);
+  assert.ok(br.ticks.length >= 3 && br.ticks.length <= 9);
+  // A flat series still gets a usable scale.
+  const flat = niceScale(70, 70);
+  assert.ok(flat.domain[0] < 70 && flat.domain[1] > 70);
+});
+
+const hourly = (from: string, hours: number) =>
+  Array.from({ length: hours }, (_, i) => ({ at: new Date(Date.parse(from) + i * 3_600_000).toISOString() }));
+
+test("7 days: one label per day, at that day's first point — no day skipped", () => {
+  const points = hourly("2026-11-08T12:00:00Z", 7 * 24);
+  const ticks = timeTicks(points, "7d");
+  assert.deepEqual(
+    ticks.map((t) => t.at.slice(0, 10)),
+    ["2026-11-08", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15"],
+  );
+  assert.equal(ticks[1].index, 12, "Nov 9 starts at the 13th hourly point");
+  assert.equal(indexX(ticks[1].index, points.length), (12 / (points.length - 1)) * 100);
+});
+
+test("a partial first day gives way to the full day right after it", () => {
+  // 2 points on Nov 8, then whole days: "Nov 8" would touch "Nov 9".
+  const points = hourly("2026-11-08T22:00:00Z", 2 + 7 * 24);
+  const ticks = thinTicks(timeTicks(points, "7d"), points.length);
+  assert.equal(ticks[0].at.slice(0, 10), "2026-11-09");
+  assert.equal(ticks.length, 7);
+});
+
+test("30 days: Mondays only; 24 h: every 3 hours", () => {
+  const month = Array.from({ length: 30 }, (_, i) => ({ at: new Date(Date.parse("2026-10-17T00:00:00Z") + i * 86_400_000).toISOString() }));
+  const mondays = timeTicks(month, "30d");
+  assert.ok(mondays.length >= 4 && mondays.every((t) => new Date(t.at).getUTCDay() === 1));
+
+  const day = hourly("2026-11-14T12:00:00Z", 24);
+  const hours = timeTicks(day, "24h").map((t) => t.at.slice(11, 13));
+  assert.deepEqual(hours, ["12", "15", "18", "21", "00", "03", "06", "09"]);
+});
