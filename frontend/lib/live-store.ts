@@ -24,6 +24,15 @@ import type { Alert, DataRequest, EnvironmentReading, LatestValue, Measurement, 
 
 export const WS_URL = process.env.NEXT_PUBLIC_ASTRA_WS_URL || "ws://localhost:3001/events";
 
+/**
+ * Absolute socket URL. A path (e.g. "/events", when a gateway serves the app and the
+ * mission server on one origin) resolves against the page: ws: for http, wss: for https.
+ */
+export function resolveWsUrl(url: string, page: { protocol: string; host: string }): string {
+  if (!url.startsWith("/")) return url;
+  return `${page.protocol === "https:" ? "wss:" : "ws:"}//${page.host}${url}`;
+}
+
 const MAX_RECONNECT_MS = 60_000;
 /** Measurements kept for the "Latest readings" lists. */
 const RECENT_LIMIT = 50;
@@ -228,7 +237,7 @@ export function connectLive(
   function connect() {
     if (stopped) return;
     try {
-      socket = new WebSocket(url);
+      socket = new WebSocket(resolveWsUrl(url, window.location));
     } catch {
       scheduleReconnect();
       return;

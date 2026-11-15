@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, Field, inputClasses } from "@/components/ui/dialog";
+import { newClientId } from "@/lib/client-api";
 
 type Member = { id: string; name: string };
 
@@ -36,7 +37,7 @@ export function MedicalFollowUp({ riskName, crew }: { riskName: string; crew: Me
           title: `Follow-up · ${riskName}`,
           summary: summary.trim(),
           sourceLabel: "Entry · onboard doctor",
-          clientId: crypto.randomUUID(),
+          clientId: newClientId(),
         }),
       });
       if (!response.ok) throw new Error("Follow-up could not be saved. A doctor account and an online connection are required.");
