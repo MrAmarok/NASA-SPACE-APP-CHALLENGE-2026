@@ -48,6 +48,25 @@ export function pickNights<T>(rows: T[], describe: (row: T) => NightCandidate, c
 }
 
 /**
+ * `pickNights` for rows of several users: one row per (user, night), every night kept unless
+ * `count` limits each user to their last nights. Rows without a user are left out.
+ */
+export function pickNightsByUser<T>(
+  rows: T[],
+  userOf: (row: T) => string | null,
+  describe: (row: T) => NightCandidate,
+  count = Number.MAX_SAFE_INTEGER,
+): T[] {
+  const byUser = new Map<string, T[]>();
+  for (const row of rows) {
+    const user = userOf(row);
+    if (!user) continue;
+    byUser.set(user, [...(byUser.get(user) ?? []), row]);
+  }
+  return [...byUser.values()].flatMap((list) => pickNights(list, describe, count));
+}
+
+/**
  * Bed / wake-up times sent with a manual sleep entry: both or none, valid ISO dates, the
  * wake-up strictly after bedtime and the night shorter than 24 h. Returns an error message,
  * or null when acceptable.

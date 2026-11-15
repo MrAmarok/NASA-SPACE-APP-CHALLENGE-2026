@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { nightKey, pickNights, sleepWindowError, type NightCandidate } from "./sleep-nights";
+import { nightKey, pickNights, pickNightsByUser, sleepWindowError, type NightCandidate } from "./sleep-nights";
 
 type Row = NightCandidate & { id: string };
 const row = (id: string, wakeAt: string, manual: boolean, createdAt: string): Row => ({
@@ -43,6 +43,23 @@ test("returns the last `count` distinct nights, oldest first", () => {
   // Two entries for the last night still count as one night.
   rows.push(row("n9-manual", "2026-11-15T07:30:00Z", true, "2026-11-16T00:00:00Z"));
   expect(pick(rows, 3)).toEqual(["n7", "n8", "n9-manual"]);
+});
+
+test("several users: one row per user and night, each user keeps all their nights", () => {
+  type UserRow = Row & { user: string | null };
+  const at = (r: Row, user: string | null): UserRow => ({ ...r, user });
+  const rows = [
+    at(row("a-watch-15", "2026-11-15T06:40:00Z", false, "2026-11-15T07:00:00Z"), "a"),
+    at(row("a-manual-15", "2026-11-15T07:00:00Z", true, "2026-11-15T09:00:00Z"), "a"),
+    at(row("a-watch-14", "2026-11-14T06:50:00Z", false, "2026-11-14T07:00:00Z"), "a"),
+    // Same night for another astronaut: not merged with "a".
+    at(row("b-watch-15", "2026-11-15T05:00:00Z", false, "2026-11-15T05:10:00Z"), "b"),
+    at(row("orphan", "2026-11-15T05:00:00Z", true, "2026-11-15T05:10:00Z"), null),
+  ];
+  const kept = pickNightsByUser(rows, (r) => r.user, (r) => r).map((r) => r.id);
+  expect(kept.sort()).toEqual(["a-manual-15", "a-watch-14", "b-watch-15"]);
+  // A count limits each user to their last nights.
+  expect(pickNightsByUser(rows, (r) => r.user, (r) => r, 1).map((r) => r.id).sort()).toEqual(["a-manual-15", "b-watch-15"]);
 });
 
 test("bed / wake-up times: both or none, ISO, wake-up after bedtime, under 24 h", () => {
