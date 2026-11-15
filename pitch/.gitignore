@@ -5,3 +5,6 @@ dist
 .vite-inspect
 .remote-assets
 components.d.ts
+public/demo/*.mp4
+dist-demo
+orvitals-presentation.pdf

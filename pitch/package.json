@@ -5,9 +5,15 @@
   "scripts": {
     "build": "slidev build",
     "dev": "slidev --open",
-    "export": "slidev export"
+    "export": "slidev export",
+    "dev:demo": "slidev presentation.md --open",
+    "build:demo": "slidev build presentation.md --out dist-demo",
+    "export:demo": "slidev export presentation.md --output orvitals-presentation.pdf",
+    "video:copy": "mkdir -p public/demo && cp ../video/out/orvitals-demo.mp4 public/demo/orvitals-demo.mp4"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "@slidev/cli": "^53.1.0",
     "@slidev/theme-default": "latest",
     "@slidev/theme-seriph": "latest",

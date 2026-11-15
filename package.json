@@ -2,6 +2,10 @@
   "name": "nasa-mission-monitoring",
   "private": true,
   "scripts": {
+    "backend": "bun scripts/dev.ts backend",
+    "frontend": "bun scripts/dev.ts frontend",
+    "video": "bun scripts/dev.ts video",
+    "slidev": "bun scripts/dev.ts slidev",
     "simulation:start": "bun run scripts/start-simulation.ts",
     "simulation:stop": "docker compose --profile simulation stop",
     "demo:up": "docker compose -f compose.demo.yml up -d --build --wait --wait-timeout 300",

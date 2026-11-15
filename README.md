@@ -32,6 +32,16 @@ station fleet. Open [localhost:8080](http://localhost:8080), and see
 [docs/demo-deployment.md](docs/demo-deployment.md). The demo stack runs next to the dev
 stack without sharing its ports or data.
 
+To work on one part, run it from the repository root. Each command installs that part's
+dependencies first, and extra arguments go to the underlying tool.
+
+| Command                | Starts                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `bun backend [--seed]` | Infrastructure in Docker, migrations and ingestion key, then the API on port 3001 in watch mode (`--seed` refreshes the ARTEMIS-5 scenario first) |
+| `bun frontend`         | The Next.js app on [localhost:3000](http://localhost:3000), reading the API on port 3001                     |
+| `bun video`            | The 30-second product video, see [video/README.md](video/README.md)                                         |
+| `bun slidev [deck.md]` | The live presentation deck (`presentation.md`), or `bun slidev slides.md` for the pitch                     |
+
 The steps below are an alternative for running the backend directly on the host.
 
 1. From the repository root, create the environment file and start the infrastructure. Keep an existing `.env` if you already have one.
