@@ -71,26 +71,37 @@ export function pruneJar(jar: SyncJar, now = Date.now()): SyncJar {
   return out;
 }
 
-export function sealJar(jar: SyncJar): string {
+/** AES-256-GCM, base64url(iv | tag | ciphertext) of the JSON value. */
+export function sealValue(value: unknown): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);
-  const data = Buffer.concat([cipher.update(JSON.stringify(jar), "utf8"), cipher.final()]);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url");
 }
 
-/** Never throws: a missing, tampered or undecryptable cookie is an empty jar. */
-export function openJar(raw: string | undefined, now = Date.now()): SyncJar {
-  if (!raw) return {};
+/** The sealed JSON object, or null when missing, tampered or not decryptable (never throws). */
+export function openValue(raw: string | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
   try {
     const buf = Buffer.from(raw, "base64url");
     const decipher = createDecipheriv("aes-256-gcm", key(), buf.subarray(0, 12));
     decipher.setAuthTag(buf.subarray(12, 28));
     const json = Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
     const value: unknown = JSON.parse(json);
-    return value && typeof value === "object" && !Array.isArray(value) ? pruneJar(value as SyncJar, now) : {};
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
-    return {};
+    return null;
   }
+}
+
+export function sealJar(jar: SyncJar): string {
+  return sealValue(jar);
+}
+
+/** Never throws: a missing, tampered or undecryptable cookie is an empty jar. */
+export function openJar(raw: string | undefined, now = Date.now()): SyncJar {
+  const value = openValue(raw);
+  return value ? pruneJar(value as SyncJar, now) : {};
 }
 
 /** Entry for an outbox owner: an astronaut code, or a backend user id (older entries). */

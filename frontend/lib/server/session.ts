@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { OFFLINE_SESSION, PROFILE_COOKIE, SESSION_COOKIE, SYNC_COOKIE } from "./cookies";
+import { CREW_PINS_COOKIE, OFFLINE_SESSION, PROFILE_COOKIE, SESSION_COOKIE, SYNC_COOKIE } from "./cookies";
+import { openVerifiers, PIN_VERIFIERS_MAX_AGE_S, sealVerifiers, type PinVerifiers } from "./crew-pins";
 import { decodeProfile, encodeProfile, type SessionProfile } from "./profile-cookie";
 import { openJar, pruneJar, sealJar, SYNC_COOKIE_MAX_AGE_S, type SyncJar } from "./sync-jar";
 
@@ -51,6 +52,22 @@ export async function writeSession(session: { token: string; expiresAt: Date } |
 /** Drops the session (the profile cookie stays: "last profile used on this station"). */
 export async function clearSession() {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+/** PIN verifiers of the astronauts who signed in online on this station (lib/server/crew-pins.ts). */
+export async function readPinVerifiers(): Promise<PinVerifiers> {
+  return openVerifiers((await cookies()).get(CREW_PINS_COOKIE)?.value);
+}
+
+/** Server Actions / Route Handlers only. */
+export async function writePinVerifiers(verifiers: PinVerifiers) {
+  (await cookies()).set(CREW_PINS_COOKIE, sealVerifiers(verifiers), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: await isHttps(),
+    path: "/",
+    maxAge: PIN_VERIFIERS_MAX_AGE_S,
+  });
 }
 
 /** Device sync credentials (lib/server/sync-jar.ts), expired entries dropped. */

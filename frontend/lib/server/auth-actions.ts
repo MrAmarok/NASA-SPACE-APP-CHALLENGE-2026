@@ -5,8 +5,18 @@ import { astronauts as demoAstronauts } from "../mock/core";
 import { API_URL, OFFLINE_LOGIN, TIMEOUTS } from "./config";
 import { apiRequest, BackendUnreachableError, isUnauthorized } from "./http";
 import type { ApiLoginResponse } from "./mappers";
+import { clearFailures, hashPin, lockedUntil, recordFailure, verifyPin } from "./crew-pins";
 import type { SessionProfile } from "./profile-cookie";
-import { clearSession, readProfile, readSession, readSyncJar, writeSession, writeSyncJar } from "./session";
+import {
+  clearSession,
+  readPinVerifiers,
+  readProfile,
+  readSession,
+  readSyncJar,
+  writePinVerifiers,
+  writeSession,
+  writeSyncJar,
+} from "./session";
 import { crewLogin, revokeToken, SYNC_PIN_TTL_MS, SYNC_TOKEN_TTL_MS, type SyncJar } from "./sync-jar";
 
 /**
@@ -51,6 +61,21 @@ async function stashPreviousSession(jar: SyncJar, nextCode: string): Promise<boo
   return true;
 }
 
+/** Online sign-in accepted: this station can now check `profile.code`'s PIN offline. */
+async function rememberPin(profile: SessionProfile, pin: string) {
+  const verifiers = await readPinVerifiers();
+  verifiers[profile.code] = {
+    ...hashPin(pin),
+    at: Date.now(),
+    firstname: profile.firstname,
+    lastname: profile.lastname,
+    role: profile.role,
+    missionId: profile.missionId,
+    userId: profile.userId,
+  };
+  await writePinVerifiers(verifiers);
+}
+
 /** Removes `code` from the jar; its kept token is revoked unless it is `except` (the live session). */
 function dropFromJar(jar: SyncJar, code: string, except?: string): boolean {
   const entry = jar[code];
@@ -81,21 +106,39 @@ export async function loginWithPin(previous: LoginState, formData: FormData): Pr
     if (!(error instanceof BackendUnreachableError)) {
       return fail("Connexion impossible pour le moment. Réessayez dans un instant.");
     }
-    // Mission server unreachable: optional offline demo session (mock data only).
+    // Mission server unreachable: offline session, writes queued until it answers again.
+    if (!OFFLINE_LOGIN) return fail("Le serveur de mission ne répond pas : connexion impossible pour le moment.");
+    const verifier = (await readPinVerifiers())[astronautId];
     const demo = demoAstronauts.find((a) => a.id === astronautId);
-    if (!OFFLINE_LOGIN || !demo) {
-      return fail("Le serveur de mission ne répond pas : connexion impossible pour le moment.");
+    if (!verifier && !demo) {
+      return fail("Le serveur de mission ne répond pas : une première connexion en ligne est nécessaire sur ce poste.");
     }
-    // The PIN could not be checked: keep it (encrypted, httpOnly) so the writes made meanwhile
-    // can be sent — and the session made real — once POST /auth/crew-login accepts it.
+    if (lockedUntil(astronautId)) return fail("Trop d’essais hors ligne. Réessayez dans quelques minutes.");
+    // Known on this station: the PIN must match its last online sign-in.
+    if (verifier && !verifyPin(pin, verifier)) {
+      recordFailure(astronautId);
+      return fail("Code incorrect. Vérifiez vos 6 chiffres et réessayez.");
+    }
+    clearFailures(astronautId);
+    // Keep the PIN (encrypted, httpOnly): POST /auth/crew-login checks it once the server
+    // answers, then the writes made meanwhile are sent and the session becomes a real one.
     const jar = await readSyncJar();
-    await stashPreviousSession(jar, demo.id);
+    await stashPreviousSession(jar, astronautId);
     const now = Date.now();
-    jar[demo.id] = { ...jar[demo.id], pin, pinExp: now + SYNC_PIN_TTL_MS, updatedAt: now };
+    jar[astronautId] = { ...jar[astronautId], pin, pinExp: now + SYNC_PIN_TTL_MS, userId: verifier?.userId ?? null, updatedAt: now };
     await writeSyncJar(jar);
     await writeSession(
       { offline: true },
-      { code: demo.id, role: demo.role, missionId: demo.missionId, userId: null, firstname: demo.firstname, lastname: demo.lastname },
+      verifier
+        ? {
+            code: astronautId,
+            role: verifier.role,
+            missionId: verifier.missionId,
+            userId: verifier.userId,
+            firstname: verifier.firstname,
+            lastname: verifier.lastname,
+          }
+        : { code: astronautId, role: demo!.role, missionId: demo!.missionId, userId: null, firstname: demo!.firstname, lastname: demo!.lastname },
     );
     redirect("/dashboard");
   }
@@ -111,6 +154,7 @@ export async function loginWithPin(previous: LoginState, formData: FormData): Pr
   jarChanged = dropFromJar(jar, profile.code, login.token) || jarChanged;
   if (jarChanged) await writeSyncJar(jar);
   await writeSession({ token: login.token, expiresAt }, profile);
+  await rememberPin(profile, pin);
   redirect("/dashboard");
 }
 
@@ -147,25 +191,30 @@ export async function logout(options?: { keepSync?: boolean }): Promise<void> {
   redirect("/");
 }
 
-export type ResumeResult = { status: "none" | "resumed" | "invalid" | "offline" };
+/**
+ * `none`: not an offline session (nothing to do) · `resumed`: now a real session ·
+ * `offline`: server still unreachable · `invalid`: PIN refused · `expired`: offline session
+ * with nothing to check it with. The last two must sign in again (EXPIRED_URL).
+ */
+export type ResumeResult = { status: "none" | "resumed" | "invalid" | "offline" | "expired" };
 
 /**
  * Offline login + mission server back: checks the kept PIN (or uses the token the BFF already
  * got with it) and turns the session into a real one, without asking the astronaut to sign in
- * again. A wrong PIN is forgotten (`invalid`): the next personal screen asks for a sign-in.
+ * again. A wrong PIN is forgotten (`invalid`).
  */
 export async function resumeSession(): Promise<ResumeResult> {
   const [session, profile] = await Promise.all([readSession(), readProfile()]);
   if (session.kind !== "offline" || !profile?.code) return { status: "none" };
   const jar = await readSyncJar();
   const entry = jar[profile.code];
-  if (!entry) return { status: "none" };
+  if (!entry) return { status: "expired" };
 
   let token = entry.token;
   let expiresAt = entry.tokenExp ?? Date.now() + SYNC_TOKEN_TTL_MS;
   let next = { ...profile, userId: entry.userId ?? profile.userId };
   if (!token) {
-    if (!entry.pin) return { status: "none" };
+    if (!entry.pin) return { status: "expired" };
     const result = await crewLogin(API_URL, profile.code, entry.pin, TIMEOUTS.auth);
     if (result.status === "unreachable") return { status: "offline" };
     if (result.status === "invalid") {
@@ -176,6 +225,7 @@ export async function resumeSession(): Promise<ResumeResult> {
     token = result.token;
     expiresAt = result.expiresAt;
     next = profileFromLogin(result.astronaut as Partial<ApiLoginResponse["astronaut"]>, profile.code, profile);
+    await rememberPin(next, entry.pin);
   }
 
   await writeSession({ token, expiresAt: new Date(expiresAt) }, next);

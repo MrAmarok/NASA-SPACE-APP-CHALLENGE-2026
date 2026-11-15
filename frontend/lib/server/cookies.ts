@@ -21,6 +21,12 @@ export const OFFLINE_SESSION = "offline";
  */
 export const SYNC_COOKIE = "astra_sync";
 
+/**
+ * httpOnly, encrypted cookie with a PIN verifier per astronaut who signed in online on this
+ * station (lib/server/crew-pins.ts): what an offline sign-in is checked against.
+ */
+export const CREW_PINS_COOKIE = "astra_crew_pins";
+
 /** Request header set by the outbox: the astronaut code a queued write belongs to (BFF picks the credential). */
 export const OWNER_HEADER = "x-astra-owner";
 
