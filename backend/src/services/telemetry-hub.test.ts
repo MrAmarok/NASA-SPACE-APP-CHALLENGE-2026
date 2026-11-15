@@ -7,8 +7,8 @@ const socket = () => {
 };
 
 describe("matchesSubscription", () => {
-  const elena = { missionId: "luna-7", astronautIds: ["AX-01", "user-elena"] };
-  const habitat = { missionId: "luna-7", astronautIds: [] };
+  const elena = { missionId: "artemis-5", astronautIds: ["AX-01", "user-elena"] };
+  const habitat = { missionId: "artemis-5", astronautIds: [] };
 
   test("unfiltered sockets receive everything", () => {
     expect(matchesSubscription(null, elena)).toBe(true);
@@ -16,40 +16,40 @@ describe("matchesSubscription", () => {
   });
 
   test("mission filter drops other missions", () => {
-    expect(matchesSubscription({ missionId: "luna-7" }, elena)).toBe(true);
-    expect(matchesSubscription({ missionId: "luna-7" }, habitat)).toBe(true);
+    expect(matchesSubscription({ missionId: "artemis-5" }, elena)).toBe(true);
+    expect(matchesSubscription({ missionId: "artemis-5" }, habitat)).toBe(true);
     expect(matchesSubscription({ missionId: "demo-mission" }, elena)).toBe(false);
   });
 
   test("astronaut filter keeps own and mission-wide events", () => {
-    const sub = { missionId: "luna-7", astronautId: "AX-01" };
+    const sub = { missionId: "artemis-5", astronautId: "AX-01" };
     expect(matchesSubscription(sub, elena)).toBe(true);
     expect(matchesSubscription({ astronautId: "user-elena" }, elena)).toBe(true);
     expect(matchesSubscription(sub, habitat)).toBe(true);
-    expect(matchesSubscription(sub, { missionId: "luna-7", astronautIds: ["AX-02"] })).toBe(false);
+    expect(matchesSubscription(sub, { missionId: "artemis-5", astronautIds: ["AX-02"] })).toBe(false);
   });
 
   test("unscoped events only reach unfiltered sockets", () => {
-    expect(matchesSubscription({ missionId: "luna-7" }, {})).toBe(false);
+    expect(matchesSubscription({ missionId: "artemis-5" }, {})).toBe(false);
     expect(matchesSubscription(null, {})).toBe(true);
   });
 
   test("an astronaut event without mission passes a mission filter", () => {
-    expect(matchesSubscription({ missionId: "luna-7" }, { astronautIds: ["AX-01"] })).toBe(true);
+    expect(matchesSubscription({ missionId: "artemis-5" }, { astronautIds: ["AX-01"] })).toBe(true);
   });
 });
 
 describe("scopeOfEvent", () => {
   test("reads top-level domain event fields", () => {
     expect(
-      scopeOfEvent({ type: "alert.updated", missionId: "luna-7", astronautId: "AX-03", alert: {} }),
-    ).toEqual({ missionId: "luna-7", astronautIds: ["AX-03"] });
+      scopeOfEvent({ type: "alert.updated", missionId: "artemis-5", astronautId: "AX-03", alert: {} }),
+    ).toEqual({ missionId: "artemis-5", astronautIds: ["AX-03"] });
   });
 
   test("reads nested telemetry fields", () => {
     expect(
-      scopeOfEvent({ type: "telemetry", telemetry: { missionId: "luna-7", userId: "u1" } }),
-    ).toEqual({ missionId: "luna-7", astronautIds: ["u1"] });
+      scopeOfEvent({ type: "telemetry", telemetry: { missionId: "artemis-5", userId: "u1" } }),
+    ).toEqual({ missionId: "artemis-5", astronautIds: ["u1"] });
   });
 });
 
@@ -60,16 +60,16 @@ describe("TelemetryHub", () => {
     const ax01 = socket();
     const ax02 = socket();
     hub.subscribe(all);
-    hub.subscribe(ax01, { missionId: "luna-7", astronautId: "AX-01" });
+    hub.subscribe(ax01, { missionId: "artemis-5", astronautId: "AX-01" });
     hub.subscribe(ax02);
-    hub.setSubscription(ax02, { missionId: "luna-7", astronautId: "AX-02" });
+    hub.setSubscription(ax02, { missionId: "artemis-5", astronautId: "AX-02" });
 
     const delivered = hub.publish(
       "measurement.created",
       { measurement: { metric: "heart_rate" } },
-      { missionId: "luna-7", astronautIds: ["AX-01", "u1"] },
+      { missionId: "artemis-5", astronautIds: ["AX-01", "u1"] },
     );
-    hub.publish("environment.reading", { reading: { metric: "co2" } }, { missionId: "luna-7" });
+    hub.publish("environment.reading", { reading: { metric: "co2" } }, { missionId: "artemis-5" });
 
     expect(delivered).toBe(2);
     expect(all.received.map((event) => event.type)).toEqual([

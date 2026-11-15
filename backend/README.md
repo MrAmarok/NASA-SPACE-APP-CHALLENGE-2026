@@ -10,7 +10,7 @@ to follow delivery, and `bun run simulation:stop` to stop the stack.
 ```bash
 bun install
 bun run db:migrate
-bun run db:seed   # LUNA-7 demo crew AX-01…AX-06, PIN 123456 (idempotent)
+bun run db:seed   # ARTEMIS-5 demo crew AX-01…AX-06, PIN 123456 (idempotent)
 bun run dev
 ```
 

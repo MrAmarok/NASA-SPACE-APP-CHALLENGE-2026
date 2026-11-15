@@ -17,7 +17,7 @@ test("monitor observes retained status, telemetry, invalid payloads and device s
   const publisher = await connectAsync(mqttUrl);
   const watch = wearables("AX-01")[0];
   const habitat = fleetCatalogue().find((device) => device.id === "ENV-HAB-1")!;
-  const topic = "missions/luna-7/devices/watch-01";
+  const topic = "missions/artemis-5/devices/watch-01";
   await publisher.publishAsync(`${topic}/status`, "online", {
     qos: 1,
     retain: true,
@@ -47,19 +47,19 @@ test("monitor observes retained status, telemetry, invalid payloads and device s
     await publisher.publishAsync(
       `${topic}/telemetry`,
       JSON.stringify(
-        reading(watch, "luna-7", { metric: "heart_rate", unit: "bpm", value: 74 }, 7),
+        reading(watch, "artemis-5", { metric: "heart_rate", unit: "bpm", value: 74 }, 7),
       ),
       { qos: 1 },
     );
     const state = await until((s) => s.received === 1);
-    expect(state.missionId).toBe("luna-7");
+    expect(state.missionId).toBe("artemis-5");
     expect(state.crew["AX-03"]).toBe("Amara Okafor");
     expect(state.events[0].data.sequence).toBe(7);
     expect(state.devices["watch-01"].latest.metric).toBe("heart_rate");
     expect(state.devices["watch-01"].metrics.heart_rate.value).toBe(74);
-    for (const data of createSimulator(habitat).next("luna-7"))
+    for (const data of createSimulator(habitat).next("artemis-5"))
       await publisher.publishAsync(
-        "missions/luna-7/devices/ENV-HAB-1/telemetry",
+        "missions/artemis-5/devices/ENV-HAB-1/telemetry",
         JSON.stringify(data),
         { qos: 1 },
       );

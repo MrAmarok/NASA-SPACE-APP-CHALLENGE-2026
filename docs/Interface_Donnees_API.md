@@ -43,7 +43,7 @@ Légende du statut des routes :
 
 | Donnée affichée | Exemple maquette | Route |
 |---|---|---|
-| Nom de la mission, jour de mission, horloge de mission | « MISSION LUNA-7 », « T+042j 13:22:07 », « Jour 42 » | 🆕 `GET /missions/:missionId`. L'horloge est calculée côté front 💻 à partir de `startedAt`. |
+| Nom de la mission, jour de mission, horloge de mission | « MISSION ARTEMIS-5 », « T+042j 13:22:07 », « Jour 42 » | 🆕 `GET /missions/:missionId`. L'horloge est calculée côté front 💻 à partir de `startedAt`. |
 | État de connexion au serveur de mission | « Serveur mission hors ligne · réseau local actif » | 💻 détecté côté front (échec de `GET /health`). |
 | Données en attente de synchro | « 12 données en file d'attente » | 💻 nombre d'entrées dans l'outbox Dexie |
 | Dernière synchro | « Dernière synchro 13:41 UTC » | 💻 enregistrée par le front après un `POST /sync/push` réussi |
@@ -282,7 +282,7 @@ L'existant n'envoie que `ready` et `telemetry`. À ajouter :
 
 ```jsonc
 // client → serveur, après connexion
-{ "type": "subscribe", "missionId": "luna-7", "astronautId": "AX-01" }
+{ "type": "subscribe", "missionId": "artemis-5", "astronautId": "AX-01" }
 
 // serveur → client
 { "type": "measurement.created", "measurement": Measurement }

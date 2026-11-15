@@ -5,9 +5,9 @@ import { telemetryHub } from "../services/telemetry-hub";
 describe("parseClientMessage", () => {
   test("accepts a mission + astronaut subscription", () => {
     expect(
-      parseClientMessage(JSON.stringify({ type: "subscribe", missionId: "luna-7", astronautId: "AX-01" })),
+      parseClientMessage(JSON.stringify({ type: "subscribe", missionId: "artemis-5", astronautId: "AX-01" })),
     ).toEqual({
-      message: { type: "subscribe", subscription: { missionId: "luna-7", astronautId: "AX-01" } },
+      message: { type: "subscribe", subscription: { missionId: "artemis-5", astronautId: "AX-01" } },
     });
   });
 
@@ -18,9 +18,9 @@ describe("parseClientMessage", () => {
   });
 
   test("decodes binary frames", () => {
-    const raw = new TextEncoder().encode(JSON.stringify({ type: "subscribe", missionId: "luna-7" }));
+    const raw = new TextEncoder().encode(JSON.stringify({ type: "subscribe", missionId: "artemis-5" }));
     expect(parseClientMessage(raw)).toEqual({
-      message: { type: "subscribe", subscription: { missionId: "luna-7" } },
+      message: { type: "subscribe", subscription: { missionId: "artemis-5" } },
     });
   });
 
@@ -40,10 +40,10 @@ describe("eventSocketHandlers", () => {
     const ws = { send: (data: string) => received.push(JSON.parse(data)) };
     eventSocketHandlers.open(ws);
     eventSocketHandlers.message(ws, JSON.stringify({ type: "subscribe", astronautId: "AX-01" }));
-    telemetryHub.publish("measurement.created", {}, { missionId: "luna-7", astronautIds: ["AX-02"] });
-    telemetryHub.publish("measurement.created", {}, { missionId: "luna-7", astronautIds: ["AX-01"] });
+    telemetryHub.publish("measurement.created", {}, { missionId: "artemis-5", astronautIds: ["AX-02"] });
+    telemetryHub.publish("measurement.created", {}, { missionId: "artemis-5", astronautIds: ["AX-01"] });
     eventSocketHandlers.close(ws);
-    telemetryHub.publish("measurement.created", {}, { missionId: "luna-7", astronautIds: ["AX-01"] });
+    telemetryHub.publish("measurement.created", {}, { missionId: "artemis-5", astronautIds: ["AX-01"] });
     expect(received.map((event) => event.type)).toEqual(["ready", "subscribed", "measurement.created"]);
     expect(received[1]).toEqual({ type: "subscribed", missionId: null, astronautId: "AX-01" });
   });

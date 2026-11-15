@@ -31,7 +31,7 @@ test("one fleet process and a standalone device publish through MQTT; the bridge
   const observer = await connectAsync(mqttUrl);
   const statuses = new Map<string, string>();
   observer.on("message", (topic, payload) => statuses.set(topic.split("/")[3], payload.toString()));
-  await observer.subscribeAsync("missions/luna-7/devices/+/status");
+  await observer.subscribeAsync("missions/artemis-5/devices/+/status");
   const waitFor = async (condition: () => boolean, what: string) => {
     const deadline = Date.now() + 15000;
     while (!condition()) {
@@ -71,7 +71,7 @@ test("one fleet process and a standalone device publish through MQTT; the bridge
     expect(fleetIds.every((id) => statuses.get(id) === "online")).toBe(true);
 
     for (const data of received) {
-      expect(data.missionId).toBe("luna-7");
+      expect(data.missionId).toBe("artemis-5");
       if (/^(watch|vest|oxi|DP)-/.test(data.device)) {
         expect(data.path).toBe("/health-observations");
         expect(data).toMatchObject({ source: "simulated_device", synthetic: true, quality: "valid" });
