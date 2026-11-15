@@ -45,7 +45,7 @@ What `scripts/start-simulation.ts` does, in order:
 2. installs the backend dependencies;
 3. applies the migrations and creates the ingestion key (`simulation:setup`, which writes it
    to `.env`);
-4. loads the ARTEMIS-5 demo scenario (`db:seed`): crew AX-01 to AX-06, PIN `123456`;
+4. loads the ARTEMIS-5 demo scenario (`db:seed`): crew AX-01 to AX-05, PIN `123456`;
 5. starts the **backend in a container** on http://localhost:3001, the MQTT bridge and the
    simulated sensors (`station-devices`).
 

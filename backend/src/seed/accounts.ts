@@ -1,15 +1,15 @@
 /**
- * Crew accounts for the ARTEMIS-5 scenario: user, credential, astronaut profile
- * (code, role, PIN, badge), preferences and the personal gridstack dashboard.
- * Every step is an upsert keyed on the crew email / astronaut code.
+ * Crew accounts for the ARTEMIS-5 scenario: user, credential, astronaut profile (code,
+ * role, PIN, badge), preferences and the personal gridstack dashboard. Every step is an
+ * upsert keyed on the crew email / astronaut code.
  */
-import { and, eq, ne, or } from "drizzle-orm";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { db } from "../db";
 import { AuthUser } from "../models/auth-user";
-import { Dashboard, DashboardLayoutItem, DashboardWidget } from "../models/dashboard";
+import { Dashboard, DashboardLayoutItem } from "../models/dashboard";
 import { UserPreference } from "../models/user-preference";
-import { astronaut, user, userCredential } from "../schemas";
-import { CrewSeed, MISSION_ID } from "./scenario";
+import { astronaut, user, userCredential, userSession } from "../schemas";
+import { CrewSeed, DASHBOARDS, MISSION_ID, PREFERENCES, RETIRED_CODES } from "./crew";
 
 const randomPassword = () => `${crypto.randomUUID()}${crypto.randomUUID()}`;
 
@@ -74,40 +74,27 @@ export async function upsertCrewMember(
   return { userId, created };
 }
 
-/** Elena's saved layout (frontend/lib/mock/settings.ts `defaultLayout`, docs §6.1). */
-const DEFAULT_LAYOUT: DashboardLayoutItem[] = [
-  { id: "heart-rate", x: 0, y: 0, width: 3, height: 2, visible: true, period: "7d" },
-  { id: "spo2", x: 3, y: 0, width: 3, height: 2, visible: true, period: "7d" },
-  { id: "sleep", x: 6, y: 0, width: 6, height: 4, visible: true, period: "7d" },
-  { id: "blood-pressure", x: 0, y: 2, width: 3, height: 2, visible: true, period: "7d" },
-  { id: "activity", x: 3, y: 2, width: 3, height: 2, visible: true, period: "7d" },
-  { id: "mood", x: 0, y: 4, width: 3, height: 2, visible: true, period: "7d" },
-  { id: "habitat", x: 3, y: 4, width: 3, height: 2, visible: true, period: "7d" },
-  { id: "forecast-sleep", x: 6, y: 4, width: 6, height: 2, visible: true, period: "7d" },
-];
+/**
+ * Former demo accounts (AX-06): the astronaut profile is removed, so the account leaves
+ * the mission crew and can no longer sign in with a PIN or a badge; its sessions end.
+ * Returns the codes that were retired.
+ */
+export async function retireCrewMembers(): Promise<string[]> {
+  const rows = await db
+    .select({ userId: astronaut.userId, code: astronaut.code })
+    .from(astronaut)
+    .where(inArray(astronaut.code, RETIRED_CODES));
+  if (!rows.length) return [];
+  const userIds = rows.map((row) => row.userId);
+  await db.delete(userSession).where(inArray(userSession.userId, userIds));
+  await db.delete(astronaut).where(inArray(astronaut.userId, userIds));
+  return rows.map((row) => row.code);
+}
 
-const DEFAULT_WIDGETS: DashboardWidget[] = [
-  { id: "heart-rate", type: "metric", query: { metric: "heart_rate" } },
-  { id: "spo2", type: "metric", query: { metric: "spo2" } },
-  { id: "sleep", type: "sleep", query: { nights: 14 } },
-  { id: "blood-pressure", type: "metric", query: { metric: "blood_pressure" } },
-  { id: "activity", type: "exercise", query: { days: 14 } },
-  { id: "mood", type: "questionnaire", query: { limit: 1 } },
-  { id: "habitat", type: "environment", query: { missionId: MISSION_ID, module: "habitat" } },
-  { id: "forecast-sleep", type: "forecast", query: { metric: "sleep_duration", horizon: 3 } },
-];
-
-/** frontend/lib/mock/settings.ts `userSettings` + daily goals. */
-const DEFAULT_SETTINGS = {
-  defaultPeriod: "7d",
-  privacy: {
-    questionnaireVisibility: "me_and_medical_team",
-    shareReadinessWithCommand: true,
-    offlineRetentionDays: 30,
-    sessionLockMinutes: 5,
-  },
-  goals: { exercise_duration: 60, hydration: 2500 },
-};
+/** Layout saved by the earlier seed for every crew member (before the per-role boards). */
+const LEGACY_LAYOUT_IDS = ["heart-rate", "spo2", "sleep", "blood-pressure", "activity", "mood", "habitat", "forecast-sleep"];
+const isLegacyLayout = (layout: DashboardLayoutItem[]) =>
+  layout.length === LEGACY_LAYOUT_IDS.length && layout.every((item, index) => item.id === LEGACY_LAYOUT_IDS[index]);
 
 const objectOr = (value: unknown) =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -115,39 +102,54 @@ const objectOr = (value: unknown) =>
     : {};
 
 /**
- * Personal dashboard (created once, never overwritten) and preferences
- * (defaults filled in, user choices kept).
+ * Personal dashboard and preferences. The dashboard is created once and then kept, unless
+ * it still has the earlier seed's shared layout or `reset` is set; preferences get the
+ * astronaut's defaults filled in and the user's own choices kept (all replaced with `reset`).
  */
-export async function seedPreferences(userId: string, firstname: string) {
-  const name = `${firstname} — personal`;
-  // Dashboards seeded before the English migration were named "<firstname> — personnel".
-  const names = [name, `${firstname} — personnel`];
+export async function seedPreferences(userId: string, code: string, options: { reset: boolean }) {
+  const seed = DASHBOARDS[code];
+  const firstname = seed.name.split(" — ")[0];
+  // Dashboards of earlier seeds were named "<firstname> — personal" (or "— personnel").
+  const names = [seed.name, `${firstname} — personnel`];
   const dashboards = await Dashboard.findForUser(userId);
-  const dashboard =
-    dashboards.find((item) => names.includes(item.toJSON().name)) ??
-    (await new Dashboard({
-      userId,
-      name,
-      layout: DEFAULT_LAYOUT,
-      widgets: DEFAULT_WIDGETS,
-    }).store());
+  const existing = dashboards.find((item) => names.includes(item.toJSON().name));
+  let dashboardId: string;
+  if (!existing) {
+    dashboardId = (await new Dashboard({ userId, name: seed.name, layout: seed.layout, widgets: seed.widgets }).store()).getId();
+  } else {
+    const current = existing.toJSON();
+    dashboardId = current.id;
+    if (options.reset || isLegacyLayout(current.layout)) {
+      await new Dashboard({
+        id: current.id,
+        userId,
+        name: seed.name,
+        layout: seed.layout,
+        widgets: seed.widgets,
+        version: current.version + 1,
+      }).store();
+    }
+  }
 
+  const defaults = PREFERENCES[code];
   const current = (await UserPreference.forUser(userId)).toJSON();
-  const settings = current.settings;
+  const stored = options.reset ? {} : current.settings;
   const keepDefault =
+    !options.reset &&
     current.defaultDashboardId &&
     dashboards.some((item) => item.getId() === current.defaultDashboardId);
   await new UserPreference({
     userId,
-    theme: current.theme,
-    timezone: current.timezone,
-    defaultDashboardId: keepDefault ? current.defaultDashboardId : dashboard.getId(),
+    theme: options.reset || current.theme === "system" ? defaults.theme : current.theme,
+    timezone: options.reset ? "UTC" : current.timezone,
+    defaultDashboardId: keepDefault ? current.defaultDashboardId : dashboardId,
     settings: {
-      ...DEFAULT_SETTINGS,
-      ...settings,
-      privacy: { ...DEFAULT_SETTINGS.privacy, ...objectOr(settings.privacy) },
-      goals: { ...DEFAULT_SETTINGS.goals, ...objectOr(settings.goals) },
+      ...defaults.settings,
+      ...stored,
+      sleepSchedule: { ...defaults.settings.sleepSchedule, ...objectOr(stored.sleepSchedule) },
+      privacy: { ...defaults.settings.privacy, ...objectOr(stored.privacy) },
+      goals: { ...defaults.settings.goals, ...objectOr(stored.goals) },
     },
   }).store();
-  return dashboard.getId();
+  return dashboardId;
 }

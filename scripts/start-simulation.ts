@@ -27,7 +27,7 @@ try {
   ], root, true);
   await run([process.execPath, "install", "--frozen-lockfile"], `${root}/backend`);
   await run([process.execPath, "run", "simulation:setup"], `${root}/backend`);
-  // Idempotent ARTEMIS-5 demo scenario (crew AX-01…AX-06, PIN 123456 by default):
+  // Idempotent ARTEMIS-5 demo scenario (crew AX-01…AX-05, PIN 123456 by default):
   // re-anchors the seeded history on "now" and keeps entries made through the API.
   await run([process.execPath, "run", "db:seed"], `${root}/backend`);
   await run(["docker", "compose", "--profile", "simulation", "up", "-d", "--wait", "--wait-timeout", "180"]);

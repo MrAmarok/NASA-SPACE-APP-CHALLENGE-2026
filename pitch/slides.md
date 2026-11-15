@@ -95,11 +95,11 @@ title: From a sensor to a shared mission record
 <Reveal :delay="0.95"><span class="connector">→</span></Reveal>
 <Reveal :delay="1.05"><div class="node"><span>04</span><strong>Crew dashboard</strong><p>Read history and<br>personal context</p></div></Reveal>
 </div>
-<Reveal :delay="1.25"><p class="takeaway">Artemis V demo scenario · Six crew members · Synthetic sensor data</p></Reveal>
+<Reveal :delay="1.25"><p class="takeaway">Artemis V demo scenario · Five crew members · Synthetic sensor data</p></Reveal>
 <p class="footnote">Telemetry uses NATS JetStream, time-series storage, caching, raw archives, and WebSocket events. Health observations follow a separate API route.</p>
 
 <!--
-The simulation creates wearable readings for six crew members and cabin readings for the habitat. The bridge routes health observations and telemetry to their respective endpoints. The telemetry worker persists readings and broadcasts events. The frontend reads mission and personal data through its server-side API layer.
+The simulation creates wearable readings for five crew members and cabin readings for the habitat. The bridge routes health observations and telemetry to their respective endpoints. The telemetry worker persists readings and broadcasts events. The frontend reads mission and personal data through its server-side API layer.
 -->
 
 ---

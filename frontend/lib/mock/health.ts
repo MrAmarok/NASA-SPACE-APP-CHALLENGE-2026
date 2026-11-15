@@ -297,8 +297,8 @@ export const hydrationToday: HydrationDay = {
 
 /*
  * Body mass and hydration histories (Activity & Recovery charts) from mission day 1
- * (2026-10-03) to today (2026-11-14). Same generator as the backend seed
- * (backend/src/seed/scenario.ts BODY_MASS / hydrationHistory) — keep both in sync.
+ * (2026-10-03) to today (2026-11-14), for the offline demo. Deterministic; the backend
+ * seed (backend/src/seed/story.ts) follows the same pattern over its 4-month mission.
  */
 const HISTORY_FIRST_DAY = "2026-10-03";
 const HISTORY_DAYS = 43;
