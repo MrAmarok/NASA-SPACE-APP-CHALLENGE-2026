@@ -2,6 +2,8 @@ import { selectedPeriod, periodDays, type PeriodSearchParams } from "@/lib/perio
 import { ArrowRight, ClipboardList, Lock, Moon } from "lucide-react";
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
+import { WhyWeTrack } from "@/components/hrp/why-we-track";
+import { PAGE_RISKS } from "@/lib/hrp";
 import { CategoryHeader } from "@/components/category/category-header";
 import { dayMoment, plural, provenanceLine, shortSource } from "@/components/category/format";
 import { MetricCard, type StatusInfo } from "@/components/category/metric-card";
@@ -43,9 +45,10 @@ function lastNightStatus(night: SleepNight | undefined, referenceMin: number, ra
 }
 
 export default async function SleepPage({ searchParams }: { searchParams: PeriodSearchParams }) {
-  const period = selectedPeriod((await searchParams).period, ["24h", "7d", "14d"] as const, "14d");
+  const period = selectedPeriod((await searchParams).period, ["24h", "7d", "14d", "30d"] as const, "14d");
   const [sleep, forecast, questionnaires, alerts, requests] = await Promise.all([
-    getSleep(periodDays(period)),
+    // The 24 h view still charts the current week; the other periods chart their own nights.
+    getSleep(Math.max(7, periodDays(period))),
     getSleepForecast(),
     getQuestionnaires(),
     getMyAlerts(),
@@ -78,6 +81,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
                 { value: "24h", label: "24 h" },
                 { value: "7d", label: "7 jours" },
                 { value: "14d", label: "14 jours" },
+                { value: "30d", label: "30 jours" },
               ]}
             />
             <ButtonLink href="/questionnaire" trailingIcon={<ArrowRight aria-hidden />}>
@@ -149,6 +153,8 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
           Aucun questionnaire pour le moment.
         </EmptyCard>
       )}
+
+      <WhyWeTrack riskIds={PAGE_RISKS.sleep} />
 
       <p className="flex items-center gap-2 text-caption text-fg-3">
         <Lock className="size-3.5 shrink-0" aria-hidden />

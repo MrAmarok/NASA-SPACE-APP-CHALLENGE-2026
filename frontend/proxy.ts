@@ -33,6 +33,7 @@ export const config = {
     "/sommeil/:path*",
     "/activite/:path*",
     "/environnement/:path*",
+    "/risques/:path*",
     "/historique/:path*",
     "/parametres/:path*",
     "/questionnaire/:path*",

@@ -1,5 +1,5 @@
 import { PeriodStats } from "./period-stats";
-import { pointsForPeriod } from "@/lib/period";
+import { periodDays, pointsForPeriod } from "@/lib/period";
 import type { SeriesPoint } from "@/lib/types";
 import type { ReactNode } from "react";
 import { LineChart, Sparkline } from "@/components/charts/charts";
@@ -18,12 +18,13 @@ import type {
   getSleepForecast,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDayMonth, formatDuration, formatDurationLong, formatNumber, formatTime, relativeTime } from "@/lib/format";
+import { formatDuration, formatDurationLong, formatNumber, formatTime, relativeTime } from "@/lib/format";
 import type { DataOrigin, LatestValue, MetricKey, WidgetId } from "@/lib/types";
 import { formatWhen } from "./format";
 import { openRequests, progressLabel, requestLabel, requestTiming } from "./requests";
 import { WidgetCard, WidgetContext, WidgetMore, WidgetValue } from "./widget-card";
 import { WIDGET_META } from "./widget-meta";
+import { SleepTrend } from "@/components/sleep/sleep-trend";
 
 /*
  * Bodies of the 13 catalog widgets, rendered on the server and handed to the client grid
@@ -172,10 +173,12 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
 
 /* ---------- Sleep & mind ---------- */
 
-function SleepWidget({ sleep, period }: { sleep: DashboardWidgetData["sleep"]; period: string }) {
+function SleepWidget({ sleep, period, days }: { sleep: DashboardWidgetData["sleep"]; period: string; days: number }) {
   const ref = sleep.stats.referenceMin;
-  const week = sleep.nights;
-  const last = week.at(-1);
+  const low = sleep.reference?.low ?? 0;
+  // The chart always shows at least the current week; the statistics cover the selected period only.
+  const inPeriod = sleep.nights.slice(-days);
+  const last = sleep.nights.at(-1);
   const lastMin = last?.durationMin ?? null;
   const below = lastMin != null && lastMin < ref;
   let streak = 0;
@@ -184,14 +187,6 @@ function SleepWidget({ sleep, period }: { sleep: DashboardWidgetData["sleep"]; p
     if (d == null || d >= ref) break;
     streak++;
   }
-  const averages = week.map((night, i) => {
-    const values = week.slice(Math.max(0, i - 6), i + 1)
-      .map((item) => item.durationMin)
-      .filter((value): value is number => value != null);
-    return { value: night.durationMin == null || !values.length
-      ? null : values.reduce((sum, value) => sum + value, 0) / values.length };
-  });
-  const levels = [ref, ...averages.flatMap((point) => point.value == null ? [] : [point.value])];
   return (
     <WidgetCard
       icon={WIDGET_META.sleep.icon}
@@ -213,26 +208,30 @@ function SleepWidget({ sleep, period }: { sleep: DashboardWidgetData["sleep"]; p
           Dans votre durée habituelle
         </WidgetContext>
       )}
-      <PeriodStats points={week.map((night) => ({ value: night.durationMin }))} unit="min" period={period} />
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <span className="text-caption text-fg-3">Moyenne mobile sur 7 nuits</span>
-        <LineChart
-          points={averages}
-          domain={[Math.max(0, Math.min(...levels) - 30), Math.max(...levels) + 30]}
-          reference={ref}
-          height={120}
-          label={`Moyenne mobile sur 7 nuits, période de ${week.length} nuits. Les premiers points utilisent les nuits disponibles.`}
-          className="min-h-0 flex-1 h-auto!"
-        />
-        <div aria-hidden className="flex justify-between text-mono-sm text-fg-3">
-          <span>{week[0] ? formatDayMonth(week[0].date) : ""}</span>
-          <span>{last ? formatDayMonth(last.date) : ""}</span>
-        </div>
-      </div>
+      <PeriodStats
+        points={inPeriod.map((night) => ({ value: night.durationMin }))}
+        unit="min"
+        period={period}
+        format={formatDuration}
+      />
+      <SleepTrend
+        nights={sleep.nights}
+        referenceMin={ref}
+        personalLowMin={low}
+        label={`Durée de sommeil nuit par nuit sur les ${sleep.nights.length} dernières nuits, dernière nuit ${lastMin != null ? formatDuration(lastMin) : "non reçue"}, habitude ${formatDurationLong(ref)}`}
+      />
       <div className="flex items-center justify-between gap-3 text-caption [@container(max-height:300px)]:hidden">
-        <span className="flex min-w-0 items-center gap-1.5 text-fg-3">
-          <span aria-hidden className="w-3 shrink-0 border-t border-dashed border-fg-3" />
-          <span className="truncate">votre habitude : {formatDurationLong(ref)}</span>
+        <span className="flex min-w-0 items-center gap-3 text-fg-3">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span aria-hidden className="w-3 shrink-0 border-t border-dashed border-fg-3" />
+            <span className="truncate">habitude {formatDurationLong(ref)}</span>
+          </span>
+          {low > 0 && (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-caution" />
+              <span className="truncate">nuit plus courte</span>
+            </span>
+          )}
         </span>
         <WidgetMore>Voir le détail →</WidgetMore>
       </div>
@@ -451,7 +450,7 @@ export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNod
       />
     ),
     "hr-trend-7d": <HeartRateTrendWidget series={d.heartRate7d} />,
-    sleep: <SleepWidget sleep={d.sleep} period={period} />,
+    sleep: <SleepWidget sleep={d.sleep} period={period} days={periodDays(d.period)} />,
     mood: <MoodWidget q={d.questionnaires} />,
     "forecast-sleep": <SleepForecastWidget forecast={d.forecast} nights={d.sleep.nights} />,
     activity: <ExerciseWidget stats={d.activity.stats} days={d.activity.days} period={period} />,

@@ -6,6 +6,7 @@ import { CategoryHeader } from "@/components/category/category-header";
 import { listTime, lowerFirst, provenanceLine, shortSource } from "@/components/category/format";
 import { ListCardHeader, ListRow } from "@/components/category/list";
 import { MetricCard, StatusLine } from "@/components/category/metric-card";
+import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,6 +16,7 @@ import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { TodoCard } from "@/components/vitals/todo-card";
 import { VITALS, cardStatus, rowStatus, vitalLabel, vitalValue } from "@/components/vitals/vitals-meta";
 import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals } from "@/lib/api";
+import { PAGE_RISKS } from "@/lib/hrp";
 import { formatTime, relativeTime } from "@/lib/format";
 import type { LatestValue, MetricKey, PersonalReference } from "@/lib/types";
 
@@ -139,6 +141,8 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
         </Card>
         <TodoCard requests={vitalRequests} />
       </div>
+
+      <WhyWeTrack riskIds={PAGE_RISKS.vitals} />
     </PageContainer>
   );
 }

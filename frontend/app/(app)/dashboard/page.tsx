@@ -52,7 +52,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
     getMyRequests(),
     getLatestVitals(),
     getHeartRateSeries(period),
-    getSleep(periodDays(period)),
+    // At least one full week for the sleep bars, even on the 24 h view.
+    getSleep(Math.max(7, periodDays(period))),
     getSleepForecast(),
     getQuestionnaires(),
     getActivity(periodDays(period)),

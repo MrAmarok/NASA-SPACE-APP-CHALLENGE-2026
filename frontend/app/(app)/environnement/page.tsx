@@ -5,9 +5,11 @@ import { Co2Card } from "@/components/environment/co2-card";
 import { MetricTile } from "@/components/environment/metric-tile";
 import { ModulesCard } from "@/components/environment/modules-card";
 import { RadiationCard } from "@/components/environment/radiation-card";
+import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { getDevices, getEnvironment, getRadiation } from "@/lib/api";
+import { PAGE_HAZARDS, PAGE_RISKS } from "@/lib/hrp";
 
 export default async function EnvironmentPage() {
   const [env, radiation, devices] = await Promise.all([getEnvironment(), getRadiation(), getDevices()]);
@@ -65,6 +67,8 @@ export default async function EnvironmentPage() {
             Aucun module de capteurs déclaré pour cette mission.
           </EmptyCard>
         )}
+
+        <WhyWeTrack riskIds={PAGE_RISKS.environment} hazardIds={PAGE_HAZARDS.environment} />
       </div>
     </PageContainer>
   );
