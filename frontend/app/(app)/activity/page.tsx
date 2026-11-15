@@ -3,9 +3,11 @@ import { selectedPeriod, periodDays, type PeriodSearchParams } from "@/lib/perio
 import type { Metadata } from "next";
 import { EmptyCard } from "@/app/_ui/empty";
 import { BodyMassCard } from "@/components/activity/body-mass-card";
+import { BodyMassChart } from "@/components/activity/body-mass-chart";
 import { ExerciseCard } from "@/components/activity/exercise-card";
 import { ExerciseChart } from "@/components/activity/exercise-chart";
 import { HydrationCard } from "@/components/activity/hydration-card";
+import { HydrationChart } from "@/components/activity/hydration-chart";
 import { RecoveryCard } from "@/components/activity/recovery-card";
 import { SessionList } from "@/components/activity/session-list";
 import { CategoryHeader } from "@/components/category/category-header";
@@ -14,14 +16,23 @@ import { PeriodTabs } from "@/components/category/period-tabs";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer } from "@/components/layout/page-header";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
-import { getActivity, getHydration } from "@/lib/api";
+import { getActivity, getBodyMassReadings, getHydration, getHydrationHistory } from "@/lib/api";
+import { clockNow } from "@/lib/format";
 import { PAGE_RISKS } from "@/lib/hrp";
 
 export const metadata: Metadata = { title: "Activity & Recovery — OrVitals" };
 
 export default async function ActivityPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["today", "14d", "30d"] as const, "14d");
-  const [activity, hydration] = await Promise.all([getActivity(periodDays(period)), getHydration()]);
+  const dayCount = periodDays(period);
+  const [activity, hydration, massReadings, hydrationHistory] = await Promise.all([
+    getActivity(dayCount),
+    getHydration(),
+    getBodyMassReadings(dayCount),
+    // Today's chart uses today's entries (with what was drunk) from getHydration().
+    dayCount > 1 ? getHydrationHistory(dayCount) : Promise.resolve([]),
+  ]);
+  const now = clockNow();
   const { days, stats, sessions, recovery, bodyMass } = activity;
 
   // Today’s entry (in progress); no entry today = no data, not zero minutes.
@@ -82,6 +93,31 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
           No exercise sessions received yet.
         </EmptyCard>
       )}
+
+      {/*
+        Body mass and hydration over the selected period (today: on a clock axis). Each card
+        spans 3 shared rows (header, chart, legend) through a subgrid: same height, and both
+        plots start on the same line even when one header wraps.
+      */}
+      <div className="grid gap-x-4 gap-y-4 @5xl:grid-cols-2">
+        <BodyMassChart
+          readings={massReadings}
+          days={dayCount}
+          now={now}
+          provenance={provenanceLine("simulated_device", "inertial scale")}
+          lastReading={{ valueKg: bodyMass.valueKg, measuredAt: bodyMass.measuredAt }}
+          className="row-span-3 grid-rows-subgrid"
+        />
+        <HydrationChart
+          history={hydrationHistory}
+          today={hydration.entries}
+          goalMl={hydration.goalMl}
+          days={dayCount}
+          now={now}
+          provenance={provenanceLine("manual", "drinks logged")}
+          className="row-span-3 grid-rows-subgrid"
+        />
+      </div>
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_300px]">
         {sessions.length > 0 ? (

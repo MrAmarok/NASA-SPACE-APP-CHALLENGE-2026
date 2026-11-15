@@ -113,7 +113,7 @@ Route status legend:
 | Exercise 41/60 min (68 %), perceived exertion 6/10, recovery HR −24 bpm at 1 min (142 → 118) | `GET /me/exercise/daily?days=1`, `GET /me/metrics/latest?metrics=perceived_exertion,recovery_hr_1min` |
 | Exercise minutes over 14 d against the 60-min goal, rest days, current day, 14-d avg., "goal reached 6/13", breakdown by type, next planned session | 🆕 `GET /me/exercise/daily?days=14` |
 | Today's hydration log: time, drink, volume, total, goal, next requested entry | 🆕 `GET /me/hydration?date=today` |
-| "+250 mL", "+500 mL", "Other" buttons | 🆕 `POST /me/hydration` |
+| "− amount +" stepper (+ logs the amount, − corrects an entry logged by mistake) | 🆕 `POST /me/hydration` (negative `volumeMl` = correction) |
 | Body mass 68.4 kg, last measurement, deviation, next measurement | `GET /me/metrics/body_mass/series?period=30d` and `requests` |
 | "Sessions" table: date, type, duration, avg. HR, perceived exertion (or "not recorded"), source | 🆕 `GET /me/exercise/sessions?limit=6` |
 | Exertion entry after a session | 🆕 `POST /me/exercise/sessions/:sessionId/exertion` |
@@ -232,7 +232,7 @@ A request is completed by the write that references it (`requestId` in `POST /me
 | GET | `/me/exercise/sessions` | 🆕 | sessions (type, duration, avg. HR, exertion, source) |
 | POST | `/me/exercise/sessions/:sessionId/exertion` | 🆕 | perceived exertion 1–10 |
 | GET | `/me/hydration` | 🆕 | `?date=today` → entries, total, goal, next request |
-| POST | `/me/hydration` | 🆕 | `{ clientId, volumeMl, drink, at, requestId? }` |
+| POST | `/me/hydration` | 🆕 | `{ clientId, volumeMl, drink, at, requestId? }` — `volumeMl` < 0 is a correction (`drink: "Correction"`, no `requestId`); 400 if it would take the UTC day's total below 0 mL (`/sync/push` rejects it with the same reason) |
 
 ### 3.6 Environment, radiation, devices
 

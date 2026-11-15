@@ -295,10 +295,74 @@ export const hydrationToday: HydrationDay = {
   nextRequestAt: "2026-11-14T15:00:00Z",
 };
 
+/*
+ * Body mass and hydration histories (Activity & Recovery charts) from mission day 1
+ * (2026-10-03) to today (2026-11-14). Same generator as the backend seed
+ * (backend/src/seed/scenario.ts BODY_MASS / hydrationHistory) — keep both in sync.
+ */
+const HISTORY_FIRST_DAY = "2026-10-03";
+const HISTORY_DAYS = 43;
+const DAY_MS = 86_400_000;
+
+const jitter = (i: number, salt: number) => {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+const historyAt = (day: number, minutes: number) =>
+  new Date(Date.parse(`${HISTORY_FIRST_DAY}T00:00:00Z`) + day * DAY_MS + minutes * 60_000).toISOString();
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+/** Weigh-ins, oldest first: after waking most days, often in the evening too; today twice by 14:06. */
+export const bodyMassReadings: { at: string; kg: number }[] = (() => {
+  const readings: { at: string; kg: number }[] = [];
+  for (let day = 0; day < HISTORY_DAYS; day += 1) {
+    const today = day === HISTORY_DAYS - 1;
+    if (!today && jitter(day, 5) < 0.08) continue;
+    const morning = 69.8 - 0.035 * day + (jitter(day, 1) - 0.5) * 0.3;
+    readings.push({ at: historyAt(day, 400 + Math.round(jitter(day, 2) * 25)), kg: round1(morning) });
+    if (today) readings.push({ at: historyAt(day, 665), kg: round1(morning - 0.3) });
+    else if (jitter(day, 4) > 0.25) {
+      readings.push({ at: historyAt(day, 1270 + Math.round(jitter(day, 6) * 30)), kg: round1(morning + 0.4 + jitter(day, 3) * 0.5) });
+    }
+  }
+  return readings;
+})();
+
+const DRINK_SLOTS = [
+  { minutes: 430, drink: "Coffee", other: "Water" },
+  { minutes: 560, drink: "Water" },
+  { minutes: 680, drink: "Electrolyte drink", other: "Water" },
+  { minutes: 790, drink: "Tea · meal", other: "Water" },
+  { minutes: 920, drink: "Water" },
+  { minutes: 1060, drink: "Water" },
+  { minutes: 1200, drink: "Tea · meal", other: "Water" },
+];
+const DRINK_VOLUMES_ML = [300, 350, 400, 450, 500, 550];
+
+/** Every drink, oldest first: the past days (generated) then today's entries. */
+export const hydrationHistory: { at: string; volumeMl: number }[] = (() => {
+  const entries: { at: string; volumeMl: number }[] = [];
+  for (let day = 0; day < HISTORY_DAYS - 1; day += 1) {
+    DRINK_SLOTS.forEach((slot, k) => {
+      const i = day * DRINK_SLOTS.length + k;
+      if (jitter(i, 7) < 0.15) return;
+      entries.push({
+        at: historyAt(day, slot.minutes - 15 + Math.round(jitter(i, 10) * 35)),
+        volumeMl: DRINK_VOLUMES_ML[Math.floor(jitter(i, 8) * DRINK_VOLUMES_ML.length)],
+      });
+    });
+  }
+  for (const e of hydrationToday.entries) entries.push({ at: e.at, volumeMl: e.volumeMl });
+  return entries;
+})();
+
+const lastMass = bodyMassReadings[bodyMassReadings.length - 1];
+const previousMass = bodyMassReadings[bodyMassReadings.length - 2];
+
 export const bodyMass = {
-  valueKg: 68.4,
-  measuredAt: "2026-11-09T07:00:00Z",
-  previousKg: 68.7,
-  previousAt: "2026-11-02T07:00:00Z",
-  nextAt: "2026-11-16T07:00:00Z",
+  valueKg: lastMass.kg,
+  measuredAt: lastMass.at,
+  previousKg: previousMass.kg,
+  previousAt: previousMass.at,
+  nextAt: null,
 };

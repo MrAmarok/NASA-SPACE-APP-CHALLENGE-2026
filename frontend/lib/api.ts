@@ -574,6 +574,62 @@ export const getHydration = cache(async (): Promise<HydrationDay> =>
   ),
 );
 
+/** A reading of a metric: its time and value (raw points of GET /me/metrics/:metric/series). */
+export type TimedValue = { at: string; value: number };
+
+/**
+ * Window of `days` whole UTC days ending now: today since midnight plus the `days - 1`
+ * previous days, so per-day aggregates never cut a day in half.
+ */
+function dayWindow(days: number): { from: string; to: string } {
+  const to = clockNow();
+  const midnight = Date.parse(`${utcDay(to)}T00:00:00Z`);
+  return { from: new Date(midnight - (Math.max(1, days) - 1) * 86_400_000).toISOString(), to };
+}
+
+/** Readings inside a day window, oldest first. */
+function inDayWindow(points: TimedValue[], { from, to }: { from: string; to: string }): TimedValue[] {
+  const [start, end] = [Date.parse(from), Date.parse(to)];
+  return points
+    .filter((p) => Date.parse(p.at) >= start && Date.parse(p.at) <= end)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/**
+ * Raw readings of a personal metric over a day window, oldest first (no bucketing).
+ * The window is computed inside each loader, never before: `clockNow()` is the demo instant
+ * until loadPersonal has reached the server and switched this render to the real clock.
+ */
+async function rawMetricReadings(
+  metric: "body_mass" | "hydration",
+  days: number,
+  mock: () => TimedValue[],
+): Promise<TimedValue[]> {
+  return loadPersonal(
+    `GET /me/metrics/${metric}/series`,
+    async (token) => {
+      const window = dayWindow(days);
+      const series = toSeries(
+        await apiRequest(`/me/metrics/${metric}/series`, { token, query: { period: "custom", ...window } }),
+        metric,
+        "30d",
+      );
+      return inDayWindow(series.points.flatMap((p) => (p.value == null ? [] : [{ at: p.at, value: p.value }])), window);
+    },
+    { mock: () => inDayWindow(mock(), dayWindow(days)), empty: () => [] },
+  );
+}
+
+/** GET /me/metrics/body_mass/series (raw weigh-ins, kg) over the last `days` UTC days. */
+export const getBodyMassReadings = cache(async (days: number): Promise<TimedValue[]> =>
+  rawMetricReadings("body_mass", days, () => health.bodyMassReadings.map((r) => ({ at: r.at, value: r.kg }))),
+);
+
+/** GET /me/metrics/hydration/series (every drink, mL) over the last `days` UTC days. */
+export const getHydrationHistory = cache(async (days: number): Promise<TimedValue[]> =>
+  rawMetricReadings("hydration", days, () => health.hydrationHistory.map((e) => ({ at: e.at, value: e.volumeMl }))),
+);
+
 /* ---------------- Environment, radiation ---------------- */
 
 export type EnvironmentData = {
