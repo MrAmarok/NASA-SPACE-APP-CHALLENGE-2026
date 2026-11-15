@@ -25,8 +25,48 @@
   --caution: #f2b33d;
   --critical: #f0616d;
 
+  /* Lifted gridstack widget, modal backdrop. */
+  --shadow-lift: 0 16px 40px rgb(0 0 0 / 0.45);
+  --backdrop: rgb(0 0 0 / 0.6);
+
   color-scheme: dark;
 }
+
+/*
+ * Light theme (`<html data-theme="light">`, see lib/theme.ts). White cards on a pale grey
+ * canvas; text and status colours are darkened to keep WCAG contrast on white:
+ * fg-2 8.6:1, fg-3 5.4:1, accent 4.6:1 (white on accent too), status colours ≥ 4.8:1.
+ */
+:root[data-theme="light"] {
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-3: #e5e8ed;
+
+  --line-subtle: #e6e8ec;
+  --line: #d8dbe1;
+  --line-strong: #b4b9c2;
+
+  --fg: #14161a;
+  --fg-2: #474c56;
+  --fg-3: #656b76;
+  --on-accent: #ffffff;
+
+  --accent: #0a7ea4;
+  --violet: #6352d6;
+  --nominal: #14825a;
+  --caution: #a15f00;
+  --critical: #cc2f3e;
+
+  --shadow-lift: 0 16px 40px rgb(16 24 40 / 0.14), 0 2px 6px rgb(16 24 40 / 0.06);
+  --backdrop: rgb(20 22 26 / 0.35);
+
+  color-scheme: light;
+}
+
+/* `light:` / `dark:` follow <html data-theme>, not the OS setting. */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme inline {
   --color-canvas: var(--canvas);

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Moon,
   Settings2,
+  ShieldHalf,
   Wind,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export const NAV_CATEGORIES: NavEntry[] = [
   { href: "/sommeil", label: "Sommeil & Mental", icon: Moon, count: 2, match: ["/questionnaire"] },
   { href: "/activite", label: "Activité & Récup.", icon: Dumbbell, count: 1 },
   { href: "/environnement", label: "Environnement", icon: Wind },
+  { href: "/risques", label: "Risques de mission", icon: ShieldHalf },
   { href: "/historique", label: "Historique médical", icon: ClipboardList },
 ];
 

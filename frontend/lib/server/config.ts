@@ -14,10 +14,12 @@ export const API_URL = trimSlash(process.env.ASTRA_API_URL || "http://localhost:
 export const MISSION_ID = process.env.ASTRA_MISSION_ID || "luna-7";
 
 /**
- * Lets the PIN screen open an offline demo session (mock data only) when the mission
- * server is unreachable. Off unless ASTRA_OFFLINE_LOGIN=true.
+ * Lets the PIN screen open an offline session when the mission server is unreachable: PIN
+ * checked against this station's verifier when the astronaut signed in online here before
+ * (lib/server/crew-pins.ts), by the server once it answers otherwise. Writes are queued and
+ * synced on reconnection. On unless ASTRA_OFFLINE_LOGIN=false.
  */
-export const OFFLINE_LOGIN = process.env.ASTRA_OFFLINE_LOGIN === "true";
+export const OFFLINE_LOGIN = process.env.ASTRA_OFFLINE_LOGIN !== "false";
 
 /** Timeouts (ms). A slow mission server is treated like an unreachable one. */
 export const TIMEOUTS = {

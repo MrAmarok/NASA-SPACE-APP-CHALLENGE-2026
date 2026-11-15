@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, Field, inputClasses } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
+import { liveStore } from "@/lib/live-store";
 import { queueWrite, writeStatusMessage, type EnqueueResult } from "@/lib/outbox";
 import type { MetricKey } from "@/lib/types";
 
@@ -110,6 +111,7 @@ export function MeasurementEntry({
       setError(null);
       setSending(true);
       const written = await queueWrite("hydration", { volumeMl: Math.round(v), drink: "Eau", at: measuredAt, requestId });
+      if (requestId && (written.status === "sent" || written.status === "queued")) liveStore.completeRequest(requestId, measuredAt);
       setSending(false);
       setResult(written);
       if (written.status === "sent") setTimeout(() => setOpen(false), 1200);
@@ -136,6 +138,12 @@ export function MeasurementEntry({
     setError(null);
     setSending(true);
     const written = await queueWrite("measurement", payload);
+    if (written.status === "sent" || written.status === "queued") {
+      // Shown right away on this device; the server's echo (measurement.created) is deduped by the store.
+      liveStore.applyMeasurement({ ...payload, id: written.clientId, astronautId: "", receivedAt: measuredAt });
+      // The request it answers leaves "À faire" at once, offline too.
+      if (requestId) liveStore.completeRequest(requestId, measuredAt);
+    }
     setSending(false);
     setResult(written);
     if (written.status === "sent") setTimeout(() => setOpen(false), 1200);

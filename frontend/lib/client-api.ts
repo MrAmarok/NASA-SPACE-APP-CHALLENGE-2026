@@ -23,6 +23,7 @@ import type {
   UserSettings,
   WellbeingKey,
 } from "./types";
+import { OWNER_HEADER } from "./server/cookies";
 
 export const BFF_BASE = "/api/astra";
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -73,7 +74,13 @@ type RequestOptions = {
   signal?: AbortSignal;
   timeoutMs?: number;
   accept?: string;
+  /** Astronaut code of a queued write (outbox): the BFF picks that astronaut's credential. */
+  owner?: string | null;
 };
+
+/** Per-call options of the typed helpers (the outbox passes the entry's owner). */
+export type CallOptions = { owner?: string | null };
+const as = (call?: CallOptions): Pick<RequestOptions, "owner"> => (call?.owner ? { owner: call.owner } : {});
 
 function url(path: string, query?: RequestOptions["query"]): string {
   const clean = path.replace(/^\/+/, "");
@@ -97,6 +104,7 @@ async function readBody(res: Response): Promise<unknown> {
 /** Low-level call through the BFF. Resolves with the parsed body; throws ApiError otherwise. */
 export async function apiFetch<T = unknown>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { accept: opts.accept ?? "application/json" };
+  if (opts.owner) headers[OWNER_HEADER] = opts.owner;
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.json !== undefined) {
@@ -197,6 +205,7 @@ export type MedicalNoteInput = { text: string; at: string };
 export type ExertionInput = { perceivedExertion: number; at: string };
 
 export type MeUser = { id: string; firstname?: string; lastname?: string };
+export type MeAstronaut = { code?: string; id?: string; userId?: string } | null;
 
 export type SyncOperation = { clientId: string; kind: string; payload: Record<string, unknown> };
 
@@ -207,49 +216,54 @@ export type SyncOperation = { clientId: string; kind: string; payload: Record<st
 const seg = encodeURIComponent;
 
 /** GET /me — identity of the session (outbox ownership on shared stations). */
-export const getMe = () => apiFetch<{ user: MeUser }>("GET", "me");
+export const getMe = (call?: CallOptions) => apiFetch<{ user: MeUser; astronaut?: MeAstronaut }>("GET", "me", as(call));
 
 /** GET /health — public, lightweight online probe. */
 export const ping = () => apiFetch<{ status: string; serverTime: string }>("GET", "health", { timeoutMs: 5_000 });
 
 /** POST /me/questionnaires */
-export const postQuestionnaire = (body: WithClientId<QuestionnaireInput>) =>
-  apiFetch<{ response: { id: string; status: string } | null; duplicate?: boolean }>("POST", "me/questionnaires", { json: body });
+export const postQuestionnaire = (body: WithClientId<QuestionnaireInput>, call?: CallOptions) =>
+  apiFetch<{ response: { id: string; status: string } | null; duplicate?: boolean }>("POST", "me/questionnaires", {
+    json: body,
+    ...as(call),
+  });
 
 /** POST /me/requests/:requestId/skip */
-export const skipRequest = (requestId: string, body: { clientId: string }) =>
-  apiFetch<{ request?: DataRequest }>("POST", `me/requests/${seg(requestId)}/skip`, { json: body });
+export const skipRequest = (requestId: string, body: { clientId: string }, call?: CallOptions) =>
+  apiFetch<{ request?: DataRequest }>("POST", `me/requests/${seg(requestId)}/skip`, { json: body, ...as(call) });
 
 /** POST /me/hydration */
-export const postHydration = (body: WithClientId<HydrationInput>) =>
-  apiFetch<{ entry: unknown; duplicate?: boolean }>("POST", "me/hydration", { json: body });
+export const postHydration = (body: WithClientId<HydrationInput>, call?: CallOptions) =>
+  apiFetch<{ entry: unknown; duplicate?: boolean }>("POST", "me/hydration", { json: body, ...as(call) });
 
 /** POST /me/measurements */
-export const postMeasurement = (body: WithClientId<MeasurementInput>) =>
-  apiFetch<{ measurement: unknown; duplicate?: boolean }>("POST", "me/measurements", { json: body });
+export const postMeasurement = (body: WithClientId<MeasurementInput>, call?: CallOptions) =>
+  apiFetch<{ measurement: unknown; duplicate?: boolean }>("POST", "me/measurements", { json: body, ...as(call) });
 
 /** GET /preferences */
-export const getPreferences = () => apiFetch<{ preferences: Preferences }>("GET", "preferences");
+export const getPreferences = (call?: CallOptions) => apiFetch<{ preferences: Preferences }>("GET", "preferences", as(call));
 
 /** PATCH /preferences — note: `settings` replaces the stored object, merge before sending. */
-export const patchPreferences = (body: PreferencesPatch) =>
-  apiFetch<{ preferences: Preferences }>("PATCH", "preferences", { json: body });
+export const patchPreferences = (body: PreferencesPatch, call?: CallOptions) =>
+  apiFetch<{ preferences: Preferences }>("PATCH", "preferences", { json: body, ...as(call) });
 
 /** GET /dashboards */
-export const listDashboards = () => apiFetch<{ dashboards: ApiDashboard[] }>("GET", "dashboards");
+export const listDashboards = (call?: CallOptions) => apiFetch<{ dashboards: ApiDashboard[] }>("GET", "dashboards", as(call));
 
 /** GET /dashboards/:id */
-export const getDashboard = (id: string) => apiFetch<{ dashboard: ApiDashboard }>("GET", `dashboards/${seg(id)}`);
+export const getDashboard = (id: string, call?: CallOptions) =>
+  apiFetch<{ dashboard: ApiDashboard }>("GET", `dashboards/${seg(id)}`, as(call));
 
 /** POST /dashboards */
-export const createDashboard = (body: DashboardBody) => apiFetch<{ dashboard: ApiDashboard }>("POST", "dashboards", { json: body });
+export const createDashboard = (body: DashboardBody, call?: CallOptions) =>
+  apiFetch<{ dashboard: ApiDashboard }>("POST", "dashboards", { json: body, ...as(call) });
 
 /**
  * PUT /dashboards/:id with the known `version`; the server answers 409 (`ApiError.kind ===
  * "conflict"`, body `{ currentVersion }`) when it has a newer one. See putDashboardResolving.
  */
-export const putDashboard = (id: string, body: DashboardBody) =>
-  apiFetch<{ dashboard: ApiDashboard }>("PUT", `dashboards/${seg(id)}`, { json: body });
+export const putDashboard = (id: string, body: DashboardBody, call?: CallOptions) =>
+  apiFetch<{ dashboard: ApiDashboard }>("PUT", `dashboards/${seg(id)}`, { json: body, ...as(call) });
 
 /**
  * PUT with conflict resolution (§6.1, "le plus récent l'emporte"): on 409 the server copy is
@@ -260,16 +274,17 @@ export async function putDashboardResolving(
   id: string,
   body: DashboardBody,
   localUpdatedAt: string,
+  call?: CallOptions,
 ): Promise<{ dashboard: ApiDashboard; kept: "local" | "server" }> {
   try {
-    return { dashboard: (await putDashboard(id, body)).dashboard, kept: "local" };
+    return { dashboard: (await putDashboard(id, body, call)).dashboard, kept: "local" };
   } catch (error) {
     if (!(error instanceof ApiError) || error.kind !== "conflict") throw error;
-    const { dashboard: current } = await getDashboard(id);
+    const { dashboard: current } = await getDashboard(id, call);
     if (current.updatedAt && Date.parse(current.updatedAt) > Date.parse(localUpdatedAt)) {
       return { dashboard: current, kept: "server" };
     }
-    const retried = await putDashboard(id, { ...body, version: current.version });
+    const retried = await putDashboard(id, { ...body, version: current.version }, call);
     return { dashboard: retried.dashboard, kept: "local" };
   }
 }
@@ -278,25 +293,26 @@ export async function putDashboardResolving(
 export const listReminderRules = () => apiFetch<{ rules: ReminderRule[] }>("GET", "me/reminder-rules");
 
 /** POST /me/reminder-rules */
-export const createReminderRule = (body: WithClientId<ReminderRuleInput>) =>
-  apiFetch<{ rule: ReminderRule }>("POST", "me/reminder-rules", { json: body });
+export const createReminderRule = (body: WithClientId<ReminderRuleInput>, call?: CallOptions) =>
+  apiFetch<{ rule: ReminderRule }>("POST", "me/reminder-rules", { json: body, ...as(call) });
 
 /** PATCH /me/reminder-rules/:ruleId */
-export const patchReminderRule = (ruleId: string, body: ReminderRulePatch & { clientId?: string }) =>
-  apiFetch<{ rule: ReminderRule }>("PATCH", `me/reminder-rules/${seg(ruleId)}`, { json: body });
+export const patchReminderRule = (ruleId: string, body: ReminderRulePatch & { clientId?: string }, call?: CallOptions) =>
+  apiFetch<{ rule: ReminderRule }>("PATCH", `me/reminder-rules/${seg(ruleId)}`, { json: body, ...as(call) });
 
 /** DELETE /me/reminder-rules/:ruleId */
 export const deleteReminderRule = (ruleId: string) => apiFetch<unknown>("DELETE", `me/reminder-rules/${seg(ruleId)}`);
 
 /** POST /alerts/:alertId/acknowledge */
-export const acknowledgeAlert = (alertId: string, body: { clientId: string }) =>
+export const acknowledgeAlert = (alertId: string, body: { clientId: string }, call?: CallOptions) =>
   apiFetch<{ alert?: unknown; acknowledgedBy?: string; acknowledgedAt?: string }>("POST", `alerts/${seg(alertId)}/acknowledge`, {
     json: body,
+    ...as(call),
   });
 
 /** POST /alerts/:alertId/escalate — « Prévenir l'équipe médicale » */
-export const escalateAlert = (alertId: string, body: { clientId: string; message?: string }) =>
-  apiFetch<{ alert?: unknown }>("POST", `alerts/${seg(alertId)}/escalate`, { json: body });
+export const escalateAlert = (alertId: string, body: { clientId: string; message?: string }, call?: CallOptions) =>
+  apiFetch<{ alert?: unknown }>("POST", `alerts/${seg(alertId)}/escalate`, { json: body, ...as(call) });
 
 export type MedicalRecordType = "lab" | "imaging" | "cognitive" | "observation" | "reference_exam";
 
@@ -325,14 +341,15 @@ export function importMedicalRecord(input: {
 }
 
 /** POST /me/medical-records/:recordId/notes — `at` stays local (the server stamps the note). */
-export const addMedicalNote = (recordId: string, { clientId, text }: WithClientId<MedicalNoteInput>) =>
+export const addMedicalNote = (recordId: string, { clientId, text }: WithClientId<MedicalNoteInput>, call?: CallOptions) =>
   apiFetch<{ note?: unknown; duplicate?: boolean }>("POST", `me/medical-records/${seg(recordId)}/notes`, {
     json: { clientId, text },
+    ...as(call),
   });
 
 /** POST /me/medical-records/:recordId/read */
-export const markMedicalRecordRead = (recordId: string, body: { clientId: string }) =>
-  apiFetch<unknown>("POST", `me/medical-records/${seg(recordId)}/read`, { json: body });
+export const markMedicalRecordRead = (recordId: string, body: { clientId: string }, call?: CallOptions) =>
+  apiFetch<unknown>("POST", `me/medical-records/${seg(recordId)}/read`, { json: body, ...as(call) });
 
 /** Same-origin URL of the document route (the BFF passes a redirect to S3 through). */
 export const medicalDocumentHref = (recordId: string) => url(`me/medical-records/${seg(recordId)}/document`);
@@ -372,9 +389,10 @@ export async function getMedicalDocumentUrl(recordId: string): Promise<string> {
 }
 
 /** POST /me/exercise/sessions/:sessionId/exertion — effort ressenti 1–10 (`{ value }`). */
-export const postExertion = (sessionId: string, { clientId, perceivedExertion }: WithClientId<ExertionInput>) =>
+export const postExertion = (sessionId: string, { clientId, perceivedExertion }: WithClientId<ExertionInput>, call?: CallOptions) =>
   apiFetch<{ session?: unknown }>("POST", `me/exercise/sessions/${seg(sessionId)}/exertion`, {
     json: { clientId, value: perceivedExertion },
+    ...as(call),
   });
 
 /** POST /sync/push — batch replay (measurement / hydration kinds on the current backend). */

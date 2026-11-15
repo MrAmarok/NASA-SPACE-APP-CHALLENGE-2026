@@ -1,13 +1,13 @@
 import { ArrowRight } from "lucide-react";
 import { EmptyCard } from "@/app/_ui/empty";
-import { AirStatus } from "@/components/environment/air-status";
 import { Co2Card } from "@/components/environment/co2-card";
-import { MetricTile } from "@/components/environment/metric-tile";
-import { ModulesCard } from "@/components/environment/modules-card";
+import { LiveAirStatus, LiveMetricTiles, LiveModulesCard } from "@/components/environment/live-readings";
 import { RadiationCard } from "@/components/environment/radiation-card";
+import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { getDevices, getEnvironment, getRadiation } from "@/lib/api";
+import { PAGE_HAZARDS, PAGE_RISKS } from "@/lib/hrp";
 
 export default async function EnvironmentPage() {
   const [env, radiation, devices] = await Promise.all([getEnvironment(), getRadiation(), getDevices()]);
@@ -29,7 +29,7 @@ export default async function EnvironmentPage() {
         />
 
         {env.latest.length > 0 ? (
-          <AirStatus latest={env.latest} modules={env.modules} thresholdsConfigured={env.thresholds.length > 0} />
+          <LiveAirStatus latest={env.latest} modules={env.modules} thresholdsConfigured={env.thresholds.length > 0} />
         ) : (
           <EmptyCard title="Air de l’habitacle" height={72}>
             Aucun relevé des capteurs d’air reçu pour le moment.
@@ -37,9 +37,7 @@ export default async function EnvironmentPage() {
         )}
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-          {env.latest.map((r) => (
-            <MetricTile key={r.metric} reading={r} />
-          ))}
+          <LiveMetricTiles latest={env.latest} />
         </div>
 
         <div className="grid gap-6 xl:grid-cols-2">
@@ -59,12 +57,14 @@ export default async function EnvironmentPage() {
         </div>
 
         {env.modules.length > 0 ? (
-          <ModulesCard modules={env.modules} />
+          <LiveModulesCard modules={env.modules} />
         ) : (
           <EmptyCard title="Modules" height={96}>
             Aucun module de capteurs déclaré pour cette mission.
           </EmptyCard>
         )}
+
+        <WhyWeTrack riskIds={PAGE_RISKS.environment} hazardIds={PAGE_HAZARDS.environment} />
       </div>
     </PageContainer>
   );

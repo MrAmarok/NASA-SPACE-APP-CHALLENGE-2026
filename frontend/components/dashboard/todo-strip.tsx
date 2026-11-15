@@ -73,8 +73,8 @@ function alertTile(a: Alert): TileProps & { key: string } {
   };
 }
 
-function requestTile(r: DataRequest): TileProps & { key: string } {
-  const t = requestTiming(r);
+function requestTile(r: DataRequest, now?: string): TileProps & { key: string } {
+  const t = requestTiming(r, now);
   const base = { key: r.id, title: requestLabel(r), late: t.late };
   switch (r.metric) {
     case "questionnaire.daily_wellbeing":
@@ -125,9 +125,10 @@ function requestTile(r: DataRequest): TileProps & { key: string } {
   }
 }
 
-export function TodoStrip({ alerts, requests }: { alerts: Alert[]; requests: DataRequest[] }) {
+/** Presentational: `LiveTodoStrip` feeds it the live alerts / requests and its `now`. */
+export function TodoStrip({ alerts, requests, now }: { alerts: Alert[]; requests: DataRequest[]; now?: string }) {
   const open = openRequests(requests);
-  const tiles = [...alerts.map(alertTile), ...open.map(requestTile)];
+  const tiles = [...alerts.map(alertTile), ...open.map((r) => requestTile(r, now))];
   return (
     <section id="a-faire" aria-labelledby="a-faire-title" className="flex scroll-mt-8 flex-col gap-4">
       <SectionHeader

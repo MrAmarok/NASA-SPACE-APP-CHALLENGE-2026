@@ -1,6 +1,7 @@
 /**
  * Outbox logic: idempotent replays, FIFO flush order, removal on ack, backoff, coalescing,
- * owner isolation and persistence. Run with `bun test lib/outbox.test.ts` (node:test API).
+ * per-owner replay (signed in or not), obsolete toggles, forced retry of refused writes and
+ * persistence. Run with `bun test lib/outbox.test.ts` (node:test API).
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -11,8 +12,10 @@ import {
   memoryMeta,
   memoryStorage,
   mergeSettings,
+  type Identity,
   type OutboxEntry,
   type OutboxStorage,
+  type SendContext,
   type Senders,
 } from "./outbox";
 
@@ -22,9 +25,15 @@ function fakeServer() {
   const calls: string[] = [];
   let mode: "up" | "down" | "unauthorized" = "up";
   const failures = new Map<string, ApiError>();
-  const send = async (e: OutboxEntry) => {
+  /** Owner each call was sent for (BFF `x-astra-owner`). */
+  const owners: (string | null)[] = [];
+  /** Owners the "BFF" has no credential for on this device. */
+  const noCredential = new Set<string>();
+  const send = async (e: OutboxEntry, ctx: SendContext) => {
     calls.push(e.clientId);
+    owners.push(ctx.owner);
     if (mode === "down") throw new ApiError("offline", 502, "unreachable");
+    if (ctx.owner && noCredential.has(ctx.owner)) throw new ApiError("unauthorized", 401, "owner_unavailable");
     if (mode === "unauthorized") throw new ApiError("unauthorized", 401, "expired");
     const forced = failures.get(e.clientId);
     if (forced) throw forced;
@@ -38,20 +47,36 @@ function fakeServer() {
     calls,
     senders,
     failures,
+    owners,
+    noCredential,
     set mode(m: typeof mode) {
       mode = m;
     },
   };
 }
 
-function setup(opts: { storage?: OutboxStorage; owner?: string | null } = {}) {
+function setup(
+  opts: {
+    storage?: OutboxStorage;
+    /** Session identity: a code, `{ id, aliases }`, null (GET /me 401: nobody signed in). */
+    owner?: string | Identity | null;
+  } = {},
+) {
   const server = fakeServer();
   let clock = 1_700_000_000_000;
   const storage = opts.storage ?? memoryStorage();
+  const released: string[][] = [];
   const outbox = createOutbox({
     storage: () => storage,
     senders: server.senders,
-    identity: opts.owner === undefined ? undefined : async () => opts.owner ?? null,
+    identity:
+      opts.owner === undefined
+        ? undefined
+        : async () => {
+            if (opts.owner === null) throw new ApiError("unauthorized", 401, "Authentication required");
+            return opts.owner as string | Identity;
+          },
+    releaseCredentials: (keep) => void released.push(keep),
     meta: memoryMeta(),
     now: () => clock,
   });
@@ -59,6 +84,7 @@ function setup(opts: { storage?: OutboxStorage; owner?: string | null } = {}) {
     server,
     outbox,
     storage,
+    released,
     advance: (ms: number) => {
       clock += ms;
     },
@@ -127,10 +153,10 @@ describe("outbox", () => {
   test("4xx goes to failed, 501 is retried later with backoff", async () => {
     const { server, outbox, advance } = setup();
     server.mode = "down";
-    const bad = await outbox.enqueue({ kind: "request.skip", payload: { requestId: "unknown" } });
+    const bad = await outbox.enqueue({ kind: "hydration", payload: hydration(-5) });
     const later = await outbox.enqueue({ kind: "alert.acknowledge", payload: { alertId: "al-1" } });
     server.mode = "up";
-    server.failures.set(bad.clientId, new ApiError("rejected", 404, "Request not found"));
+    server.failures.set(bad.clientId, new ApiError("rejected", 422, "volumeMl must be positive"));
     server.failures.set(later.clientId, new ApiError("unavailable", 501, "Alert storage is not configured"));
 
     const report = await outbox.flush({ force: true });
@@ -189,25 +215,99 @@ describe("outbox", () => {
     assert.equal(server.calls.length, 2);
   });
 
-  test("replays only the signed-in crew member's writes", async () => {
+  test("a 404 on a content-less toggle is dropped, content stays as refused", async () => {
+    const { server, outbox } = setup();
+    server.mode = "down";
+    const read = await outbox.enqueue({ kind: "medical.read", payload: { recordId: "mr-1108" } });
+    const note = await outbox.enqueue({ kind: "medical.note", payload: { recordId: "mr-1108", text: "RAS", at: "2026-11-14T14:00:00Z" } });
+    server.mode = "up";
+    server.failures.set(read.clientId, new ApiError("rejected", 404, "Medical record mr-1108 not found"));
+    server.failures.set(note.clientId, new ApiError("rejected", 404, "Medical record mr-1108 not found"));
+
+    const report = await outbox.flush({ force: true });
+    assert.deepEqual(report.dropped, [read.clientId], "nothing left to sync for a read mark");
+    assert.deepEqual(report.failed, [note.clientId], "a typed note is never dropped silently");
+    assert.equal(outbox.getSnapshot().failed, 1);
+  });
+
+  test("« Réessayer » replays the refused writes too", async () => {
+    const { server, outbox } = setup();
+    server.mode = "down";
+    const r = await outbox.enqueue({ kind: "hydration", payload: hydration(250) });
+    server.mode = "up";
+    server.failures.set(r.clientId, new ApiError("rejected", 400, "bad payload"));
+    await outbox.flush({ force: true });
+    assert.equal(outbox.getSnapshot().failed, 1);
+
+    // A plain flush leaves it aside; the forced retry sends it again (fixed server-side).
+    server.failures.clear();
+    server.calls.length = 0;
+    await outbox.flush({ force: true });
+    assert.deepEqual(server.calls, []);
+    const report = await outbox.flush({ force: true, includeFailed: true });
+    assert.deepEqual(report.sent, [r.clientId]);
+    assert.equal(outbox.getSnapshot().failed, 0);
+    assert.equal(outbox.getSnapshot().pending, 0);
+  });
+
+  test("each crew member's writes are replayed for them, whoever is signed in", async () => {
     const storage = memoryStorage();
-    const elena = setup({ storage, owner: "user-elena" });
+    const elena = setup({ storage, owner: "AX-01" });
+    elena.outbox.setCurrentOwner("AX-01");
     elena.server.mode = "down";
     await elena.outbox.enqueue({ kind: "hydration", payload: hydration(250) });
-    // Written before the owner was known, claimed by the immediate flush's GET /me.
+    assert.equal((await storage.getAll())[0].owner, "AX-01");
+
+    // Kenji signs in on the same station: his own write goes, Elena's is sent for Elena.
+    const kenji = setup({ storage, owner: "AX-02" });
+    kenji.outbox.setCurrentOwner("AX-02");
+    await kenji.outbox.init();
+    kenji.server.noCredential.add("AX-01");
+    kenji.server.mode = "down";
+    await kenji.outbox.enqueue({ kind: "hydration", payload: hydration(100) });
+    kenji.server.mode = "up";
+    kenji.server.owners.length = 0;
+    await kenji.outbox.flush({ force: true });
+    assert.deepEqual(kenji.server.owners, ["AX-01", "AX-02"], "each write carries its author");
+    assert.equal(kenji.outbox.getSnapshot().pending, 1, "no credential for Elena yet: hers waits");
+    assert.equal(kenji.outbox.getSnapshot().authRequired, false, "Kenji's own session is fine");
+    assert.equal(kenji.outbox.getSnapshot().waitingFor, "AX-01");
+
+    // A credential for Elena is on the device (kept at her logout): it goes, then is released.
+    kenji.server.noCredential.clear();
+    await kenji.outbox.flush({ force: true });
+    assert.equal((await storage.getAll()).length, 0);
+    assert.deepEqual(kenji.released, [[]], "Elena's queue is empty: her kept credential can go");
+  });
+
+  test("nobody signed in: the writes of a known author still go out", async () => {
+    const storage = memoryStorage();
+    const before = setup({ storage, owner: "AX-03" });
+    before.outbox.setCurrentOwner("AX-03");
+    before.server.mode = "down";
+    const r = await before.outbox.enqueue({ kind: "questionnaire", payload: { answeredAt: "2026-11-14T14:00:00Z", answers: { mood: 4 } } });
+
+    // Crew screen after logout: GET /me is a 401, the BFF uses the device sync credential.
+    const crewScreen = setup({ storage, owner: null });
+    await crewScreen.outbox.init();
+    const report = await crewScreen.outbox.flush({ force: true });
+    assert.deepEqual(report.sent, [r.clientId]);
+    assert.deepEqual(crewScreen.server.owners, ["AX-03"]);
+    assert.deepEqual(crewScreen.released, [[]]);
+  });
+
+  test("writes stamped with the older user id are sent as the astronaut code", async () => {
+    const storage = memoryStorage();
+    const legacy = setup({ storage, owner: "user-elena" });
+    legacy.server.mode = "down";
+    await legacy.outbox.enqueue({ kind: "hydration", payload: hydration(250) });
     assert.equal((await storage.getAll())[0].owner, "user-elena");
 
-    const kenji = setup({ storage, owner: "user-kenji" });
-    await kenji.outbox.init();
-    await kenji.outbox.flush({ force: true });
-    assert.deepEqual(kenji.server.calls, [], "Elena's write is not sent with Kenji's session");
-    assert.equal(kenji.outbox.getSnapshot().pending, 1);
-
-    const back = setup({ storage, owner: "user-elena" });
-    await back.outbox.init();
-    await back.outbox.flush({ force: true });
-    assert.equal(back.server.calls.length, 1);
-    assert.equal((await storage.getAll()).length, 0);
+    const now = setup({ storage, owner: { id: "AX-01", aliases: ["user-elena"] } });
+    await now.outbox.init();
+    await now.outbox.flush({ force: true });
+    assert.deepEqual(now.server.owners, ["AX-01"]);
+    assert.equal(now.outbox.getSnapshot().pending, 0);
   });
 
   test("persists in localStorage across page loads", async () => {

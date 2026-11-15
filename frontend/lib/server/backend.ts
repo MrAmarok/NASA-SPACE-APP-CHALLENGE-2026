@@ -6,7 +6,7 @@ import { setLiveClock } from "../format";
 import { TIMEOUTS } from "./config";
 import { EXPIRED_PARAM, EXPIRED_VALUE } from "./cookies";
 import { ApiError, apiRequest, BackendUnreachableError, isUnauthorized } from "./http";
-import { readSession } from "./session";
+import { readProfile, readSession, readSyncJar } from "./session";
 
 export type BackendStatus = { online: true; serverTime: string } | { online: false };
 
@@ -75,8 +75,14 @@ export async function loadPersonal<T>(
   const [session, status] = await Promise.all([readSession(), getBackendStatus()]);
   if (session.kind === "none") redirect("/");
   if (!status.online) return fallback.mock();
-  // An offline demo session has no token: once the server is back, sign in for real.
-  if (session.kind === "offline") redirect(EXPIRED_URL);
+  if (session.kind === "offline") {
+    // Offline sign-in, server back: components/sync/outbox-runner.tsx resumes it in a moment
+    // (PIN checked, session made real, re-render). Until then the offline screens stay; with
+    // nothing to check the PIN with, sign in again.
+    const [profile, jar] = await Promise.all([readProfile(), readSyncJar()]);
+    if (profile?.code && jar[profile.code]) return fallback.mock();
+    redirect(EXPIRED_URL);
+  }
   try {
     return await load(session.token);
   } catch (error) {

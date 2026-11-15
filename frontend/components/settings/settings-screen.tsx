@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { queueWrite, useOutbox, type EnqueueResult } from "@/lib/outbox";
 import type { DashboardWidget, Device, ReminderRule, UserSettings, WidgetCatalogItem } from "@/lib/types";
+import { AppearanceSection } from "./appearance-section";
 import { countChanges, initialPrefs, type PrivacyPrefs, type Prefs } from "./prefs";
 import { PrivacySection } from "./privacy-section";
 import { RemindersSection } from "./reminders-section";
@@ -202,6 +203,7 @@ export function SettingsScreen({
             sessionLockMinutes={settings.privacy.sessionLockMinutes}
             onChange={(key, value) => update((p) => ({ ...p, privacy: { ...p.privacy, [key]: value } }))}
           />
+          <AppearanceSection id="settings-apparence" />
         </div>
       </div>
     </div>

@@ -2,19 +2,36 @@
 
 import { ChevronDown, CloudUpload, LogOut, RefreshCw, TriangleExclamationPoint, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
+import { ThemeSwitch } from "@/components/theme/theme-switch";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
-import { getOutbox, useOutbox, useOutboxSynced } from "@/lib/outbox";
-import { useRealtimeRefresh } from "@/lib/realtime";
+import { useIdleRefresh } from "@/lib/idle-refresh";
+import { useLiveConnection } from "@/lib/live-store";
+import { getOutbox, useOutbox, useOutboxSynced, type OutboxKind } from "@/lib/outbox";
 import { logout } from "@/lib/server/auth-actions";
 import { EXPIRED_PARAM, EXPIRED_VALUE } from "@/lib/server/cookies";
 import type { Astronaut, SyncStatus } from "@/lib/types";
 import { Avatar, Logo } from "./brand";
 import { NAV_CATEGORIES, NAV_SETTINGS, type NavEntry } from "./nav";
+
+/**
+ * Outbox writes whose result shows without a route refresh: echoed by a live event
+ * (measurement.created, request.updated, alert.updated) or kept by the card that wrote them
+ * (hydration total, dashboard layout, preferences).
+ */
+const SHOWN_WITHOUT_REFRESH: ReadonlySet<OutboxKind> = new Set<OutboxKind>([
+  "measurement",
+  "hydration",
+  "request.skip",
+  "alert.acknowledge",
+  "alert.escalate",
+  "preferences",
+  "dashboard",
+]);
 
 function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   const Icon = entry.icon;
@@ -36,23 +53,36 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
-/** "Se déconnecter": last chance to send pending writes with this session, then the Server Action. */
-async function signOut() {
+/**
+ * "Se déconnecter": last chance to send pending writes with this session, then the Server
+ * Action. Writes still queued keep their author, and the session is kept on the device as a
+ * sync credential (`keepSync`) so they go out once the server answers — nobody signed in.
+ */
+async function signOut(owner: string) {
   const outbox = getOutbox();
+  await outbox.init();
+  await outbox.claimUnowned(owner);
   if (outbox.pendingEntries().length) {
     await Promise.race([outbox.flush(), new Promise((resolve) => setTimeout(resolve, 1_500))]);
   }
+  const keepSync = outbox.hasPending((e) => e.owner === owner);
   outbox.resetIdentity();
-  await logout();
+  await logout({ keepSync });
 }
 
 /**
  * Offline / sync card: the device's own outbox state once loaded (pending writes, last sync,
  * session to renew), the server-rendered `sync` before that.
  */
-function SyncCard({ sync }: { sync: SyncStatus }) {
+function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
   const outbox = useOutbox();
   const [retrying, setRetrying] = useState(false);
+  // New writes belong to the astronaut signed in on this screen (replayed for them even after logout).
+  useEffect(() => {
+    const box = getOutbox();
+    box.setCurrentOwner(owner);
+    return () => box.setCurrentOwner(null);
+  }, [owner]);
   const online = outbox.ready ? outbox.online : sync.online;
   const pending = outbox.ready ? outbox.pending : sync.pendingCount;
   const lastSyncAt = outbox.lastSyncAt ?? sync.lastSyncAt;
@@ -68,7 +98,15 @@ function SyncCard({ sync }: { sync: SyncStatus }) {
     }
   };
 
-  const title = outbox.authRequired ? "Reconnexion requise" : !online ? "Hors ligne" : busy ? "Synchronisation…" : "En attente de synchro";
+  const title = outbox.authRequired
+    ? "Reconnexion requise"
+    : !online
+      ? "Hors ligne"
+      : busy
+        ? "Synchronisation…"
+        : pending === 0
+          ? "Synchro incomplète"
+          : "En attente de synchro";
   const Icon = outbox.authRequired ? TriangleExclamationPoint : !online ? WifiOff : CloudUpload;
 
   return (
@@ -80,9 +118,23 @@ function SyncCard({ sync }: { sync: SyncStatus }) {
       {pending > 0 && (
         <span className="text-caption text-fg-2">{plural(pending, "donnée en file d’attente", "données en file d’attente")}</span>
       )}
+      {outbox.waitingFor && (
+        <span className="text-caption text-fg-2">En attente de la reconnexion de {outbox.waitingFor}</span>
+      )}
       {outbox.failed > 0 && (
-        <span className="text-caption text-caution">
-          {plural(outbox.failed, "saisie refusée par le serveur", "saisies refusées par le serveur")}
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-caption text-caution">
+            {plural(outbox.failed, "saisie refusée par le serveur", "saisies refusées par le serveur")}
+          </span>
+          <button
+            type="button"
+            className="shrink-0 text-caption-strong text-fg-3 underline-offset-2 hover:text-fg-2 hover:underline disabled:opacity-50"
+            onClick={() => void outbox.discard()}
+            disabled={busy}
+            title="Supprimer de l’appareil les saisies refusées"
+          >
+            Écarter
+          </button>
         </span>
       )}
       {lastSyncAt && <span className="text-mono-sm text-fg-3">Dernière synchro {formatTime(lastSyncAt)} UTC</span>}
@@ -109,13 +161,18 @@ function SyncCard({ sync }: { sync: SyncStatus }) {
   );
 }
 
-/** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout. */
+/** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout + theme. */
 export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
   const pathname = usePathname();
-  const router = useRouter();
-  // Server data changed: after a write was acknowledged, or a live event from the mission server.
-  useOutboxSynced(() => router.refresh());
-  useRealtimeRefresh({ missionId: me.missionId, astronautId: me.id });
+  const refreshWhenIdle = useIdleRefresh();
+  // Live events feed the cards directly (lib/live-store.ts): no route refresh. After a long
+  // outage of the socket, events may have been missed: one refresh, once the user is idle.
+  useLiveConnection({ missionId: me.missionId, astronautId: me.id, onResync: refreshWhenIdle });
+  // Writes acknowledged later by the outbox: those the socket or the card itself does not
+  // reflect (a questionnaire in the mood widget, an exertion in the activity list…).
+  useOutboxSynced((acked) => {
+    if (acked.some((e) => !SHOWN_WITHOUT_REFRESH.has(e.kind))) refreshWhenIdle();
+  });
   const isActive = (e: NavEntry) =>
     pathname === e.href || pathname.startsWith(`${e.href}/`) || (e.match ?? []).some((m) => pathname.startsWith(m));
 
@@ -150,14 +207,17 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
 
       <NavItem entry={NAV_SETTINGS} active={isActive(NAV_SETTINGS)} />
 
-      <SyncCard sync={sync} />
+      <SyncCard sync={sync} owner={me.id} />
 
-      <form action={signOut}>
-        <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
-          <LogOut className="size-4" aria-hidden />
-          Se déconnecter
-        </button>
-      </form>
+      <div className="flex items-center justify-between gap-2">
+        <form action={() => signOut(me.id)}>
+          <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
+            <LogOut className="size-4" aria-hidden />
+            Se déconnecter
+          </button>
+        </form>
+        <ThemeSwitch />
+      </div>
     </aside>
   );
 }

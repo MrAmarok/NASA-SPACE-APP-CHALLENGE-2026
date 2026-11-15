@@ -10,9 +10,11 @@ import { SessionList } from "@/components/activity/session-list";
 import { CategoryHeader } from "@/components/category/category-header";
 import { provenanceLine, shortSource } from "@/components/category/format";
 import { PeriodTabs } from "@/components/category/period-tabs";
+import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer } from "@/components/layout/page-header";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { getActivity, getHydration } from "@/lib/api";
+import { PAGE_RISKS } from "@/lib/hrp";
 
 export const metadata: Metadata = { title: "Activité & Récupération — OrVitals" };
 
@@ -94,6 +96,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
           provenance={provenanceLine("real_device", "balance")}
         />
       </div>
+
+      <WhyWeTrack riskIds={PAGE_RISKS.activity} />
     </PageContainer>
   );
 }
