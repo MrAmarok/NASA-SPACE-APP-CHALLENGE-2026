@@ -15,6 +15,8 @@ import {
 } from "../services/interface-data";
 import { parseDuration, resolveRange } from "../services/metric-math";
 import { publishPersistedTelemetry } from "../services/realtime";
+import { exportFilename } from "../services/profile-export";
+import { exportCode, profileExportStream } from "../services/profile-export-stream";
 import { sleepWindowError } from "../services/sleep-nights";
 import { dataRequestService, HYDRATION_GOAL_ML } from "../services/reminders";
 import { UserPreference } from "../models/user-preference";
@@ -355,6 +357,38 @@ export const interfaceRoutes = new Elysia()
     }
     return interfaceData.sleep(user.getUuid(), Number(query.nights ?? 14) || 14);
   })
+  .get(
+    "/me/export",
+    async ({ headers, set }) => {
+      const user = await authenticatedUser(headers.authorization);
+      if (!user) {
+        set.status = 401;
+        return authError;
+      }
+      const filename = exportFilename(await exportCode(user.getUuid()));
+      return new Response(profileExportStream(user.getUuid()), {
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="${filename}"`,
+          "cache-control": "no-store",
+        },
+      });
+    },
+    {
+      detail: {
+        tags: ["Profile"],
+        summary: "Export all my data (CSV)",
+        description:
+          "Everything recorded about the signed-in crew member, as one UTF-8 CSV (with BOM), one row per record: " +
+          "`category,id,occurred_at,ended_at,metric,value,unit,source,origin,quality,details`. `details` is a JSON object " +
+          "with the rest of the record. Covers the profile, preferences, dashboards, reminder rules, data requests, alerts, " +
+          "exercise sessions, medical records (documents listed, not included), lab results and notes, health observations " +
+          "and every telemetry event (measurements, aggregates, questionnaires…). Never includes PIN or password hashes, " +
+          "sessions or API keys. Streamed.",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
   .get("/me/forecasts/:metric", async ({ headers, params, query, set }) => {
     const user = await authenticatedUser(headers.authorization);
     if (!user) {

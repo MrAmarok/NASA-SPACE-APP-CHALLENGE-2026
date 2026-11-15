@@ -10,6 +10,7 @@ import { isSleepSchedule, normalizeClock } from "@/lib/sleep-schedule";
 import type { SleepSchedule } from "@/lib/types";
 import type { DashboardWidget, Device, ReminderRule, UserSettings, WidgetCatalogItem } from "@/lib/types";
 import { AppearanceSection } from "./appearance-section";
+import { DataExportSection } from "./data-export-section";
 import { countChanges, initialPrefs, type PrivacyPrefs, type Prefs } from "./prefs";
 import { PrivacySection } from "./privacy-section";
 import { RemindersSection } from "./reminders-section";
@@ -234,6 +235,7 @@ export function SettingsScreen({
             sessionLockMinutes={settings.privacy.sessionLockMinutes}
             onChange={(key, value) => update((p) => ({ ...p, privacy: { ...p.privacy, [key]: value } }))}
           />
+          <DataExportSection id="settings-data" />
           <AppearanceSection id="settings-appearance" />
         </div>
       </div>
