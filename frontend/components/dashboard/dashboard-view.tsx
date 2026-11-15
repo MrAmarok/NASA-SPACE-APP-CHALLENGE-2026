@@ -1,10 +1,10 @@
 "use client";
 
 import type { GridStackWidget } from "gridstack";
-import { Bell, Check, LayoutGrid, Lock, Plus, RefreshCw } from "lucide-react";
+import { Check, LayoutGrid, Lock, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { PeriodSelector } from "@/components/ui/controls";
 import { useOutbox, writeStatusMessage, type EnqueueResult } from "@/lib/outbox";
 import type { DashboardWidget, Period, WidgetCatalogItem, WidgetId } from "@/lib/types";
@@ -60,7 +60,6 @@ export function DashboardView({
   astronautId,
   firstname,
   subtitle,
-  attention,
   todo,
   widgets,
   layout,
@@ -72,9 +71,7 @@ export function DashboardView({
   astronautId: string;
   firstname: string;
   subtitle: ReactNode;
-  /** Items needing attention today (alerts + requests) — drives the notification dot. */
-  attention: number;
-  /** Server-rendered "To do today" block (outside the grid). */
+  /** Server-rendered "À faire aujourd'hui" block (outside the grid). */
   todo: ReactNode;
   /** Server-rendered body of every catalog widget. */
   widgets: Record<WidgetId, ReactNode>;
@@ -195,17 +192,6 @@ export function DashboardView({
                 <Button variant="secondary" leadingIcon={<LayoutGrid aria-hidden />} onClick={startEditing}>
                   Customize
                 </Button>
-                <span className="relative">
-                  <IconButton
-                    label={attention ? `Notifications: ${plural(attention, "item", "items")} pending` : "Notifications"}
-                    onClick={() => document.getElementById("todo")?.scrollIntoView({ behavior: "smooth" })}
-                  >
-                    <Bell aria-hidden />
-                  </IconButton>
-                  {attention > 0 && (
-                    <span aria-hidden className="pointer-events-none absolute right-1.5 top-1.5 size-2 rounded-full bg-caution" />
-                  )}
-                </span>
               </>
             }
           />

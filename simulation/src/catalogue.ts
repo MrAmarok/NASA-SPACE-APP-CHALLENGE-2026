@@ -1,5 +1,5 @@
 /**
- * LUNA-7 device catalogue. Baselines continue the seeded demo scenario
+ * ARTEMIS-5 device catalogue. Baselines continue the seeded demo scenario
  * (backend/src/seed/scenario.ts, frontend/lib/mock/*) instead of contradicting
  * it: same device ids, same latest values, same units.
  *
@@ -9,7 +9,7 @@
  */
 import { topicPart, type Channel, type DeviceKind, type DeviceSpec } from "./telemetry";
 
-export const DEFAULT_MISSION_ID = "luna-7";
+export const DEFAULT_MISSION_ID = "artemis-5";
 export const DEFAULT_CREW = ["AX-01", "AX-02", "AX-03", "AX-04", "AX-05", "AX-06"];
 /** Elena's (AX-01) seeded mission dose on day 42. */
 export const DEFAULT_START_DOSE_MGY = 18.4;
@@ -199,7 +199,7 @@ export function fleetOptionsFromEnv(env: Env = process.env): FleetOptions {
  */
 export function deviceFromEnv(env: Env = process.env): { missionId: string; spec: DeviceSpec } {
   if (env.DEVICE_PROFILE && !env.DEVICE_KIND) {
-    throw new Error("DEVICE_PROFILE was replaced by DEVICE_KIND (watch, vest, oximeter, dosimeter, env_sensor). Run the whole LUNA-7 fleet with bun run fleet.");
+    throw new Error("DEVICE_PROFILE was replaced by DEVICE_KIND (watch, vest, oximeter, dosimeter, env_sensor). Run the whole ARTEMIS-5 fleet with bun run fleet.");
   }
   const options = fleetOptionsFromEnv({ ...env, CREW: undefined });
   const kind = env.DEVICE_KIND as DeviceKind | undefined;

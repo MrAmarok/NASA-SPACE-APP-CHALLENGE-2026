@@ -21,7 +21,7 @@ download: false
 <div class="hero">
 <Reveal><p class="mission-label">NASA Space Apps Challenge · Project demonstration</p></Reveal>
 <Reveal :delay="0.15"><h1 class="wordmark">OrVitals<span class="accent">.</span></h1></Reveal>
-<Reveal :delay="0.35"><p class="hero-line">Crew health.<br>With the whole mission in view.</p></Reveal>
+<Reveal :delay="0.35"><p class="hero-line">Crew health.<br>With the whole mission in mind.</p></Reveal>
 <Reveal :delay="0.6"><p class="deck">A personal mission dashboard connecting astronaut observations, wearable sensors, and habitat telemetry.</p></Reveal>
 </div>
 <OrbitalMark />
@@ -37,10 +37,10 @@ title: The question behind the measurements
 <Reveal><h1>How am I doing,<br>in this environment?</h1></Reveal>
 <div class="context-grid">
 <Reveal :delay="0.2" class="signal"><span class="symbol">♡</span><strong>The body</strong><p>Heart rate, oxygen saturation,<br>respiration, radiation exposure.</p></Reveal>
-<Reveal :delay="0.4" class="signal"><span class="symbol">◷</span><strong>The day</strong><p>Sleep, exercise, hydration,<br>fatigue and personal observations.</p></Reveal>
-<Reveal :delay="0.6" class="signal"><span class="symbol">⊕</span><strong>The habitat</strong><p>Air quality, cabin conditions,<br>and sensor availability.</p></Reveal>
+<Reveal :delay="0.4" class="signal"><span class="symbol">◷</span><strong>Daily checkpoints</strong><p>Sleep, exercise, hydration,<br>fatigue and personal observations.</p></Reveal>
+<Reveal :delay="0.6" class="signal"><span class="symbol">⊕</span><strong>Habitat telemetry</strong><p>Air quality, cabin conditions,<br>and sensor availability.</p></Reveal>
 </div>
-<Reveal :delay="0.85"><p class="takeaway">A reading needs its history. A crew member needs the context.</p></Reveal>
+<Reveal :delay="0.85"><p class="takeaway">The program keeps an history, the crew can focus on the context.</p></Reveal>
 
 <!--
 A heart-rate measurement alone does not explain how someone feels. OrVitals puts measurements beside daily observations and cabin conditions so the crew can review them together. It supports awareness, not automated medical diagnosis.
@@ -52,7 +52,7 @@ title: A dashboard around the crew member
 
 <div class="split">
 <div>
-<Reveal><h1>Your mission.<br>Your view.</h1></Reveal>
+<Reveal><h1>Your mission.<br>Your dashboard.</h1></Reveal>
 <Reveal :delay="0.2"><p class="deck">Choose the widgets that matter.<br>Keep personal trends and daily actions together.</p></Reveal>
 <Reveal :delay="0.45"><p class="detail">Implemented screens cover vitals, sleep, activity, questionnaires, medical history, and the habitat.</p></Reveal>
 </div>
@@ -95,7 +95,7 @@ title: From a sensor to a shared mission record
 <Reveal :delay="0.95"><span class="connector">→</span></Reveal>
 <Reveal :delay="1.05"><div class="node"><span>04</span><strong>Crew dashboard</strong><p>Read history and<br>personal context</p></div></Reveal>
 </div>
-<Reveal :delay="1.25"><p class="takeaway">LUNA-7 demo scenario · Six crew members · Synthetic sensor data</p></Reveal>
+<Reveal :delay="1.25"><p class="takeaway">Artemis V demo scenario · Six crew members · Synthetic sensor data</p></Reveal>
 <p class="footnote">Telemetry uses NATS JetStream, time-series storage, caching, raw archives, and WebSocket events. Health observations follow a separate API route.</p>
 
 <!--

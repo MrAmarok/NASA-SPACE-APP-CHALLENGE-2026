@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { clearFailures, hashPin, lockedUntil, openVerifiers, recordFailure, sealVerifiers, verifyPin, type PinVerifiers } from "./crew-pins";
 
-const profile = { firstname: "Elena", lastname: "Vasquez", role: "commander", missionId: "luna-7", userId: "user-elena" };
+const profile = { firstname: "Elena", lastname: "Vasquez", role: "commander", missionId: "artemis-5", userId: "user-elena" };
 
 describe("crew-pins", () => {
   test("only the PIN that was learned online opens the session offline", () => {

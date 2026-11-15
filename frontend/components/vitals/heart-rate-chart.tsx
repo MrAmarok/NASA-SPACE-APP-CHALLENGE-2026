@@ -51,6 +51,7 @@ export function HeartRateChart({ series, provenance }: { series: MetricSeries; p
         ))}
         <div className="absolute inset-y-0 right-0 left-9">
           <LineChart
+            showYAxis={false}
             points={series.points}
             domain={domain}
             height={HEIGHT}

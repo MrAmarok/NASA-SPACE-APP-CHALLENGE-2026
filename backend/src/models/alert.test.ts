@@ -11,7 +11,7 @@ const row = (
   Alert.fromDatabase({
     id,
     astronautId: "user-1",
-    missionId: "luna-7",
+    missionId: "artemis-5",
     category: "vitals",
     severity,
     kind: "experimental_trend",

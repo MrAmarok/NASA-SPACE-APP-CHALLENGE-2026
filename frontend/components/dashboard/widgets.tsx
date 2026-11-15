@@ -1,4 +1,4 @@
-import { PeriodStats } from "./period-stats";
+import { PeriodStats, periodStats } from "./period-stats";
 import { periodDays, pointsForPeriod } from "@/lib/period";
 import type { SeriesPoint } from "@/lib/types";
 import type { ReactNode } from "react";
@@ -97,22 +97,31 @@ function VitalWidget({
 
 function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRate7d"] }) {
   const ref = series.reference;
+  const stats = periodStats(series.points);
   const note = series.annotations?.[0]?.label;
   const span = series.period === "24h" ? "24-hour" : series.period === "30d" ? "30-day" : "7-day";
+  const levels = [
+    ...series.points.flatMap((point) => point.value != null && Number.isFinite(point.value) ? [point.value] : []),
+    ...(ref ? [ref.low, ref.high] : []),
+  ];
+  const domain: [number, number] = levels.length
+    ? [Math.max(0, Math.floor((Math.min(...levels) - 2) / 5) * 5), Math.ceil((Math.max(...levels) + 2) / 5) * 5]
+    : [0, 100];
   return (
     <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`${span} heart rate trend`} tag="simulated · watch">
       <WidgetValue value={series.summary.avg} unit="bpm on average" />
-      <WidgetContext dot={ref ? "nominal" : "neutral"} keepWhenEditing hideWhenShort>
-        Between {series.summary.min} and {series.summary.max} bpm
+      <WidgetContext dot="neutral" keepWhenEditing hideWhenShort>
+        Between {stats?.min ?? "—"} and {stats?.max ?? "—"} bpm
         {ref ? ` · usual range ${ref.low}–${ref.high}` : ""}
       </WidgetContext>
       <LineChart
         points={series.points}
-        domain={[50, 95]}
+        domain={domain}
         height={96}
         band={ref ? [ref.low, ref.high] : undefined}
         label={`Heart rate, ${span} period`}
-        className="shrink-0"
+        unit="bpm"
+        className="min-h-0 flex-1 h-auto!"
       />
       {note && <p className="truncate text-caption text-fg-3 [@container(max-height:300px)]:hidden">{note}</p>}
     </WidgetCard>
@@ -160,7 +169,7 @@ function SleepWidget({ sleep, period, days }: { sleep: DashboardWidgetData["slee
         points={inPeriod.map((night) => ({ value: night.durationMin }))}
         unit="min"
         period={period}
-        format={formatDuration}
+        duration
       />
       <SleepTrend
         nights={sleep.nights}
@@ -232,6 +241,7 @@ function SleepForecastWidget({
           <LineChart
             points={nights.slice(-4).map((n) => ({ value: n.durationMin }))}
             forecast={forecast.points}
+            duration
             domain={[200, 460]}
             height={64}
             label={`Sleep duration: last ${Math.min(4, nights.length)} nights, then the experimental forecast with its uncertainty margin`}

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { formatDuration, formatNumber } from "@/lib/format";
 
 /**
  * Lightweight SVG charts matching the Figma V2 style: thin 1.5 px lines, no area
@@ -10,6 +11,20 @@ type Domain = [number, number];
 
 const scale = (v: number, [lo, hi]: Domain, size: number) => size - ((v - lo) / (hi - lo || 1)) * size;
 
+type AxisProps = { unit?: string; duration?: boolean; showYAxis?: boolean };
+
+function YAxis({ domain, height, unit, duration }: AxisProps & { domain: Domain; height: number }) {
+  const ticks = height < 60 ? [domain[1], domain[0]] : [domain[1], (domain[0] + domain[1]) / 2, domain[0]];
+  const format = (value: number) => duration
+    ? Math.abs(value) < 60 ? `${Math.round(value)} min` : formatDuration(value)
+    : `${formatNumber(value, Number.isInteger(value) ? 0 : 1)}${unit ? ` ${unit}` : ""}`;
+  return (
+    <div aria-hidden className="flex h-full shrink-0 flex-col items-end justify-between text-[10px] leading-none tabular-nums text-fg-3">
+      {ticks.map((value, i) => <span key={i}>{format(value)}</span>)}
+    </div>
+  );
+}
+
 /** Compact sparkline. */
 export function Sparkline({
   values,
@@ -18,6 +33,8 @@ export function Sparkline({
   color = "var(--accent)",
   className,
   label,
+  unit,
+  duration,
 }: {
   values: number[];
   height?: number;
@@ -25,22 +42,25 @@ export function Sparkline({
   color?: string;
   className?: string;
   label?: string;
-}) {
+} & AxisProps) {
   const W = 100;
   const pad = 4;
   const d: Domain = domain ?? [Math.min(...values), Math.max(...values)];
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, pad + scale(v, d, height - pad * 2)] as const);
+  const pts = values.map((v, i) => [(i / Math.max(1, values.length - 1)) * W, pad + scale(v, d, height - pad * 2)] as const);
   const path = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
   const last = pts[pts.length - 1];
   return (
-    <div className={cn("relative w-full", className)} style={{ height }} role="img" aria-label={label}>
-      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-        <path d={path} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-      </svg>
-      <span
-        className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-        style={{ left: `${last[0]}%`, top: last[1], background: color }}
-      />
+    <div className={cn("flex w-full gap-2", className)} style={{ height }} role="img" aria-label={label}>
+      <YAxis domain={d} height={height} unit={unit} duration={duration} />
+      <div className="relative h-full min-w-0 flex-1">
+        <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+          <path d={path} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+        {last && <span
+          className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ left: `${last[0]}%`, top: last[1], background: color }}
+        />}
+      </div>
     </div>
   );
 }
@@ -74,6 +94,8 @@ export function BarChart({
   showLabels = true,
   className,
   label,
+  unit,
+  duration,
 }: {
   bars: Bar[];
   max: number;
@@ -83,54 +105,57 @@ export function BarChart({
   showLabels?: boolean;
   className?: string;
   label?: string;
-}) {
+} & AxisProps) {
   // Reserve most of the width for bars even when a widget displays 30 nights.
   const columnGap = `${Math.min(6, 35 / Math.max(1, bars.length - 1))}%`;
   return (
-    <div className={cn("w-full", className)} role="img" aria-label={label}>
-      <div className="relative flex items-end" style={{ height, columnGap }}>
-        {reference != null && (
-          <div
-            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-fg-3"
-            style={{ bottom: `${(reference / max) * 100}%` }}
-          >
-            {referenceLabel && (
-              <span className="absolute -top-5 right-0 text-mono-sm text-fg-3">{referenceLabel}</span>
-            )}
-          </div>
-        )}
-        {bars.map((b, i) => (
-          <div key={i} className="relative flex h-full min-w-0 flex-1 items-end">
-            {b.range && (
-              <div
-                className="absolute inset-x-0 rounded-sm bg-violet/12"
-                style={{ bottom: `${(b.range[0] / max) * 100}%`, height: `${((b.range[1] - b.range[0]) / max) * 100}%` }}
-              />
-            )}
-            {b.value == null ? (
-              <div className="h-1 w-full rounded-sm border border-dashed border-line-strong" title="No data" />
-            ) : (
-              <div
-                className={cn(
-                  "relative w-full rounded-t-sm",
-                  barTone[b.tone ?? "neutral"],
-                  b.dashed && b.tone !== "forecast" && "border border-dashed border-accent bg-transparent",
-                )}
-                style={{ height: `${Math.max(2, (b.value / max) * 100)}%` }}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-      {showLabels && (
-        <div className="mt-2 flex" style={{ columnGap }}>
+    <div className={cn("flex w-full gap-2", className)} role="img" aria-label={label}>
+      <div style={{ height }}><YAxis domain={[0, max]} height={height} unit={unit} duration={duration} /></div>
+      <div className="min-w-0 flex-1">
+        <div className="relative flex items-end" style={{ height, columnGap }}>
+          {reference != null && (
+            <div
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-fg-3"
+              style={{ bottom: `${(reference / max) * 100}%` }}
+            >
+              {referenceLabel && (
+                <span className="absolute -top-5 right-0 text-mono-sm text-fg-3">{referenceLabel}</span>
+              )}
+            </div>
+          )}
           {bars.map((b, i) => (
-            <span key={i} className="min-w-0 flex-1 truncate text-center text-mono-sm text-fg-3">
-              {b.label}
-            </span>
+            <div key={i} className="relative flex h-full min-w-0 flex-1 items-end">
+              {b.range && (
+                <div
+                  className="absolute inset-x-0 rounded-sm bg-violet/12"
+                  style={{ bottom: `${(b.range[0] / max) * 100}%`, height: `${((b.range[1] - b.range[0]) / max) * 100}%` }}
+                />
+              )}
+              {b.value == null ? (
+                <div className="h-1 w-full rounded-sm border border-dashed border-line-strong" title="No data" />
+              ) : (
+                <div
+                  className={cn(
+                    "relative w-full rounded-t-sm",
+                    barTone[b.tone ?? "neutral"],
+                    b.dashed && b.tone !== "forecast" && "border border-dashed border-accent bg-transparent",
+                  )}
+                  style={{ height: `${Math.max(2, (b.value / max) * 100)}%` }}
+                />
+              )}
+            </div>
           ))}
         </div>
-      )}
+        {showLabels && (
+          <div className="mt-2 flex" style={{ columnGap }}>
+            {bars.map((b, i) => (
+              <span key={i} className="min-w-0 flex-1 truncate text-center text-mono-sm text-fg-3">
+                {b.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -148,6 +173,9 @@ export function LineChart({
   color = "var(--accent)",
   className,
   label,
+  unit,
+  duration,
+  showYAxis = true,
 }: {
   points: LinePoint[];
   domain: Domain;
@@ -158,7 +186,7 @@ export function LineChart({
   color?: string;
   className?: string;
   label?: string;
-}) {
+} & AxisProps) {
   const W = 1000;
   const n = points.length + (forecast?.length ?? 0);
   const x = (i: number) => (i / Math.max(1, n - 1)) * W;
@@ -184,26 +212,29 @@ export function LineChart({
     fBand = `M${x(lastIdx)} ${y(lastVal)} ${up} ${down} Z`;
   }
   return (
-    <div className={cn("relative w-full", className)} style={{ height }} role="img" aria-label={label}>
-      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-        {band && (
-          <rect x={0} width={W} y={y(band[1])} height={y(band[0]) - y(band[1])} fill="var(--nominal)" opacity={0.08} />
+    <div className={cn("flex w-full gap-2", className)} style={{ height }} role="img" aria-label={label}>
+      {showYAxis && <YAxis domain={domain} height={height} unit={unit} duration={duration} />}
+      <div className="relative h-full min-w-0 flex-1">
+        <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+          {band && (
+            <rect x={0} width={W} y={y(band[1])} height={y(band[0]) - y(band[1])} fill="var(--nominal)" opacity={0.08} />
+          )}
+          {reference != null && (
+            <line x1={0} x2={W} y1={y(reference)} y2={y(reference)} stroke="var(--fg-3)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+          )}
+          {fBand && <path d={fBand} fill="var(--violet)" opacity={0.16} />}
+          <path d={segs.join(" ")} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          {fPath && (
+            <path d={fPath} fill="none" stroke="var(--violet)" strokeWidth={1.5} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+          )}
+        </svg>
+        {lastVal != null && (
+          <span
+            className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ left: `${(x(lastIdx) / W) * 100}%`, top: `${(y(lastVal) / height) * 100}%`, background: color }}
+          />
         )}
-        {reference != null && (
-          <line x1={0} x2={W} y1={y(reference)} y2={y(reference)} stroke="var(--fg-3)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        )}
-        {fBand && <path d={fBand} fill="var(--violet)" opacity={0.16} />}
-        <path d={segs.join(" ")} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-        {fPath && (
-          <path d={fPath} fill="none" stroke="var(--violet)" strokeWidth={1.5} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
-        )}
-      </svg>
-      {lastVal != null && (
-        <span
-          className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ left: `${(x(lastIdx) / W) * 100}%`, top: y(lastVal), background: color }}
-        />
-      )}
+      </div>
     </div>
   );
 }

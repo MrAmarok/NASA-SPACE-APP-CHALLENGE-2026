@@ -51,11 +51,11 @@ function ReferenceContext({ value, within, now }: { value: LatestValue | undefin
   );
 }
 
-function MiniTrend({ values, label }: { values: number[] | undefined; label: string }) {
+function MiniTrend({ values, label, unit }: { values: number[] | undefined; label: string; unit: string }) {
   if (!values || values.length < 2) return null;
   return (
-    <div className="w-[72px] shrink-0 @max-[14rem]:hidden">
-      <Sparkline values={values} height={28} label={label} />
+    <div className="w-[112px] shrink-0 @max-[20rem]:hidden">
+      <Sparkline values={values} height={28} label={label} unit={unit} />
     </div>
   );
 }
@@ -107,7 +107,7 @@ export function LiveVitalWidget({
     <WidgetCard icon={WIDGET_META[id].icon} title={title} tag={value ? provenance(value.origin) : "no source"}>
       <div className="flex items-center justify-between gap-3">
         <WidgetValue value={value?.value ?? null} unit={unit} />
-        <MiniTrend values={values} label={`${title}, latest readings`} />
+        <MiniTrend values={values} label={`${title}, latest readings`} unit={unit} />
       </div>
       <ReferenceContext value={value} within={within} now={now} />
       {stats}

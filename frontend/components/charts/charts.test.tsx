@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Children, isValidElement, type CSSProperties, type ReactNode } from "react";
-import { BarChart } from "./charts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BarChart, LineChart, Sparkline } from "./charts";
 
 for (const count of [7, 14, 30]) {
   test(`${count} sleep bars and their labels retain space inside the widget`, () => {
@@ -10,7 +11,8 @@ for (const count of [7, 14, 30]) {
       max: 480,
       reference: 410,
     });
-    const rows = Children.toArray(chart.props.children).filter(isValidElement);
+    const plot = Children.toArray(chart.props.children).filter(isValidElement)[1];
+    const rows = Children.toArray((plot.props as { children: ReactNode }).children).filter(isValidElement);
     assert.equal(rows.length, 2);
     for (const row of rows) {
       const props = row.props as { className: string; style?: CSSProperties; children: ReactNode };
@@ -22,3 +24,22 @@ for (const count of [7, 14, 30]) {
     }
   });
 }
+
+test("line charts label their vertical scale in the metric unit", () => {
+  const html = renderToStaticMarkup(<LineChart points={[{ value: 70 }]} domain={[50, 90]} unit="bpm" />);
+  for (const tick of ["50 bpm", "70 bpm", "90 bpm"]) assert.ok(html.includes(tick));
+});
+
+test("sleep axes display hours and minutes and compact axes retain both bounds", () => {
+  const sleep = renderToStaticMarkup(<LineChart points={[{ value: 420 }]} domain={[360, 480]} duration />);
+  for (const tick of ["6h 00m", "7h 00m", "8h 00m"]) assert.ok(sleep.includes(tick));
+  const compact = renderToStaticMarkup(<Sparkline values={[60, 80]} height={28} unit="bpm" />);
+  assert.ok(compact.includes("60 bpm"));
+  assert.ok(compact.includes("80 bpm"));
+  assert.ok(!compact.includes("70 bpm"));
+});
+
+test("charts with an existing custom axis can suppress the shared axis", () => {
+  const html = renderToStaticMarkup(<LineChart points={[{ value: 70 }]} domain={[50, 90]} unit="bpm" showYAxis={false} />);
+  assert.ok(!html.includes("90 bpm"));
+});

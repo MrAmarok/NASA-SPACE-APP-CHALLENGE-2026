@@ -140,7 +140,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
       astronautId={me.id}
       firstname={me.firstname}
       subtitle={subtitle}
-      attention={attention}
       todo={<LiveTodoStrip alerts={alerts} requests={requests} astronautId={me.id} serverNow={clockNow()} />}
       widgets={widgets}
       layout={dashboard.layout}

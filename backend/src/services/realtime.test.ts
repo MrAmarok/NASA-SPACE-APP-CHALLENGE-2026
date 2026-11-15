@@ -7,7 +7,7 @@ const row = (overrides: Partial<TelemetryRow>): TelemetryRow => ({
   anonymousId: "device",
   userId: null,
   name: "metric",
-  missionId: "luna-7",
+  missionId: "artemis-5",
   source: "ENV-HAB-1",
   metric: null,
   value: null,
@@ -19,7 +19,7 @@ const row = (overrides: Partial<TelemetryRow>): TelemetryRow => ({
   ...overrides,
 });
 
-const elena = { userId: "user-elena", code: "AX-01", missionId: "luna-7" };
+const elena = { userId: "user-elena", code: "AX-01", missionId: "artemis-5" };
 
 describe("typedEventsFor", () => {
   test("environment metrics become environment.reading with a normalized unit", () => {
@@ -59,7 +59,7 @@ describe("typedEventsFor", () => {
       elena,
     );
     expect(event.type).toBe("measurement.created");
-    expect(event.payload).toMatchObject({ missionId: "luna-7", astronautId: "AX-01" });
+    expect(event.payload).toMatchObject({ missionId: "artemis-5", astronautId: "AX-01" });
     expect(event.payload.measurement).toMatchObject({
       astronautId: "AX-01",
       metric: "heart_rate",
@@ -100,7 +100,7 @@ describe("typedEventsFor", () => {
     expect(event).toEqual({
       type: "device.status",
       payload: {
-        missionId: "luna-7",
+        missionId: "artemis-5",
         device: {
           id: "DP-01",
           kind: "dosimeter",

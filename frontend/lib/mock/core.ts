@@ -8,22 +8,22 @@ import type {
   SyncStatus,
 } from "../types";
 
-/** Demo scenario: Mission LUNA-7, Saturday 14 Nov 2026 14:06 UTC (see lib/format NOW). */
+/** Demo scenario: Mission ARTEMIS-5, Saturday 14 Nov 2026 14:06 UTC (see lib/format NOW). */
 
 export const mission: Mission = {
-  id: "luna-7",
-  name: "LUNA-7",
+  id: "artemis-5",
+  name: "ARTEMIS-5",
   startedAt: "2026-10-03T00:44:00Z",
   crewCount: 6,
 };
 
 export const astronauts: Astronaut[] = [
-  { id: "AX-01", firstname: "Elena", lastname: "Vasquez", initials: "EV", role: "Commander", missionId: "luna-7" },
-  { id: "AX-02", firstname: "Kenji", lastname: "Mori", initials: "KM", role: "Pilot", missionId: "luna-7" },
-  { id: "AX-03", firstname: "Amara", lastname: "Okafor", initials: "AO", role: "Medical officer", missionId: "luna-7" },
-  { id: "AX-04", firstname: "Lukas", lastname: "Brandt", initials: "LB", role: "Systems engineer", missionId: "luna-7" },
-  { id: "AX-05", firstname: "Sofia", lastname: "Lindqvist", initials: "SL", role: "Mission specialist", missionId: "luna-7" },
-  { id: "AX-06", firstname: "Rahul", lastname: "Desai", initials: "RD", role: "Flight engineer", missionId: "luna-7" },
+  { id: "AX-01", firstname: "Elena", lastname: "Vasquez", initials: "EV", role: "Commander", missionId: "artemis-5" },
+  { id: "AX-02", firstname: "Kenji", lastname: "Mori", initials: "KM", role: "Pilot", missionId: "artemis-5" },
+  { id: "AX-03", firstname: "Amara", lastname: "Okafor", initials: "AO", role: "Medical officer", missionId: "artemis-5" },
+  { id: "AX-04", firstname: "Lukas", lastname: "Brandt", initials: "LB", role: "Systems engineer", missionId: "artemis-5" },
+  { id: "AX-05", firstname: "Sofia", lastname: "Lindqvist", initials: "SL", role: "Mission specialist", missionId: "artemis-5" },
+  { id: "AX-06", firstname: "Rahul", lastname: "Desai", initials: "RD", role: "Flight engineer", missionId: "artemis-5" },
 ];
 
 const byId = (id: string) => astronauts.find((a) => a.id === id)!;

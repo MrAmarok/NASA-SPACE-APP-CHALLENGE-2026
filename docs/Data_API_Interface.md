@@ -43,7 +43,7 @@ Route status legend:
 
 | Data shown | Mockup example | Route |
 |---|---|---|
-| Mission name, mission day, mission clock | "MISSION LUNA-7", "T+042d 13:22:07", "Mission day 42" | 🆕 `GET /missions/:missionId`. The clock is computed on the frontend 💻 from `startedAt`. |
+| Mission name, mission day, mission clock | "MISSION ARTEMIS-5", "T+042d 13:22:07", "Mission day 42" | 🆕 `GET /missions/:missionId`. The clock is computed on the frontend 💻 from `startedAt`. |
 | Connection state to the mission server | "Mission server offline · local network active" | 💻 detected on the frontend (failed `GET /health`). |
 | Data waiting to sync | "12 items queued" | 💻 number of entries in the Dexie outbox |
 | Last sync | "Last sync 13:41 UTC" | 💻 recorded by the frontend after a successful `POST /sync/push` |
@@ -282,7 +282,7 @@ The existing server only sends `ready` and `telemetry`. To add:
 
 ```jsonc
 // client → server, after connecting
-{ "type": "subscribe", "missionId": "luna-7", "astronautId": "AX-01" }
+{ "type": "subscribe", "missionId": "artemis-5", "astronautId": "AX-01" }
 
 // server → client
 { "type": "measurement.created", "measurement": Measurement }

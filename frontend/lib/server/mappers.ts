@@ -156,7 +156,7 @@ export function toMission(raw: unknown, fallbackStartedAt: string): Mission {
   const name = str(m.name) ?? id;
   return {
     id,
-    // The server echoes the id as the name ("luna-7"): show the mission designation.
+    // The server echoes the id as the name ("artemis-5"): show the mission designation.
     name: name === id ? id.toUpperCase() : name,
     startedAt: str(m.startedAt) ?? fallbackStartedAt,
     crewCount: num(m.crewSize) ?? num(m.crewCount) ?? 0,

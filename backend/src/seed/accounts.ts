@@ -1,5 +1,5 @@
 /**
- * Crew accounts for the LUNA-7 scenario: user, credential, astronaut profile
+ * Crew accounts for the ARTEMIS-5 scenario: user, credential, astronaut profile
  * (code, role, PIN, badge), preferences and the personal gridstack dashboard.
  * Every step is an upsert keyed on the crew email / astronaut code.
  */

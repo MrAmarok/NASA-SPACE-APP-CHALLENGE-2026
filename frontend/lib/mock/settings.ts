@@ -41,7 +41,7 @@ export const widgetCatalog: WidgetCatalogItem[] = [
   { id: "spo2", label: "Blood oxygen", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
   { id: "blood-pressure", label: "Blood pressure", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
   { id: "respiration", label: "Breathing rate", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "hr-trend-7d", label: "7-day heart rate trend", category: "Vitals", default: { w: 6, h: 4 }, min: { w: 6, h: 3 }, max: { w: 12, h: 4 } },
+  { id: "hr-trend-7d", label: "7-day heart rate trend", category: "Vitals", default: { w: 6, h: 2 }, min: { w: 6, h: 2 }, max: { w: 12, h: 3 } },
   { id: "sleep", label: "Sleep", category: "Sleep & Mind", default: { w: 6, h: 4 }, min: { w: 6, h: 3 }, max: { w: 12, h: 4 } },
   { id: "mood", label: "Fatigue & mood", category: "Sleep & Mind", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
   { id: "forecast-sleep", label: "Sleep forecast (experimental)", category: "Sleep & Mind", default: { w: 6, h: 2 }, min: { w: 6, h: 2 }, max: { w: 12, h: 4 } },

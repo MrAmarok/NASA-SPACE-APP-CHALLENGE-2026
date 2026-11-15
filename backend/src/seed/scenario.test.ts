@@ -58,13 +58,13 @@ describe("buildScenario", () => {
       42 * DAY_MS + 13 * HOUR_MS + 22 * MINUTE_MS,
     );
     const mission = scenario.rows.find((row) => row.name === "mission.started");
-    expect(props(mission!).name).toBe("LUNA-7");
+    expect(props(mission!).name).toBe("ARTEMIS-5");
   });
 
   test("every row is owned by the seed, typed and never in the future (except forecasts)", () => {
     for (const row of scenario.rows) {
       expect(row.anonymousId).toBe(SEED_ANONYMOUS_ID);
-      expect(row.missionId).toBe("luna-7");
+      expect(row.missionId).toBe("artemis-5");
       expect(typeof props(row).origin).toBe("string");
       expect((row.createdAt as Date).getTime()).toBeLessThanOrEqual(scenario.anchor.getTime());
       if (row.name !== "forecast") {
@@ -174,7 +174,7 @@ describe("buildScenario", () => {
       const times = rows.map((row) => (row.occurredAt as Date).getTime()).sort((a, b) => a - b);
       expect(times[0]).toBeGreaterThanOrEqual(start);
       expect(times[0] - start).toBeLessThan(15 * MINUTE_MS);
-      expect(rows.every((row) => row.userId === null && row.missionId === "luna-7")).toBe(true);
+      expect(rows.every((row) => row.userId === null && row.missionId === "artemis-5")).toBe(true);
       expect(new Set(times).size).toBe(times.length);
       for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBe(15 * MINUTE_MS);
     }

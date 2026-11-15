@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "OrVitals — Crew Health Monitor",
-  description: "Crew health monitoring — Mission LUNA-7",
+  description: "Crew health monitoring — Mission ARTEMIS-5",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

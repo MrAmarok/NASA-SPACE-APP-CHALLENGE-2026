@@ -19,7 +19,7 @@ The browser monitor subscribes directly to MQTT. It shows device status, charts,
 To run the local demo, install Bun and Docker with the Compose plugin, and start the Docker daemon. The simulation bridge uses host networking for Linux/NixOS. Python tooling is only needed for the optional ML commands below.
 
 From the repository root, run `bun run simulation:start` to start the infrastructure,
-migrate the database, configure the ingestion key, seed the LUNA-7 demo scenario
+migrate the database, configure the ingestion key, seed the ARTEMIS-5 demo scenario
 (crew AX-01…AX-06, PIN `123456`), and start the backend, MQTT bridge, and the
 station devices. The command waits for service health before starting
 the bridge. An existing `.env` is preserved. Use `bun run simulation:stop` to
@@ -47,7 +47,7 @@ The steps below are an alternative for running the backend directly on the host.
    bun run simulation:backend
    ```
 
-   `db:seed` creates or refreshes the idempotent LUNA-7 demo scenario: mission `luna-7`, crew AX-01…AX-06 (sign in with `POST /auth/crew-login`, PIN `123456` unless `SEED_PIN` is set) and 14 days of history anchored on the current time. Re-run it right before a demo; `SEED_RESET=1` also clears entries made through the API.
+   `db:seed` creates or refreshes the idempotent ARTEMIS-5 demo scenario: mission `artemis-5`, crew AX-01…AX-06 (sign in with `POST /auth/crew-login`, PIN `123456` unless `SEED_PIN` is set) and 14 days of history anchored on the current time. Re-run it right before a demo; `SEED_RESET=1` also clears entries made through the API.
 
    Setup saves a valid key to the root `.env` without printing it and reuses it on later runs. These scripts explicitly load that file. Keep this terminal running. The API listens on port 3001 (`PORT` overrides it).
 
@@ -58,7 +58,7 @@ The steps below are an alternative for running the backend directly on the host.
    docker compose logs -f mqtt-bridge
    ```
 
-   `station-devices` runs the LUNA-7 fleet in one process under mission `luna-7`: for each crew member a watch (heart rate, 10 s), a vest (respiratory rate, 30 s), an oximeter (SpO₂, 60 s) and a personal dosimeter (dose rate and cumulative dose, 60 s; AX-01's dosimeter keeps its weak signal, one packet every 5 min), plus the habitat sensors of the laboratory, habitat and node 2 (every 15 s; the airlock stays silent unless `ENABLE_AIRLOCK=true`). Health readings go to `/health-observations` attributed to the crew member, cabin readings to `/telemetry`. See [simulation/README.md](simulation/README.md).
+   `station-devices` runs the ARTEMIS-5 fleet in one process under mission `artemis-5`: for each crew member a watch (heart rate, 10 s), a vest (respiratory rate, 30 s), an oximeter (SpO₂, 60 s) and a personal dosimeter (dose rate and cumulative dose, 60 s; AX-01's dosimeter keeps its weak signal, one packet every 5 min), plus the habitat sensors of the laboratory, habitat and node 2 (every 15 s; the airlock stays silent unless `ENABLE_AIRLOCK=true`). Health readings go to `/health-observations` attributed to the crew member, cabin readings to `/telemetry`. See [simulation/README.md](simulation/README.md).
 
 4. In another terminal, start the monitor.
 
@@ -97,7 +97,7 @@ bun run dev --port 3000
 ```
 
 Open [localhost:3000](http://localhost:3000). With the simulation stack running,
-select a LUNA-7 crew profile and sign in with PIN `123456`, unless `SEED_PIN` was
+select a ARTEMIS-5 crew profile and sign in with PIN `123456`, unless `SEED_PIN` was
 set during seeding. The frontend calls the API at `http://localhost:3001` by
 default. Copy `frontend/.env.example` to `frontend/.env.local` to change it.
 The step-by-step local guide (Docker connection, frontend settings, offline
