@@ -22,7 +22,7 @@ Hosting follows the [Slidev hosting guide](https://sli.dev/guide/hosting). After
 
 ## Live presentation and demo (5 minutes)
 
-`presentation.md` is a separate deck for presenting OrVitals live: the challenge, our answer, a
+`presentation.md` (in French, `presentation.en.md` for the English version) is a separate deck for presenting OrVitals live: the challenge, our answer, a
 live demo of the app, how it answers the challenge, the architecture and next steps. It shares this
 project's components but uses the app's own look (`layouts/station.vue`, Geist fonts bundled
 locally, so it needs no network). The speaker notes give a time budget per slide that adds up to
@@ -31,6 +31,7 @@ locally, so it needs no network). The speaker notes give a time budget per slide
 ```bash
 bun slidev              # from the repository root: installs and opens this deck
 bun run dev:demo        # same, from pitch/ (press P for presenter mode with notes and timer)
+bun slidev presentation.en.md   # English version (or bun run dev:demo:en from pitch/)
 bun run build:demo      # static build in dist-demo/
 bun run export:demo     # PDF, needs playwright-chromium
 ```

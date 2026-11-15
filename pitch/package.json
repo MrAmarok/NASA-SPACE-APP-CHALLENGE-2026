@@ -7,6 +7,7 @@
     "dev": "slidev --open",
     "export": "slidev export",
     "dev:demo": "slidev presentation.md --open",
+    "dev:demo:en": "slidev presentation.en.md --open",
     "build:demo": "slidev build presentation.md --out dist-demo",
     "export:demo": "slidev export presentation.md --output orvitals-presentation.pdf",
     "video:copy": "mkdir -p public/demo && cp ../video/out/orvitals-demo.mp4 public/demo/orvitals-demo.mp4"
