@@ -11,12 +11,13 @@ import { HydrationChart } from "@/components/activity/hydration-chart";
 import { RecoveryCard } from "@/components/activity/recovery-card";
 import { SessionList } from "@/components/activity/session-list";
 import { CategoryHeader } from "@/components/category/category-header";
+import { LiveTodoCard } from "@/components/category/live-todo-card";
 import { provenanceLine, shortSource } from "@/components/category/format";
 import { PeriodTabs } from "@/components/category/period-tabs";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer } from "@/components/layout/page-header";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
-import { getActivity, getBodyMassReadings, getHydration, getHydrationHistory } from "@/lib/api";
+import { getActivity, getBodyMassReadings, getHydration, getHydrationHistory, getMe, getMyAlerts, getMyRequests } from "@/lib/api";
 import { clockNow } from "@/lib/format";
 import { PAGE_RISKS } from "@/lib/hrp";
 
@@ -25,12 +26,15 @@ export const metadata: Metadata = { title: "Activity & Recovery — OrVitals" };
 export default async function ActivityPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["today", "14d", "30d"] as const, "14d");
   const dayCount = periodDays(period);
-  const [activity, hydration, massReadings, hydrationHistory] = await Promise.all([
+  const [activity, hydration, massReadings, hydrationHistory, me, alerts, requests] = await Promise.all([
     getActivity(dayCount),
     getHydration(),
     getBodyMassReadings(dayCount),
     // Today's chart uses today's entries (with what was drunk) from getHydration().
     dayCount > 1 ? getHydrationHistory(dayCount) : Promise.resolve([]),
+    getMe(),
+    getMyAlerts(),
+    getMyRequests(),
   ]);
   const now = clockNow();
   const { days, stats, sessions, recovery, bodyMass } = activity;
@@ -65,6 +69,16 @@ export default async function ActivityPage({ searchParams }: { searchParams: Per
             <MeasurementEntry metrics={["hydration", "body_mass"]} label="Add an entry" />
           </>
         }
+      />
+
+      <LiveTodoCard
+        category="activity"
+        alerts={alerts}
+        requests={requests}
+        astronautId={me.id}
+        serverNow={now}
+        empty="Nothing to log right now."
+        hideWhenEmpty
       />
 
       <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">

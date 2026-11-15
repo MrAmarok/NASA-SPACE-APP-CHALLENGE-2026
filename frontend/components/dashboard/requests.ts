@@ -1,12 +1,7 @@
 import { formatNumber, formatTime, untilTime } from "@/lib/format";
 import type { DataRequest } from "@/lib/types";
 
-/** Today's requests still to do (pending or overdue), overdue first. */
-export function openRequests(requests: DataRequest[]): DataRequest[] {
-  return requests
-    .filter((r) => r.status === "pending" || r.status === "overdue")
-    .sort((a, b) => Number(b.status === "overdue") - Number(a.status === "overdue"));
-}
+export { openRequests } from "@/lib/attention";
 
 /** Plain-language label of a request ("Blood pressure", "Hydration"); the request title otherwise. */
 export function requestLabel(r: DataRequest): string {

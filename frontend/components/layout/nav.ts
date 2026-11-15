@@ -9,24 +9,25 @@ import {
   Wind,
   type LucideIcon,
 } from "lucide-react";
+import type { Category } from "@/lib/types";
 
 export type NavEntry = {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Pending items for this category (count bubble). */
-  count?: number;
+  /** Alert category of the screen: its badge counts what the screen asks (lib/attention.ts). */
+  category?: Category;
   /** Other routes that should highlight this entry. */
   match?: string[];
 };
 
-/** Sidebar categories (Figma "Sidebar V2"). Counts come from today's requests/alerts. */
+/** Sidebar categories (Figma "Sidebar V2"). Badges: active alerts + today's open requests. */
 export const NAV_CATEGORIES: NavEntry[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/vitals", label: "Vitals", icon: HeartPulse, count: 1 },
-  { href: "/sleep", label: "Sleep & Mind", icon: Moon, count: 2, match: ["/questionnaire"] },
-  { href: "/activity", label: "Activity & Recovery", icon: Dumbbell, count: 1 },
-  { href: "/environment", label: "Environment", icon: Wind },
+  { href: "/vitals", label: "Vitals", icon: HeartPulse, category: "vitals" },
+  { href: "/sleep", label: "Sleep & Mind", icon: Moon, category: "sleep_mind", match: ["/questionnaire"] },
+  { href: "/activity", label: "Activity & Recovery", icon: Dumbbell, category: "activity" },
+  { href: "/environment", label: "Environment", icon: Wind, category: "environment" },
   { href: "/risks", label: "Mission risks", icon: ShieldHalf },
   { href: "/history", label: "Medical history", icon: ClipboardList },
 ];
