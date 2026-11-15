@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, SQL } from "
 import { db } from "../db";
 import { astronaut, telemetryEvent, user } from "../schemas";
 import { sleepForecast } from "./sleep-forecast";
-import { pickNights } from "./sleep-nights";
+import { pickNights, pickNightsByUser, type NightCandidate } from "./sleep-nights";
 import {
   bucketSamples,
   DAY_MS,
@@ -178,6 +178,29 @@ const record = (value: unknown): Record<string, unknown> =>
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+
+/**
+ * Sleep is one value per night, whatever the number of `sleep_duration` rows recorded for it
+ * (the watch, then the astronaut's confirmation or correction). Every reader — GET /me/sleep,
+ * the latest values, the series, the personal range and the forecast — keeps one row per
+ * night with the same rule (services/sleep-nights.ts): manual first, latest correction wins.
+ */
+const SLEEP_METRIC = "sleep_duration";
+const nightOf = (row: TelemetryRow): NightCandidate => {
+  const properties = record(row.properties);
+  return {
+    wakeAt: text(properties.wakeAt) ?? row.occurredAt.toISOString(),
+    manual: properties.origin === "manual",
+    createdAt: row.createdAt.getTime(),
+  };
+};
+/** One `sleep_duration` row per (user, night); other metrics' rows pass through untouched. */
+const oneRowPerNight = (rows: TelemetryRow[]): TelemetryRow[] => {
+  const sleep = rows.filter((row) => row.metric === SLEEP_METRIC);
+  if (!sleep.length) return rows;
+  const kept = new Set(pickNightsByUser(sleep, (row) => row.userId, nightOf));
+  return rows.filter((row) => row.metric !== SLEEP_METRIC || kept.has(row));
+};
 
 const internalProperties = new Set([
   "origin",
@@ -443,7 +466,7 @@ export class InterfaceData {
     options: { metrics?: string[]; now?: Date } = {},
   ): Promise<TelemetryRow[]> {
     if (!userIds.length) return [];
-    return db
+    const latest = await db
       .selectDistinctOn([telemetryEvent.userId, telemetryEvent.metric])
       .from(telemetryEvent)
       .where(
@@ -461,6 +484,34 @@ export class InterfaceData {
         sql`(${telemetryEvent.value} is null or coalesce(${telemetryEvent.properties}->>'quality', '') = 'missing')`,
         desc(telemetryEvent.occurredAt),
       );
+    if (options.metrics?.length && !options.metrics.includes(SLEEP_METRIC)) return latest;
+    const lastNights = await this.lastNightRows(userIds, options.now ?? new Date());
+    return latest.map((row) => (row.metric === SLEEP_METRIC && row.userId && lastNights.get(row.userId)) || row);
+  }
+
+  /**
+   * Last night of each user (manual entry first, latest correction), among the nights of the
+   * last 3 days with a value: the latest `sleep_duration` row may be the watch reading of a
+   * night the astronaut corrected, or an older night recorded late.
+   */
+  private async lastNightRows(userIds: string[], now: Date): Promise<Map<string, TelemetryRow>> {
+    const rows = await db
+      .select()
+      .from(telemetryEvent)
+      .where(
+        and(
+          inArray(telemetryEvent.userId, userIds),
+          inArray(telemetryEvent.name, MEASUREMENT_NAMES),
+          eq(telemetryEvent.metric, SLEEP_METRIC),
+          isNotNull(telemetryEvent.value),
+          gte(telemetryEvent.occurredAt, new Date(now.getTime() - 3 * DAY_MS)),
+          lte(telemetryEvent.occurredAt, now),
+        ),
+      );
+    const nights = pickNightsByUser(rows, (row) => row.userId, nightOf);
+    const last = new Map<string, TelemetryRow>();
+    for (const row of nights) last.set(row.userId!, row); // oldest first: the last one stays
+    return last;
   }
 
   /**
@@ -514,7 +565,7 @@ export class InterfaceData {
         ),
       );
     const values = new Map<string, number[]>();
-    for (const row of rows) {
+    for (const row of oneRowPerNight(rows)) {
       if (row.value === null || qualityOf(row) !== "valid" || !row.userId || !row.metric) continue;
       const key = `${row.userId}\u0000${row.metric}`;
       values.set(key, [...(values.get(key) ?? []), row.value]);
@@ -749,11 +800,12 @@ export class InterfaceData {
         conditions.push(sql`${telemetryEvent.properties}->>'module' = ${scope.module}`);
       }
     }
-    const rows = await db
+    const all = await db
       .select()
       .from(telemetryEvent)
       .where(and(...conditions))
       .orderBy(asc(telemetryEvent.occurredAt));
+    const rows = "userId" in scope ? oneRowPerNight(all) : all;
     const samples = rows.map(sampleFromEvent);
     const points = options.bucketMs
       ? bucketSamples(samples, options.bucketMs)
@@ -809,18 +861,7 @@ export class InterfaceData {
         ),
       )
       .orderBy(asc(telemetryEvent.occurredAt));
-    const rows = pickNights(
-      candidates,
-      (row) => {
-        const properties = record(row.properties);
-        return {
-          wakeAt: text(properties.wakeAt) ?? row.occurredAt.toISOString(),
-          manual: properties.origin === "manual",
-          createdAt: row.createdAt.getTime(),
-        };
-      },
-      count,
-    );
+    const rows = pickNights(candidates, nightOf, count);
     const qualities = rows.length
       ? await db
           .select()
@@ -924,7 +965,7 @@ export class InterfaceData {
       };
     }
 
-    const observations = (
+    const recorded = (
       await db
         .select()
         .from(telemetryEvent)
@@ -939,12 +980,15 @@ export class InterfaceData {
           ),
         )
         .orderBy(desc(telemetryEvent.occurredAt))
-        .limit(metric === "sleep_duration" ? 160 : 14)
+        .limit(metric === SLEEP_METRIC ? 320 : 14)
     )
+      .reverse();
+    // One value per night (a corrected night must not count twice), the last 160 nights.
+    const observations = oneRowPerNight(recorded)
+      .slice(-160)
       .filter((row) => row.value !== null && qualityOf(row) === "valid")
-      .reverse()
       .map((row) => ({ at: row.occurredAt.getTime(), value: row.value! }));
-    if (metric === "sleep_duration") {
+    if (metric === SLEEP_METRIC) {
       const trained = sleepForecast(observations, steps);
       if (trained) return { metric, experimental: true as const, generatedAt: now.toISOString(), ...trained };
     }

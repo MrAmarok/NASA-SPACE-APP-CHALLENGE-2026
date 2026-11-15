@@ -1,3 +1,6 @@
 .env
 .env.*
 !.env.example
+
+# Next.js build output (only frontend/.next is expected; a stray root build must not be committed)
+.next/

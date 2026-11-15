@@ -58,7 +58,7 @@ The steps below are an alternative for running the backend directly on the host.
    docker compose logs -f mqtt-bridge
    ```
 
-   `station-devices` runs the ARTEMIS-5 fleet in one process under mission `artemis-5`: for each crew member a watch (heart rate, 10 s), a vest (respiratory rate, 30 s), an oximeter (SpO₂, 60 s) and a personal dosimeter (dose rate and cumulative dose, 60 s; AX-01's dosimeter keeps its weak signal, one packet every 5 min), plus the habitat sensors of the laboratory, habitat and node 2 (every 15 s; the airlock stays silent unless `ENABLE_AIRLOCK=true`). Health readings go to `/health-observations` attributed to the crew member, cabin readings to `/telemetry`. See [simulation/README.md](simulation/README.md).
+   `station-devices` runs the ARTEMIS-5 fleet in one process under mission `artemis-5`: for each crew member a watch (heart rate, 60 s), a vest (respiratory rate, 60 s), an oximeter (SpO₂, 60 s) and a personal dosimeter (dose rate and cumulative dose, 60 s; AX-01's dosimeter keeps its weak signal, one packet every 5 min), plus the habitat sensors of the laboratory, habitat and node 2 (every 60 s; the airlock stays silent unless `ENABLE_AIRLOCK=true`). Health readings go to `/health-observations` attributed to the crew member, cabin readings to `/telemetry`. See [simulation/README.md](simulation/README.md).
 
 4. In another terminal, start the monitor.
 

@@ -42,7 +42,7 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
   return (
     <Card className="flex flex-col gap-5">
       <ChartHeader
-        title={`Exercise minutes over ${days.length} days`}
+        title={days.length === 1 ? "Exercise minutes today" : `Exercise minutes over ${days.length} days`}
         subtitle={`Goal: ${goalMin} min per day · reached on ${reached} of ${counted.length} days${restDays ? ` (${plural(restDays, "rest day")})` : ""}`}
         provenance={provenance}
       />

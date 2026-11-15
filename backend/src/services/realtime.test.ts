@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { typedEventsFor } from "./realtime";
+import { scopeFor, typedEventsFor } from "./realtime";
+import { matchesSubscription } from "./telemetry-hub";
 import type { TelemetryRow } from "./interface-data";
 
 const row = (overrides: Partial<TelemetryRow>): TelemetryRow => ({
@@ -111,11 +112,52 @@ describe("typedEventsFor", () => {
           assignedAstronautId: "AX-01",
         },
       },
+      scope: { missionId: "artemis-5", astronautIds: ["AX-01"] },
     });
   });
 
   test("other events produce nothing", () => {
     expect(typedEventsFor(row({ name: "dashboard_opened" }))).toEqual([]);
     expect(typedEventsFor(row({ name: "metric", metric: "heart_rate", value: 70 }))).toEqual([]);
+  });
+});
+
+describe("event audience", () => {
+  // The station's ingestion key belongs to a service user: rows it sends carry that user id.
+  const service = { userId: "user-simulation", code: null as unknown as string, missionId: null };
+  const elenaSubscription = { missionId: "artemis-5", astronautId: "AX-01" };
+
+  test("cabin readings sent with the ingestion key reach every astronaut of the mission", () => {
+    const [event] = typedEventsFor(
+      row({ userId: "user-simulation", metric: "co2", value: 2.9, unit: "mmHg", properties: { module: "habitat" } }),
+      null,
+    );
+    expect(event.type).toBe("environment.reading");
+    expect(event.scope).toEqual({ missionId: "artemis-5", astronautIds: [] });
+    expect(matchesSubscription(elenaSubscription, event.scope!)).toBe(true);
+    // Without the mission-wide audience, the sender's scope would hide it from AX-01.
+    expect(matchesSubscription(elenaSubscription, scopeFor(null, { missionId: "artemis-5", userId: service.userId }))).toBe(false);
+    expect(matchesSubscription({ missionId: "other-mission", astronautId: "AX-01" }, event.scope!)).toBe(false);
+  });
+
+  test("a wearable's status goes to its wearer, a station device's to the whole mission", () => {
+    const [watch] = typedEventsFor(
+      row({ name: "device.status", source: "watch-01", userId: "user-simulation", properties: { kind: "watch", assignedAstronautId: "AX-01" } }),
+    );
+    expect(watch.scope).toEqual({ missionId: "artemis-5", astronautIds: ["AX-01"] });
+    expect(matchesSubscription(elenaSubscription, watch.scope!)).toBe(true);
+    expect(matchesSubscription({ missionId: "artemis-5", astronautId: "AX-02" }, watch.scope!)).toBe(false);
+
+    const [sensor] = typedEventsFor(row({ name: "device.status", source: "ENV-HAB-1", properties: { kind: "env_sensor" } }));
+    expect(sensor.scope).toEqual({ missionId: "artemis-5", astronautIds: [] });
+  });
+
+  test("personal readings keep the sender's (astronaut) scope", () => {
+    const [event] = typedEventsFor(
+      row({ userId: "user-elena", source: "watch-01", metric: "heart_rate", value: 74, unit: "bpm" }),
+      elena,
+    );
+    expect(event.type).toBe("measurement.created");
+    expect(event.scope).toBeUndefined();
   });
 });
