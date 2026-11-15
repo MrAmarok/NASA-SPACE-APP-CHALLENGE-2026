@@ -11,7 +11,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { Alert, Category, DataRequest } from "@/lib/types";
+import { CATEGORY_HREF, requestHref } from "@/lib/attention";
+import type { Alert, DataRequest } from "@/lib/types";
 import { plural } from "./format";
 import { openRequests, progressLabel, requestLabel, requestTiming } from "./requests";
 import { SectionHeader } from "./section-header";
@@ -20,14 +21,6 @@ import { SectionHeader } from "./section-header";
  * "To do today" — fixed block above the grid (never part of gridstack):
  * active alerts first, then today's requests, each with exactly one action.
  */
-
-const CATEGORY_HREF: Record<Category, string> = {
-  vitals: "/vitals",
-  sleep_mind: "/sleep",
-  activity: "/activity",
-  environment: "/environment",
-  device: "/settings",
-};
 
 type TileProps = {
   icon: LucideIcon;
@@ -117,7 +110,7 @@ function requestTile(r: DataRequest, now?: string): TileProps & { key: string } 
         icon: Clock,
         line: t.text,
         action: (
-          <ButtonLink href="/vitals" size="sm" variant="secondary">
+          <ButtonLink href={requestHref(r)} size="sm" variant="secondary">
             Enter
           </ButtonLink>
         ),

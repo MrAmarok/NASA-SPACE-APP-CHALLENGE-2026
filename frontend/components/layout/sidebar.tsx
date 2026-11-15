@@ -3,18 +3,19 @@
 import { ChevronDown, CloudUpload, LogOut, RefreshCw, TriangleExclamationPoint, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
 import { ThemeSwitch } from "@/components/theme/theme-switch";
+import { attentionCounts } from "@/lib/attention";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
 import { useIdleRefresh } from "@/lib/idle-refresh";
-import { useLiveConnection } from "@/lib/live-store";
+import { useLiveAlerts, useLiveConnection, useLiveRequests } from "@/lib/live-store";
 import { getOutbox, useOutbox, useOutboxSynced, type OutboxKind } from "@/lib/outbox";
 import { logout } from "@/lib/server/auth-actions";
 import { EXPIRED_PARAM, EXPIRED_VALUE } from "@/lib/server/cookies";
-import type { Astronaut, SyncStatus } from "@/lib/types";
+import type { Alert, Astronaut, Category, DataRequest, SyncStatus } from "@/lib/types";
 import { Avatar, Logo } from "./brand";
 import { NAV_CATEGORIES, NAV_SETTINGS, type NavEntry } from "./nav";
 
@@ -33,8 +34,11 @@ const SHOWN_WITHOUT_REFRESH: ReadonlySet<OutboxKind> = new Set<OutboxKind>([
   "dashboard",
 ]);
 
-function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
+type Badge = { count: number; critical: boolean };
+
+function NavItem({ entry, active, badge }: { entry: NavEntry; active: boolean; badge?: Badge }) {
   const Icon = entry.icon;
+  const count = badge?.count ?? 0;
   return (
     <Link
       href={entry.href}
@@ -46,7 +50,12 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
     >
       <Icon className={cn("size-[18px] shrink-0", active ? "text-accent" : "text-fg-2")} strokeWidth={1.75} aria-hidden />
       <span className="flex-1 truncate text-body-strong">{entry.label}</span>
-      {entry.count ? <CountBadge>{entry.count}</CountBadge> : null}
+      {count > 0 ? (
+        <CountBadge tone={badge?.critical ? "critical" : "caution"}>
+          {count}
+          <span className="sr-only"> {count === 1 ? "item" : "items"} to do</span>
+        </CountBadge>
+      ) : null}
     </Link>
   );
 }
@@ -161,9 +170,44 @@ function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
   );
 }
 
+/**
+ * Badge of each category: what its screen lists under "To do today" (lib/attention.ts), live:
+ * alerts raised or resolved and requests completed (socket, or entries made on this device).
+ */
+function useBadges(me: Astronaut, alerts: Alert[], requests: DataRequest[], serverNow: string) {
+  const liveAlerts = useLiveAlerts(alerts, (a) => a.astronautId === me.id, serverNow);
+  const liveRequests = useLiveRequests(requests);
+  return useMemo(() => {
+    const counts = attentionCounts(liveAlerts, liveRequests);
+    const badges = {} as Record<Category, Badge>;
+    for (const category of Object.keys(counts) as Category[]) {
+      badges[category] = {
+        count: counts[category],
+        critical: liveAlerts.some((a) => a.category === category && a.severity === "critical"),
+      };
+    }
+    return badges;
+  }, [liveAlerts, liveRequests]);
+}
+
 /** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout + theme. */
-export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
+export function Sidebar({
+  me,
+  sync,
+  alerts,
+  requests,
+  serverNow,
+}: {
+  me: Astronaut;
+  sync: SyncStatus;
+  /** Active alerts and today's requests of the signed-in astronaut (badges). */
+  alerts: Alert[];
+  requests: DataRequest[];
+  /** Server `clockNow()` of the render (see `useLiveAlerts`). */
+  serverNow: string;
+}) {
   const pathname = usePathname();
+  const badges = useBadges(me, alerts, requests, serverNow);
   const refreshWhenIdle = useIdleRefresh();
   // Live events feed the cards directly (lib/live-store.ts): no route refresh. After a long
   // outage of the socket, events may have been missed: one refresh, once the user is idle.
@@ -199,7 +243,7 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
       <nav aria-label="Categories" className="flex flex-col gap-0.5">
         <span className="px-2.5 pb-1.5 text-label-sm text-fg-3">My categories</span>
         {NAV_CATEGORIES.map((e) => (
-          <NavItem key={e.href} entry={e} active={isActive(e)} />
+          <NavItem key={e.href} entry={e} active={isActive(e)} badge={e.category && badges[e.category]} />
         ))}
       </nav>
 

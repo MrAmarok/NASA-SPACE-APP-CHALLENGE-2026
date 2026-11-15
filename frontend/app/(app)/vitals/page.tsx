@@ -11,14 +11,14 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PeriodSelector } from "@/components/ui/controls";
 import { LiveRecentList } from "@/components/vitals/live-recent-list";
-import { LiveTodoCard } from "@/components/vitals/live-todo-card";
+import { LiveTodoCard } from "@/components/category/live-todo-card";
 import { LiveVitalCard } from "@/components/vitals/live-vital-card";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { CrewVitalsEditor } from "@/components/vitals/crew-vitals-editor";
 import { getMe, getCrew } from "@/lib/api";
 import { isDoctorRole } from "@/lib/roles";
-import { VITALS, vitalLabel } from "@/components/vitals/vitals-meta";
-import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals, getVitalPeriodSeries } from "@/lib/api";
+import { vitalLabel } from "@/components/vitals/vitals-meta";
+import { getHeartRateSeries, getLatestVitals, getMyAlerts, getMyRequests, getRecentVitals, getVitalPeriodSeries } from "@/lib/api";
 import { VitalSparklines } from "@/components/vitals/vitals-sparklines";
 import { PAGE_RISKS } from "@/lib/hrp";
 import { clockNow, formatTime } from "@/lib/format";
@@ -37,7 +37,7 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     id: member.astronaut.id,
     name: `${member.astronaut.firstname} ${member.astronaut.lastname}`,
   })) : [];
-  const [latest, hrSeries, spo2Series, respiratorySeries, bloodSeries, recent, requests] = await Promise.all([
+  const [latest, hrSeries, spo2Series, respiratorySeries, bloodSeries, recent, requests, alerts] = await Promise.all([
     getLatestVitals(),
     getHeartRateSeries(period),
     getVitalPeriodSeries("spo2", period),
@@ -45,6 +45,7 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     getVitalPeriodSeries("blood_pressure", period),
     getRecentVitals(),
     getMyRequests(),
+    getMyAlerts(),
   ]);
   const sparklines = {
     heart_rate: hrSeries,
@@ -69,7 +70,6 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
   const references: Partial<Record<MetricKey, PersonalReference>> = Object.fromEntries(
     latest.flatMap((v) => (v.reference ? [[v.metric, v.reference] as const] : [])),
   );
-  const vitalRequests = requests.filter((r) => r.metric in VITALS);
   // Request-time "now" for the relative times of the live (client) leaves.
   const now = clockNow();
 
@@ -114,7 +114,15 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
           />
           <LiveRecentList initial={recent} references={references} serverNow={now} />
         </Card>
-        <LiveTodoCard initial={vitalRequests} serverNow={now} />
+        <LiveTodoCard
+          category="vitals"
+          alerts={alerts}
+          requests={requests}
+          astronautId={me.id}
+          serverNow={now}
+          empty="No vitals reading is due right now."
+          footer="A missing reading stays shown as missing, never as a normal value."
+        />
       </div>
 
       <WhyWeTrack riskIds={PAGE_RISKS.vitals} />

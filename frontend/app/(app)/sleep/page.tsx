@@ -6,6 +6,7 @@ import { EmptyCard } from "@/app/_ui/empty";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PAGE_RISKS } from "@/lib/hrp";
 import { CategoryHeader } from "@/components/category/category-header";
+import { LiveTodoCard } from "@/components/category/live-todo-card";
 import { dayMoment, plural, provenanceLine, shortSource } from "@/components/category/format";
 import { MetricCard, type StatusInfo } from "@/components/category/metric-card";
 import { PeriodTabs } from "@/components/category/period-tabs";
@@ -18,7 +19,7 @@ import { SleepLog } from "@/components/sleep/sleep-log";
 import { SleepLogProvider } from "@/components/sleep/sleep-log-context";
 import { WellbeingCard } from "@/components/sleep/wellbeing-card";
 import { ButtonLink } from "@/components/ui/button";
-import { getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForecast, getUserSettings } from "@/lib/api";
+import { getMe, getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForecast, getUserSettings } from "@/lib/api";
 import { clockNow, formatDuration, formatDurationLong, formatTime, untilTime } from "@/lib/format";
 import type { PersonalReference, SleepNight } from "@/lib/types";
 
@@ -50,7 +51,7 @@ function lastNightStatus(night: SleepNight | undefined, referenceMin: number, ra
 
 export default async function SleepPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["24h", "7d", "14d", "30d"] as const, "14d");
-  const [sleep, forecast, questionnaires, alerts, requests, settings] = await Promise.all([
+  const [sleep, forecast, questionnaires, alerts, requests, settings, me] = await Promise.all([
     // The 24 h view still charts the current week; the other periods chart their own nights.
     getSleep(Math.max(7, periodDays(period))),
     getSleepForecast(),
@@ -58,6 +59,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
     getMyAlerts(),
     getMyRequests(),
     getUserSettings(),
+    getMe(),
   ]);
 
   const range = sleep.reference;
@@ -65,7 +67,6 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
   const lastNight = sleep.nights[sleep.nights.length - 1];
   const nightStatus = lastNightStatus(lastNight, referenceMin, range);
   const sleepAlerts = alerts.filter((a) => a.category === "sleep_mind");
-  const sleepAlert = sleepAlerts[0];
   const questionnaireDue = requests.find(
     (r) => r.metric === "questionnaire.daily_wellbeing" && (r.status === "overdue" || r.status === "pending"),
   );
@@ -97,11 +98,25 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
         }
       />
 
+      {/* Requests of the category (sidebar badge); its alerts are the trend banners below. */}
+      <LiveTodoCard
+        category="sleep_mind"
+        alerts={alerts}
+        requests={requests}
+        astronautId={me.id}
+        serverNow={clockNow()}
+        empty="Nothing to answer right now."
+        includeAlerts={false}
+        hideWhenEmpty
+      />
+
       {/* Last night at the top (confirm / correct without scrolling) and the full log below share one state. */}
       <SleepLogProvider nights={sleep.nights} schedule={settings.sleepSchedule} now={clockNow()}>
         <LastNightLog />
 
-        {sleepAlert && <SleepAlert alert={sleepAlert} actionHref={`#${NIGHTS_ANCHOR}`} />}
+        {sleepAlerts.map((alert) => (
+          <SleepAlert key={alert.id} alert={alert} actionHref={`#${NIGHTS_ANCHOR}`} />
+        ))}
 
         <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
           <MetricCard

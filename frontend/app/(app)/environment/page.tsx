@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { ExportPdfButton } from "@/components/exports/export-pdf-button";
 import { EmptyCard } from "@/app/_ui/empty";
+import { LiveTodoCard } from "@/components/category/live-todo-card";
 import { Co2Card } from "@/components/environment/co2-card";
 import { LiveAirStatus, LiveMetricTiles, LiveModulesCard } from "@/components/environment/live-readings";
 import { RadiationCard } from "@/components/environment/radiation-card";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
-import { getDevices, getEnvironment, getMe, getRadiation } from "@/lib/api";
+import { getDevices, getEnvironment, getMe, getMyAlerts, getMyRequests, getRadiation } from "@/lib/api";
+import { clockNow } from "@/lib/format";
 import { PAGE_HAZARDS, PAGE_RISKS } from "@/lib/hrp";
 import { isDoctorRole } from "@/lib/roles";
 import { MISSION_ID } from "@/lib/server/config";
@@ -14,7 +16,14 @@ import { MISSION_ID } from "@/lib/server/config";
 export const metadata: Metadata = { title: "Environment — OrVitals" };
 
 export default async function EnvironmentPage() {
-  const [env, radiation, devices, me] = await Promise.all([getEnvironment(), getRadiation(), getDevices(), getMe()]);
+  const [env, radiation, devices, me, alerts, requests] = await Promise.all([
+    getEnvironment(),
+    getRadiation(),
+    getDevices(),
+    getMe(),
+    getMyAlerts(),
+    getMyRequests(),
+  ]);
   const isDoctor = isDoctorRole(me.role);
   const co2 = env.latest.find((r) => r.metric === "co2");
   const co2Threshold = env.thresholds.find((t) => t.metric === "co2");
@@ -33,6 +42,16 @@ export default async function EnvironmentPage() {
               data: { "Environment": env, "Radiation": radiation.available ? radiation : null },
             }} />
           }
+        />
+
+        <LiveTodoCard
+          category="environment"
+          alerts={alerts}
+          requests={requests}
+          astronautId={me.id}
+          serverNow={clockNow()}
+          empty="Nothing to check right now."
+          hideWhenEmpty
         />
 
         {env.latest.length > 0 ? (

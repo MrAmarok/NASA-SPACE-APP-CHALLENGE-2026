@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { SidebarBones } from "@/app/_ui/skeletons";
 import { Sidebar } from "@/components/layout/sidebar";
-import { getMe, getSyncStatus } from "@/lib/api";
+import { getMe, getMyAlerts, getMyRequests, getSyncStatus } from "@/lib/api";
+import { clockNow } from "@/lib/format";
 
 /**
  * Shell for every signed-in screen: shared V2 sidebar + scrollable main area.
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function AppSidebar() {
-  const [me, sync] = await Promise.all([getMe(), getSyncStatus()]);
-  return <Sidebar me={me} sync={sync} />;
+  // Same cached loaders as the screens: the badges count what the screens list.
+  const [me, sync, alerts, requests] = await Promise.all([getMe(), getSyncStatus(), getMyAlerts(), getMyRequests()]);
+  return <Sidebar me={me} sync={sync} alerts={alerts} requests={requests} serverNow={clockNow()} />;
 }
