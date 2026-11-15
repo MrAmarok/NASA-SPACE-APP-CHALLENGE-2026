@@ -85,8 +85,8 @@ docker compose -f compose.demo.yml down -v
 
 ## Settings
 
-Compose reads these variables from the shell or from the root `.env`. They all have demo
-defaults, so none is required.
+Compose reads these variables from the shell or from the root `.env`; `.env.example` lists them
+all with their demo defaults. None is required.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ defaults, so none is required.
 | `DEMO_POSTGRES_PASSWORD` | `orvitals-demo` | Database password. It is set when the volume is first created, so change it before the first `up` or together with `down -v` |
 | `DEMO_LOG_LEVEL` | `info` | Mission server log level |
 | `DEMO_ENABLE_AIRLOCK` | `false` | `true` adds the airlock sensor to the fleet |
-| `DEMO_WATCH_INTERVAL_MS`, `DEMO_VEST_INTERVAL_MS`, `DEMO_OXIMETER_INTERVAL_MS`, `DEMO_DOSIMETER_INTERVAL_MS`, `DEMO_ENV_INTERVAL_MS` | fleet defaults (60 s) | Emission period of each device kind; for example `10000` for faster live changes on stage |
+| `DEMO_WATCH_INTERVAL_MS`, `DEMO_VEST_INTERVAL_MS`, `DEMO_OXIMETER_INTERVAL_MS`, `DEMO_DOSIMETER_INTERVAL_MS`, `DEMO_WEAK_DOSIMETER_INTERVAL_MS`, `DEMO_ENV_INTERVAL_MS` | 60 s (300 s for AX-01's weak-signal dosimeter) | Emission period of each device kind; for example `10000` for faster live changes on stage |
 
 Example of a faster fleet for a short presentation, limited to this machine:
 
