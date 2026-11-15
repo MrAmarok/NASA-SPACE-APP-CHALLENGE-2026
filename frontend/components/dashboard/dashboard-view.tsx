@@ -159,7 +159,8 @@ export function DashboardView({
     updateDraft((d) => d.map((w) => (w.id === id ? { ...w, ...g, visible: true, autoPlace: undefined } : w)));
 
   return (
-    <div className="flex min-h-screen">
+    // In edit mode, a deferred route refresh waits (lib/idle-refresh.ts).
+    <div className="flex min-h-screen" data-live-busy={editing ? "" : undefined}>
       <PageContainer className="min-w-0 flex-1">
         {editing ? (
           <PageHeader

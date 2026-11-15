@@ -1,6 +1,8 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
+import { useMemo } from "react";
+import { useLiveModules } from "@/components/environment/live-modules";
 import { formatTime } from "@/lib/format";
 import { useOutbox } from "@/lib/outbox";
 import type { ModuleStatus, SyncStatus } from "@/lib/types";
@@ -14,10 +16,12 @@ const habitatLabel: Record<ModuleStatus["status"], string> = {
 /**
  * Compact station status under the alerts: sync state (offline-first) + cabin summary.
  * Uses this device's outbox (pending writes, last sync) once loaded, the server-rendered
- * `sync` before that.
+ * `sync` before that. The habitat status follows the live environment readings.
  */
-export function StationLine({ sync, habitat }: { sync: SyncStatus; habitat: ModuleStatus | null }) {
+export function StationLine({ sync, habitat: initialHabitat }: { sync: SyncStatus; habitat: ModuleStatus | null }) {
   const outbox = useOutbox();
+  const modules = useMemo(() => (initialHabitat ? [initialHabitat] : []), [initialHabitat]);
+  const habitat = useLiveModules(modules)[0] ?? null;
   const online = outbox.ready ? outbox.online : sync.online;
   const pending = outbox.ready ? outbox.pending : sync.pendingCount;
   const lastSyncAt = outbox.lastSyncAt ?? sync.lastSyncAt;

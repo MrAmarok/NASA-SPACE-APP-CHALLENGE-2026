@@ -2,20 +2,36 @@
 
 import { ChevronDown, CloudUpload, LogOut, RefreshCw, TriangleExclamationPoint, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
 import { ThemeSwitch } from "@/components/theme/theme-switch";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
-import { getOutbox, useOutbox, useOutboxSynced } from "@/lib/outbox";
-import { useRealtimeRefresh } from "@/lib/realtime";
+import { useIdleRefresh } from "@/lib/idle-refresh";
+import { useLiveConnection } from "@/lib/live-store";
+import { getOutbox, useOutbox, useOutboxSynced, type OutboxKind } from "@/lib/outbox";
 import { logout } from "@/lib/server/auth-actions";
 import { EXPIRED_PARAM, EXPIRED_VALUE } from "@/lib/server/cookies";
 import type { Astronaut, SyncStatus } from "@/lib/types";
 import { Avatar, Logo } from "./brand";
 import { NAV_CATEGORIES, NAV_SETTINGS, type NavEntry } from "./nav";
+
+/**
+ * Outbox writes whose result shows without a route refresh: echoed by a live event
+ * (measurement.created, request.updated, alert.updated) or kept by the card that wrote them
+ * (hydration total, dashboard layout, preferences).
+ */
+const SHOWN_WITHOUT_REFRESH: ReadonlySet<OutboxKind> = new Set<OutboxKind>([
+  "measurement",
+  "hydration",
+  "request.skip",
+  "alert.acknowledge",
+  "alert.escalate",
+  "preferences",
+  "dashboard",
+]);
 
 function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   const Icon = entry.icon;
@@ -148,10 +164,15 @@ function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
 /** V2 sidebar: logo, profile switcher, categories, settings, offline sync card, logout + theme. */
 export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
   const pathname = usePathname();
-  const router = useRouter();
-  // Server data changed: after a write was acknowledged, or a live event from the mission server.
-  useOutboxSynced(() => router.refresh());
-  useRealtimeRefresh({ missionId: me.missionId, astronautId: me.id });
+  const refreshWhenIdle = useIdleRefresh();
+  // Live events feed the cards directly (lib/live-store.ts): no route refresh. After a long
+  // outage of the socket, events may have been missed: one refresh, once the user is idle.
+  useLiveConnection({ missionId: me.missionId, astronautId: me.id, onResync: refreshWhenIdle });
+  // Writes acknowledged later by the outbox: those the socket or the card itself does not
+  // reflect (a questionnaire in the mood widget, an exertion in the activity list…).
+  useOutboxSynced((acked) => {
+    if (acked.some((e) => !SHOWN_WITHOUT_REFRESH.has(e.kind))) refreshWhenIdle();
+  });
   const isActive = (e: NavEntry) =>
     pathname === e.href || pathname.startsWith(`${e.href}/`) || (e.match ?? []).some((m) => pathname.startsWith(m));
 

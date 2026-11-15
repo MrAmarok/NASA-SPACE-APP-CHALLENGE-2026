@@ -3,7 +3,7 @@ import { EmptyWidget } from "@/app/_ui/empty";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { formatDayLong, plural } from "@/components/dashboard/format";
 import { openRequests } from "@/components/dashboard/requests";
-import { TodoStrip } from "@/components/dashboard/todo-strip";
+import { LiveTodoStrip } from "@/components/dashboard/live-todo-strip";
 import { renderWidgets } from "@/components/dashboard/widgets";
 import {
   getActivity,
@@ -141,7 +141,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
       firstname={me.firstname}
       subtitle={subtitle}
       attention={attention}
-      todo={<TodoStrip alerts={alerts} requests={requests} />}
+      todo={<LiveTodoStrip alerts={alerts} requests={requests} astronautId={me.id} serverNow={clockNow()} />}
       widgets={widgets}
       layout={dashboard.layout}
       catalog={dashboard.catalog}

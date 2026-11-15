@@ -3,21 +3,11 @@ import { Suspense } from "react";
 import { AppHeaderBones, Bone, CardBones } from "@/app/_ui/skeletons";
 import { CrewCard } from "@/components/crew/crew-card";
 import { CrewCarousel } from "@/components/crew/crew-carousel";
-import { MissionAlertsCard, type MissionAlertRow } from "@/components/crew/mission-alerts-card";
+import { LiveMissionAlertsCard, LiveMissionConnection } from "@/components/crew/live-station";
 import { StationLine } from "@/components/crew/station-line";
 import { AppHeader } from "@/components/layout/app-header";
 import { getCrew, getEnvironment, getLastProfileCode, getMission, getMissionAlerts, getSyncStatus } from "@/lib/api";
-import { relativeTime } from "@/lib/format";
-import type { Alert } from "@/lib/types";
-
-/** "Sommeil plus court…" → "sommeil plus court…" after the "Prénom —" prefix; keeps "SpO₂", "CO₂"… */
-function lowerFirst(sentence: string) {
-  const rest = (sentence.split(" ")[0] ?? "").slice(1);
-  if (rest !== rest.toLocaleLowerCase("fr-FR")) return sentence;
-  return sentence.charAt(0).toLocaleLowerCase("fr-FR") + sentence.slice(1);
-}
-
-const severityRank: Record<Alert["severity"], number> = { critical: 0, caution: 1 };
+import { clockNow } from "@/lib/format";
 
 const INTRO = (
   <div className="flex min-w-0 flex-col gap-2">
@@ -81,28 +71,23 @@ async function CrewSection() {
 }
 
 async function StationSection() {
-  const [crew, alerts, sync, environment] = await Promise.all([
+  const [mission, crew, alerts, sync, environment] = await Promise.all([
+    getMission(),
     getCrew(),
     getMissionAlerts(),
     getSyncStatus(),
     getEnvironment(),
   ]);
 
-  const firstName = new Map(crew.map((c) => [c.astronaut.id, c.astronaut.firstname]));
-  const alertRows: MissionAlertRow[] = [...alerts]
-    .sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || b.raisedAt.localeCompare(a.raisedAt))
-    .map((a) => ({
-      id: a.id,
-      severity: a.severity,
-      member: firstName.get(a.astronautId) ?? a.astronautId,
-      summary: lowerFirst(a.summary),
-      time: relativeTime(a.raisedAt),
-    }));
+  // Rows (first name, wording, relative time, severity order) are built in the live card.
+  const firstNames = Object.fromEntries(crew.map((c) => [c.astronaut.id, c.astronaut.firstname]));
   const habitat = environment.modules.find((m) => m.module === "habitat") ?? null;
 
   return (
     <>
-      <MissionAlertsCard rows={alertRows} />
+      {/* Mission-wide socket: this public screen has no sidebar to open it. */}
+      <LiveMissionConnection missionId={mission.id} />
+      <LiveMissionAlertsCard alerts={alerts} firstNames={firstNames} serverNow={clockNow()} />
       <StationLine sync={sync} habitat={habitat} />
     </>
   );
