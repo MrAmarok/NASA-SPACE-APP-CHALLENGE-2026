@@ -10,15 +10,16 @@ const STEPS = [1, 2, 2.5, 5];
 
 /**
  * Round Y ticks around [lo, hi] (data, personal band…): 3 to 6 ticks at 1 / 2 / 2.5 / 5 × 10ⁿ,
- * with air above and below, so labels read 60 · 70 · 80 instead of 57 · 72 · 87.
+ * with air above and below, so labels read 60 · 70 · 80 instead of 57 · 72 · 87. `minStep`
+ * keeps whole units for values measured in whole units (127 · 128 mmHg, not 127.5).
  */
-export function niceScale(lo: number, hi: number): { domain: [number, number]; ticks: number[] } {
+export function niceScale(lo: number, hi: number, { minStep = 0 }: { minStep?: number } = {}): { domain: [number, number]; ticks: number[] } {
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { domain: [0, 1], ticks: [0, 1] };
   const span = Math.max(hi - lo, Math.abs(hi) * 0.02, 1e-6);
   const padded = [lo - span * 0.1, hi + span * 0.1];
   const raw = (padded[1] - padded[0]) / 4;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const step = (STEPS.map((s) => s * magnitude).find((s) => s >= raw) ?? 10 * magnitude);
+  const step = Math.max(minStep, STEPS.map((s) => s * magnitude).find((s) => s >= raw) ?? 10 * magnitude);
   const start = Math.floor(padded[0] / step) * step;
   const end = Math.ceil(padded[1] / step) * step;
   const ticks: number[] = [];

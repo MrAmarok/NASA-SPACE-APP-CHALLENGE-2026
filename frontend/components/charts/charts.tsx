@@ -27,8 +27,10 @@ function YAxis({ domain, height, unit, duration }: AxisProps & { domain: Domain;
 
 /**
  * Compact sparkline, with an optional dashed average line. A null value is a gap (no reading
- * in that slot): the line breaks there and the slot keeps its width, so a period with readings
- * on its last days only shows them at the end, not stretched over the whole width.
+ * in that slot) that keeps its width, so a period with readings on its last days only shows
+ * them at the end, not stretched over the whole width. The line breaks on gaps, or with
+ * `connectGaps` runs from reading to reading (measurements taken every few days); a sparse
+ * series then also marks each reading with a dot.
  */
 export function Sparkline({
   values,
@@ -40,6 +42,7 @@ export function Sparkline({
   unit,
   duration,
   average,
+  connectGaps = false,
 }: {
   values: (number | null)[];
   height?: number;
@@ -49,6 +52,8 @@ export function Sparkline({
   label?: string;
   /** Dashed horizontal line at the period's average. */
   average?: number;
+  /** Join readings across gaps instead of breaking the line. */
+  connectGaps?: boolean;
 } & AxisProps) {
   const W = 100;
   const pad = 4;
@@ -57,14 +62,20 @@ export function Sparkline({
   const pts = values.map((v, i) =>
     v == null ? null : ([(i / Math.max(1, values.length - 1)) * W, pad + scale(v, d, height - pad * 2)] as const),
   );
-  // Line segments, broken on gaps.
+  // Line segments, broken on gaps unless they are joined.
   const segments: string[] = [];
+  let drawn = false;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
-    if (p) segments.push(`${pts[i - 1] ? "L" : "M"}${p[0].toFixed(2)} ${p[1].toFixed(2)}`);
+    if (!p) continue;
+    const join = connectGaps ? drawn : !!pts[i - 1];
+    segments.push(`${join ? "L" : "M"}${p[0].toFixed(2)} ${p[1].toFixed(2)}`);
+    drawn = true;
   }
   const path = segments.join(" ");
   const last = pts.findLast((p) => p != null) ?? undefined;
+  // Readings far apart: each one gets a dot, so the line does not hide where the values are.
+  const dots = connectGaps && known.length <= values.length * 0.4 ? pts.filter((p) => p != null && p !== last) : [];
   return (
     <div className={cn("flex w-full gap-2", className)} style={{ height }} role="img" aria-label={label}>
       <YAxis domain={d} height={height} unit={unit} duration={duration} />
@@ -78,6 +89,13 @@ export function Sparkline({
             />
           )}
         </svg>
+        {dots.map((p) => (
+          <span
+            key={p![0]}
+            className="absolute size-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{ left: `${p![0]}%`, top: p![1], background: color }}
+          />
+        ))}
         {last && <span
           className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
           style={{ left: `${last[0]}%`, top: last[1], background: color }}
@@ -198,6 +216,7 @@ export function LineChart({
   unit,
   duration,
   showYAxis = true,
+  connectGaps = false,
 }: {
   points: LinePoint[];
   domain: Domain;
@@ -208,6 +227,8 @@ export function LineChart({
   color?: string;
   className?: string;
   label?: string;
+  /** Join readings across gaps (null points) instead of breaking the line. */
+  connectGaps?: boolean;
 } & AxisProps) {
   const W = 1000;
   const n = points.length + (forecast?.length ?? 0);
@@ -217,7 +238,7 @@ export function LineChart({
   let open = false;
   points.forEach((p, i) => {
     if (p.value == null) {
-      open = false;
+      if (!connectGaps) open = false;
       return;
     }
     segs.push(`${open ? "L" : "M"}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`);

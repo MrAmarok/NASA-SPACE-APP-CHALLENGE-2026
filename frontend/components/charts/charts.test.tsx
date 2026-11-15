@@ -51,3 +51,19 @@ test("a sparkline breaks its line on a gap and keeps the gap's width", () => {
   assert.equal((d.match(/M/g) ?? []).length, 2);
   assert.ok(d.startsWith("M40.00 "), d);
 });
+
+test("connectGaps joins readings taken days apart and marks each one", () => {
+  // Blood pressure every few days over 30 daily slots.
+  const values = Array.from({ length: 30 }, (_, i) => (i % 3 === 2 ? 120 + (i % 5) : null));
+  const html = renderToStaticMarkup(<Sparkline values={values} connectGaps />);
+  const d = /<path d="([^"]+)"/.exec(html)?.[1] ?? "";
+  assert.equal((d.match(/M/g) ?? []).length, 1, "one continuous line");
+  assert.equal((d.match(/L/g) ?? []).length, 9, "through the 10 readings");
+  // 9 small dots + the end dot.
+  assert.equal((html.match(/rounded-full/g) ?? []).length, 10);
+
+  const line = renderToStaticMarkup(
+    <LineChart points={values.map((value) => ({ value }))} domain={[110, 130]} connectGaps showYAxis={false} />,
+  );
+  assert.equal((/<path d="([^"]+)"/.exec(line)?.[1].match(/M/g) ?? []).length, 1);
+});

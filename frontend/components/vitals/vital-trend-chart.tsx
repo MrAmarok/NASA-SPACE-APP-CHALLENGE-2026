@@ -54,9 +54,11 @@ export function VitalTrendChart({
   const { points, dataFrom } = fillPeriod(series.points, { period: series.period, bucket: series.bucket, now });
   const n = points.length;
   // The drawn values (bucket averages) and the usual range.
+  // Vitals are read in whole units (bpm, %, /min, mmHg): no half-unit ticks.
   const { domain, ticks } = niceScale(
     Math.min(series.summary.min, ref?.low ?? Infinity),
     Math.max(series.summary.max, ref?.high ?? -Infinity),
+    { minStep: 1 },
   );
   const digits = ticks.length > 1 && ticks[1] - ticks[0] < 1 ? 1 : 0;
   const pctY = (v: number) => ((domain[1] - v) / (domain[1] - domain[0] || 1)) * 100;
@@ -65,6 +67,8 @@ export function VitalTrendChart({
   // Daily buckets carry no meaningful time of day; each day is also drawn as a dot.
   const daily = (bucketMs(series.bucket) ?? 0) >= 20 * 3_600_000;
   const partial = startsEmpty(points) && dataFrom;
+  // Readings far apart (blood pressure every few days): joined by the line, each one a dot.
+  const sparse = points.filter((p) => p.value != null).length <= n * 0.4;
 
   const track = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -119,7 +123,7 @@ export function VitalTrendChart({
           {xTicks.slice(1).map((t) => (
             <div key={t.at} className="absolute inset-y-0 w-px bg-line-subtle" style={{ left: `${indexX(t.index, n)}%` }} />
           ))}
-          {daily &&
+          {(daily || sparse) &&
             points.map((p, i) =>
               p.value == null ? null : (
                 <span
@@ -136,6 +140,7 @@ export function VitalTrendChart({
             height={HEIGHT}
             band={ref ? [ref.low, ref.high] : undefined}
             reference={series.summary.avg}
+            connectGaps
           />
 
           {hovered && (

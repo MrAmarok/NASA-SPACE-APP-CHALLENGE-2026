@@ -131,6 +131,7 @@ function VitalCard({
           <>
             <Sparkline
               values={line}
+              connectGaps
               height={56}
               unit={trend?.unit}
               average={trend?.summary.avg}

@@ -19,6 +19,8 @@ test("round Y ticks with air around the data and the usual range", () => {
   const br = niceScale(12, 16);
   assert.ok(br.domain[0] < 12 && br.domain[1] > 16);
   assert.ok(br.ticks.length >= 3 && br.ticks.length <= 9);
+  // Values measured in whole units keep whole-unit ticks, however close they are.
+  assert.deepEqual(niceScale(127, 128, { minStep: 1 }).ticks, [126, 127, 128, 129]);
   // A flat series still gets a usable scale.
   const flat = niceScale(70, 70);
   assert.ok(flat.domain[0] < 70 && flat.domain[1] > 70);
