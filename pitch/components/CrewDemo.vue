@@ -4,7 +4,7 @@ const habitat = ref(false)
 </script>
 <template>
 <div class="console">
-<div class="console-top"><span>OrVitals</span><span>LUNA-7 / AX-01</span></div>
+<div class="console-top"><span>OrVitals</span><span>Artemis V / AV-01</span></div>
 <div class="console-tabs"><button :aria-pressed="!habitat" @click="habitat = false">My health</button><button :aria-pressed="habitat" @click="habitat = true">Habitat</button></div>
 <div class="console-body">
 <p class="console-greeting">{{ habitat ? 'Your surroundings' : 'Your daily overview' }}</p>
