@@ -1,7 +1,14 @@
 "use client";
 
 import { ArrowRight, ScanLine } from "lucide-react";
-import { useActionState, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import {
+  useActionState,
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { loginWithPin, type LoginState } from "@/lib/server/auth-actions";
@@ -26,12 +33,22 @@ export function PinForm({ astronautId }: { astronautId: string }) {
     <form action={formAction} className="flex w-full flex-col gap-8">
       <input type="hidden" name="astronautId" value={astronautId} />
       {/* Keyed by attempt: each failed attempt starts again from empty boxes. */}
-      <PinFields key={error?.attempt ?? 0} error={error?.message ?? null} pending={pending} />
+      <PinFields
+        key={error?.attempt ?? 0}
+        error={error?.message ?? null}
+        pending={pending}
+      />
     </form>
   );
 }
 
-function PinFields({ error: serverError, pending: submitting }: { error: string | null; pending: boolean }) {
+function PinFields({
+  error: serverError,
+  pending: submitting,
+}: {
+  error: string | null;
+  pending: boolean;
+}) {
   const labelId = useId();
   const messageId = useId();
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
@@ -51,7 +68,8 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
   const complete = digits.every((d) => d !== "");
   const error = edited ? null : serverError;
 
-  const clearBox = (i: number) => update(latest.current.map((d, j) => (j === i ? "" : d)));
+  const clearBox = (i: number) =>
+    update(latest.current.map((d, j) => (j === i ? "" : d)));
 
   const focusBox = (i: number) => {
     const target = inputs.current[Math.max(0, Math.min(LENGTH - 1, i))];
@@ -83,7 +101,10 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
     // Typing over an existing digit yields "old+new": keep only what was just typed.
     // Autofill (one-time-code) may drop the whole code into one box: spread it.
     const previous = latest.current[i];
-    const chars = typed.length === 2 && previous !== "" && typed.startsWith(previous) ? typed.slice(1) : typed;
+    const chars =
+      typed.length === 2 && previous !== "" && typed.startsWith(previous)
+        ? typed.slice(1)
+        : typed;
     fill(i, chars);
   };
 
@@ -122,9 +143,13 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
       <input type="hidden" name="pin" value={digits.join("")} />
       <div className="flex w-full flex-col items-center gap-3">
         <p id={labelId} className="text-caption-strong text-fg-2">
-          Your 6-digit PIN
+          Your 6-digit PIN (demo code 1 2 3 4 5 6)
         </p>
-        <div role="group" aria-labelledby={labelId} className="flex w-full gap-2">
+        <div
+          role="group"
+          aria-labelledby={labelId}
+          className="flex w-full gap-2"
+        >
           {digits.map((digit, i) => {
             const active = focused === i;
             return (
@@ -133,7 +158,10 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
                 className={cn(
                   "relative flex h-14 min-w-0 flex-1 items-center justify-center rounded-md bg-surface-2 transition-colors",
                   active
-                    ? cn("border-[1.5px]", error ? "border-critical" : "border-accent")
+                    ? cn(
+                        "border-[1.5px]",
+                        error ? "border-critical" : "border-accent",
+                      )
                     : error
                       ? "border border-critical/70"
                       : digit
@@ -163,11 +191,17 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
                   className="absolute inset-0 size-full rounded-md bg-transparent text-center text-transparent caret-transparent outline-none selection:bg-transparent"
                 />
                 {digit ? (
-                  <span aria-hidden className="pointer-events-none text-body text-fg">
+                  <span
+                    aria-hidden
+                    className="pointer-events-none text-body text-fg"
+                  >
                     ●
                   </span>
                 ) : active ? (
-                  <span aria-hidden className="pointer-events-none h-[22px] w-0.5 bg-accent motion-safe:animate-pulse" />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none h-[22px] w-0.5 bg-accent motion-safe:animate-pulse"
+                  />
                 ) : null}
               </div>
             );
@@ -198,7 +232,11 @@ function PinFields({ error: serverError, pending: submitting }: { error: string 
         <p
           id={messageId}
           role={error ? "alert" : "status"}
-          className={cn("text-center text-caption", error ? "text-critical" : "text-fg-2", !status && "sr-only")}
+          className={cn(
+            "text-center text-caption",
+            error ? "text-critical" : "text-fg-2",
+            !status && "sr-only",
+          )}
         >
           {status}
         </p>

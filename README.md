@@ -4,13 +4,13 @@ A hackathon prototype for monitoring spacecraft telemetry and astronaut health. 
 
 The current implementation includes a telemetry ingestion API, three simulated devices, a live MQTT monitor, and an independent machine learning package. All device readings and model training data are synthetic. The application frontend is still the Next.js starter page; the working visualization is the simulation monitor.
 
-| Directory | Contents |
-| --- | --- |
-| [`backend/`](backend/) | Bun and Elysia API, Drizzle database schemas and migrations, authentication, dashboard layouts, preferences, and health observations |
-| [`simulation/`](simulation/) | MQTT devices for oxygen pressure, cabin temperature, and battery charge, an HTTP ingestion bridge, and a browser monitor |
-| [`frontend/`](frontend/) | Next.js, React, and Tailwind CSS application scaffold |
-| [`ml/`](ml/) | Python forecasting and anomaly detection, exported ONNX models, evaluation fixtures, and reports |
-| [`docs/`](docs/) | Project ideas, API notes, infrastructure design, dashboard specifications, and the [local run guide](docs/local-setup.md) |
+| Directory                    | Contents                                                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| [`backend/`](backend/)       | Bun and Elysia API, Drizzle database schemas and migrations, authentication, dashboard layouts, preferences, and health observations |
+| [`simulation/`](simulation/) | MQTT devices for oxygen pressure, cabin temperature, and battery charge, an HTTP ingestion bridge, and a browser monitor             |
+| [`frontend/`](frontend/)     | Next.js, React, and Tailwind CSS application scaffold                                                                                |
+| [`ml/`](ml/)                 | Python forecasting and anomaly detection, exported ONNX models, evaluation fixtures, and reports                                     |
+| [`docs/`](docs/)             | Project ideas, API notes, infrastructure design, dashboard specifications, and the [local run guide](docs/local-setup.md)            |
 
 Devices publish readings to Mosquitto over MQTT. A bridge validates messages and submits them to the API with an ingestion key. The API publishes to NATS JetStream, then a worker writes readings to PostgreSQL/TimescaleDB, caches the latest values in Redis, archives raw payloads in S3-compatible storage, and broadcasts events over WebSocket. Docker Compose supplies the infrastructure, including LocalStack for local S3 storage.
 
@@ -83,14 +83,14 @@ The steps below are an alternative for running the backend directly on the host.
    docker compose start station-devices
    ```
 
-| Local endpoint | Purpose |
-| --- | --- |
-| [localhost:3001](http://localhost:3001) | API description |
-| [localhost:3001/docs](http://localhost:3001/docs) | Interactive API documentation |
-| [localhost:3001/docs/json](http://localhost:3001/docs/json) | OpenAPI document |
-| `ws://localhost:3001/events` | Live persisted telemetry events |
-| [127.0.0.1:3002](http://127.0.0.1:3002) | MQTT simulation monitor |
-| `mqtt://localhost:1883` | Local MQTT broker |
+| Local endpoint                                              | Purpose                         |
+| ----------------------------------------------------------- | ------------------------------- |
+| [localhost:3001](http://localhost:3001)                     | API description                 |
+| [localhost:3001/docs](http://localhost:3001/docs)           | Interactive API documentation   |
+| [localhost:3001/docs/json](http://localhost:3001/docs/json) | OpenAPI document                |
+| `ws://localhost:3001/events`                                | Live persisted telemetry events |
+| [127.0.0.1:3002](http://127.0.0.1:3002)                     | MQTT simulation monitor         |
+| `mqtt://localhost:1883`                                     | Local MQTT broker               |
 
 Machine readings use `POST /telemetry` with an `X-API-Key` header. Dashboard interaction events use `POST /telemetry/events` and can be anonymous or associated with a user session. Authenticated users can store dashboard layouts and preferences. Use the generated API documentation for request schemas and authentication requirements.
 
@@ -148,4 +148,3 @@ docker compose --profile simulation down
 ```
 
 This preserves the named data volumes for the next run. The demo uses local development credentials and an anonymous MQTT broker bound to loopback. Telemetry delivery is at least once, so retries can produce duplicate readings. See the [simulation guide](simulation/README.md) for delivery limits, configuration overrides, and monitor behavior, and the [backend guide](backend/README.md) for API development notes.
-
