@@ -317,17 +317,26 @@ export async function getMetricHistory(metric: "heart_rate" | "spo2" | "respirat
 }
 
 /** Full period series for statistics; do not compute extrema from a sampled sparkline. */
-export async function getVitalPeriodSeries(metric: "spo2" | "respiratory_rate", period: "24h" | "7d" | "30d") {
+export async function getVitalPeriodSeries(metric: VitalMetric, period: "24h" | "7d" | "30d") {
   return loadPersonal(
     `GET /me/metrics/${metric}/series`,
     async (token) => toSeries(await apiRequest(`/me/metrics/${metric}/series`, {
       token, query: { period, bucket: period === "24h" ? "1h" : "3h" },
     }), metric, period),
-    { mock: () => toSeries({ points: health.sparklines[metric].map((value, i) => ({
-      at: new Date(Date.parse(clockNow()) - (health.sparklines[metric].length - i - 1) * 3600_000).toISOString(), value,
-    })) }, metric, period), empty: () => toSeries(null, metric, period) },
+    {
+      // The heart-rate demo is a full 7-day series; the other metrics have a short history.
+      mock: () => metric === "heart_rate"
+        ? toSeries({ ...health.heartRate7d, period, points: pointsForPeriod(health.heartRate7d.points, period), summary: undefined }, metric, period)
+        : toSeries({ points: health.sparklines[metric].map((value, i) => ({
+          at: new Date(Date.parse(clockNow()) - (health.sparklines[metric].length - i - 1) * 3600_000).toISOString(), value,
+        })) }, metric, period),
+      empty: () => toSeries(null, metric, period),
+    },
   );
 }
+
+/** The four vitals (Figma V2 · 04), the sparkline grid of the vitals screen. */
+export type VitalMetric = "heart_rate" | "spo2" | "blood_pressure" | "respiratory_rate";
 
 /** GET /me/measurements?category=vitals — newest first, vitals only. */
 export const getRecentVitals = cache(async (): Promise<Measurement[]> =>

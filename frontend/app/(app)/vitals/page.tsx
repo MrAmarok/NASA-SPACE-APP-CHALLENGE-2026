@@ -20,7 +20,8 @@ import { CrewVitalsEditor } from "@/components/vitals/crew-vitals-editor";
 import { getMe, getCrew } from "@/lib/api";
 import { isDoctorRole } from "@/lib/roles";
 import { VITALS, vitalLabel } from "@/components/vitals/vitals-meta";
-import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals } from "@/lib/api";
+import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals, getVitalPeriodSeries } from "@/lib/api";
+import { VitalSparklines } from "@/components/vitals/vitals-sparklines";
 import { PAGE_RISKS } from "@/lib/hrp";
 import { clockNow, formatTime } from "@/lib/format";
 import type { LatestValue, MetricKey, PersonalReference } from "@/lib/types";
@@ -38,12 +39,21 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     id: member.astronaut.id,
     name: `${member.astronaut.firstname} ${member.astronaut.lastname}`,
   })) : [];
-  const [latest, hrSeries, recent, requests] = await Promise.all([
+  const [latest, hrSeries, spo2Series, respiratorySeries, bloodSeries, recent, requests] = await Promise.all([
     getLatestVitals(),
     getHeartRateSeries(period),
+    getVitalPeriodSeries("spo2", period),
+    getVitalPeriodSeries("respiratory_rate", period),
+    getVitalPeriodSeries("blood_pressure", period),
     getRecentVitals(),
     getMyRequests(),
   ]);
+  const sparklines = {
+    heart_rate: hrSeries,
+    spo2: spo2Series,
+    blood_pressure: bloodSeries,
+    respiratory_rate: respiratorySeries,
+  };
 
   const cards: { metric: MetricKey; value: LatestValue | undefined }[] = [
     ...VITAL_ORDER.map((metric) => ({ metric, value: latest.find((v) => v.metric === metric) })),
@@ -84,6 +94,8 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
           <LiveVitalCard key={metric} metric={metric} initial={value} serverNow={now} />
         ))}
       </div>
+
+      <VitalSparklines series={sparklines} period={period} />
 
       {hrSeries.points.length > 0 ? (
         <HeartRateChart
