@@ -1,7 +1,7 @@
 Local telemetry forecasting and anomaly detection for oxygen pressure, cabin temperature and battery charge. Models consume 60 consecutive measurements and predict the next 10 values. Training can use NVIDIA CUDA; exported ONNX artifacts run locally on CPU without a remote API.
 
 The site's personal sleep forecasts use `backend/src/services/sleep-forecast.ts`.
-Run `bun run ml:train-sleep` in `backend` to train and evaluate the six five-month
+Run `bun run ml:train-sleep` in `backend` to train and evaluate the five 4-month
 seed histories and regenerate `artifacts/sleep_duration/evaluation.json`.
 The live endpoint uses the same fitting code on the user's database history.
 These daily minute forecasts have a separate cadence and target from the

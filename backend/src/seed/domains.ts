@@ -1,18 +1,13 @@
+/**
+ * Writes the persisted domains of the ARTEMIS-5 scenario (seed/plan.ts): exercise
+ * sessions, alerts, reminder rules, data requests and medical records with their lab
+ * results, notes and demo PDFs (object store). Idempotent: the seeded rows are found by
+ * their deterministic id prefixes and replaced; with `reset`, every row of the crew is.
+ */
+import { inArray, like, or, SQL } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
-import { createDemoMedicalPdf } from "../pdf/medical-document";
-import { and, eq, gte, inArray, like, lt, or } from "drizzle-orm";
 import { db } from "../db";
-import {
-  addDays,
-  atClock,
-  DAY_MS,
-  formatClock,
-  MINUTE_MS,
-  parseClock,
-  utcDayKey,
-  utcDayStart,
-} from "../models/calendar";
-import { ReminderCadence, ReminderRule } from "../models/reminder-rule";
+import { createDemoMedicalPdf } from "../pdf/medical-document";
 import {
   alert,
   dataRequest,
@@ -20,796 +15,161 @@ import {
   MedicalDocument,
   medicalNote,
   medicalRecord,
-  MedicalRecordDetails,
   medicalResult,
   reminderRule,
 } from "../schemas";
-import {
-  MedicalDocumentStore,
-  medicalDocumentStore,
-} from "../services/medical-documents";
-import { dataRequestService } from "../services/reminders";
-import { CREW } from "./scenario";
+import { MedicalDocumentStore, medicalDocumentStore } from "../services/medical-documents";
+import { CREW, slug } from "./crew";
+import type { DomainPlan, RecordSeed } from "./plan";
 
-/**
- * Seed hook for the domains persisted by the alerts / reminders / requests /
- * medical records / exercise sessions work. `src/seed.ts` calls it after the
- * ARTEMIS-5 crew and telemetry are seeded. Implementations must be idempotent.
- */
-export type SeedContext = {
-  missionId: string;
-  /** Seed "now" — the demo scenario is anchored on this instant. */
-  now: Date;
-  /** Crew by astronaut code ("AX-01"…) → user id. */
-  astronauts: { code: string; userId: string }[];
+/** Alert ids of the earlier mock-based seed. */
+const LEGACY_ALERT_IDS = ["al-spo2-ax03", "al-sleep-ax01", "al-hydration-ax05"];
+
+const insertChunks = async <T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>, size = 500) => {
+  for (let i = 0; i < rows.length; i += size) await insert(rows.slice(i, i + size));
 };
 
-/**
- * The frontend demo (frontend/lib/mock) is frozen at this instant. Alerts and
- * medical records keep the same distance to `ctx.now`. Calendar views (today's
- * requests, 14 days of exercise) stay on calendar days: the reminder clock
- * times of the scenario ("12:00", "15:00") move by the seed's time-of-day
- * offset, rounded to 5 minutes, so the story at seed time matches the mock
- * (questionnaire 2 h late, blood pressure due within the hour).
- */
-const MOCK_NOW = Date.parse("2026-11-14T14:06:00Z");
-const MOCK_TIME_OF_DAY = 14 * 60 + 6;
+/** Rows owned by the seed for the given codes (and, with `reset`, every row of the users). */
+const owned = (
+  column: Parameters<typeof like>[0],
+  patterns: string[],
+  userColumn: Parameters<typeof inArray>[0],
+  userIds: string[],
+  reset: boolean,
+): SQL => or(...patterns.map((pattern) => like(column, pattern)), ...(reset && userIds.length ? [inArray(userColumn, userIds)] : []))!;
 
-/** Maps mock clock times ("12:00") onto the seed's time of day, within the day. */
-const scenarioClock = (now: Date) => {
-  const delta =
-    Math.round((now.getUTCHours() * 60 + now.getUTCMinutes() - MOCK_TIME_OF_DAY) / 5) * 5;
-  const clock = (value: string) =>
-    formatClock(Math.min(23 * 60 + 59, Math.max(0, parseClock(value)! + delta)));
-  return { clock, at: (day: string, value: string) => atClock(day, parseClock(clock(value))!) };
-};
+export async function seedDomains(
+  plan: DomainPlan,
+  options: { userIds: Record<string, string>; reset: boolean },
+): Promise<{ documents: number; documentErrors: number }> {
+  const codes = CREW.map((member) => member.code);
+  const slugs = codes.map(slug);
+  const userIds = codes.map((code) => options.userIds[code]).filter(Boolean);
 
-/** "AX-01" → "ax01", used in deterministic seed ids (e.g. "rr-wellbeing-ax01"). */
-const slug = (code: string) => code.toLowerCase().replace(/[^a-z0-9]/g, "");
+  // Requests first: deleting a rule only nulls the rule id of its requests.
+  await db.delete(dataRequest).where(
+    or(
+      owned(dataRequest.id, slugs.map((s) => `rq-${s}-%`), dataRequest.userId, userIds, options.reset),
+      ...slugs.map((s) => like(dataRequest.ruleId, `rr-%-${s}`)),
+    ),
+  );
+  await db.delete(reminderRule).where(owned(reminderRule.id, slugs.map((s) => `rr-%-${s}`), reminderRule.userId, userIds, options.reset));
+  await db.delete(alert).where(
+    or(
+      owned(alert.id, slugs.map((s) => `al-${s}-%`), alert.astronautId, userIds, options.reset),
+      inArray(alert.id, LEGACY_ALERT_IDS),
+    ),
+  );
+  await db.delete(exerciseSession).where(owned(exerciseSession.id, slugs.map((s) => `ex-${s}-%`), exerciseSession.userId, userIds, options.reset));
+  // Cascades to the results and notes.
+  await db.delete(medicalRecord).where(owned(medicalRecord.id, slugs.map((s) => `mr-${s}-%`), medicalRecord.userId, userIds, options.reset));
 
-export async function seedPersistenceDomains(ctx: SeedContext): Promise<void> {
-  const crew = new Map(ctx.astronauts.map((member) => [member.code, member.userId]));
-  const shift = (iso: string) => new Date(ctx.now.getTime() + Date.parse(iso) - MOCK_NOW);
+  await insertChunks(plan.rules, (chunk) => db.insert(reminderRule).values(chunk));
+  await insertChunks(plan.requests, (chunk) => db.insert(dataRequest).values(chunk));
+  await insertChunks(plan.alerts, (chunk) => db.insert(alert).values(chunk));
+  await insertChunks(plan.sessions, (chunk) => db.insert(exerciseSession).values(chunk));
+
+  let documents = 0;
+  let documentErrors = 0;
   try {
-    await seedAlerts(ctx, crew, shift);
-    await seedRemindersAndRequests(ctx, crew, shift);
-    await seedExercise(ctx, crew);
-    await seedMedicalRecords(crew, shift);
+    for (const record of plan.records) {
+      const stored = await storeDocument(record);
+      if (stored.document) documents += 1;
+      if (stored.error) documentErrors += 1;
+      await insertRecord(stored.record, stored.document ? [stored.document] : []);
+    }
   } finally {
     medicalDocumentStore.destroy();
   }
+  return { documents, documentErrors };
 }
 
-/* ---------------------------------------------------------------- alerts */
-
-async function seedAlerts(
-  ctx: SeedContext,
-  crew: Map<string, string>,
-  shift: (iso: string) => Date,
-) {
-  const alerts = [
-    {
-      id: "al-spo2-ax03",
-      code: "AX-03",
-      category: "vitals",
-      severity: "critical",
-      kind: "experimental_trend",
-      title: "Low SpO₂ 91%",
-      summary: "SpO₂ at 91%, retake the reading",
-      message:
-        "Latest SpO₂ reading at 91%, below your usual range (97–99%). Retake the reading at rest.",
-      evidence: null,
-      origin: "simulated_device",
-      source: "Oximeter (simulated)",
-      raisedAt: "2026-11-14T13:58:11Z",
-      acknowledged: null,
-    },
-    {
-      id: "al-sleep-ax01",
-      code: "AX-01",
-      category: "sleep_mind",
-      severity: "caution",
-      kind: "experimental_trend",
-      title: "Sleep duration down for 5 nights",
-      summary: "Shorter sleep for 5 nights",
-      message:
-        "Average of 5 h 12 min over the last 5 nights, versus 6 h 50 min for your usual duration (30 days). This trend is worth a check; it is not a diagnosis.",
-      evidence: {
-        metric: "sleep_duration",
-        window: "5 nights",
-        observed: 312,
-        reference: 410,
-        delta: -98,
-        unit: "min",
-      },
-      origin: "simulated_device",
-      source: "Watch (simulated)",
-      raisedAt: "2026-11-14T13:54:02Z",
-      acknowledged: { at: "2026-11-14T13:55:30Z", by: "AX-01" },
-    },
-    {
-      id: "al-hydration-ax05",
-      code: "AX-05",
-      category: "activity",
-      severity: "caution",
-      kind: "experimental_trend",
-      title: "Hydration below today's goal",
-      summary: "Hydration at 1.1 L of 2.5 L",
-      message: "1.1 L logged against a personal goal of 2.5 L at 13:32.",
-      evidence: null,
-      origin: "manual",
-      source: "Manual entry",
-      raisedAt: "2026-11-14T13:32:40Z",
-      acknowledged: { at: "2026-11-14T13:40:00Z", by: "AX-05" },
-    },
-  ];
-
-  await db.delete(alert).where(inArray(alert.id, alerts.map((item) => item.id)));
-  const rows = alerts.flatMap((item) => {
-    const astronautId = crew.get(item.code);
-    if (!astronautId) return [];
-    const acknowledgedBy = item.acknowledged ? crew.get(item.acknowledged.by) : undefined;
-    return [
+/** Renders the demo PDF of a record and uploads it; the record keeps its real page count. */
+async function storeDocument(record: RecordSeed): Promise<{ record: RecordSeed; document?: MedicalDocument; error?: boolean }> {
+  if (!record.pdf) return { record };
+  const member = CREW.find((item) => item.code === record.code);
+  const filename = `${record.reference ?? record.id}.pdf`;
+  try {
+    const bytes = await createDemoMedicalPdf(
       {
-        id: item.id,
-        astronautId,
-        missionId: ctx.missionId,
-        category: item.category,
-        severity: item.severity,
-        kind: item.kind,
-        title: item.title,
-        summary: item.summary,
-        message: item.message.replace("13:32", formatClockOf(shift("2026-11-14T13:32:40Z"))),
-        evidence: item.evidence,
-        origin: item.origin,
-        source: item.source,
-        raisedAt: shift(item.raisedAt),
-        acknowledgedAt: item.acknowledged && acknowledgedBy ? shift(item.acknowledged.at) : null,
-        acknowledgedBy: item.acknowledged ? (acknowledgedBy ?? null) : null,
+        title: record.title,
+        reference: record.reference,
+        performedAt: record.performedAt.toISOString(),
+        sourceLabel: record.sourceLabel,
+        author: record.author,
+        summary: record.summary,
+        results: record.results?.map((result) => ({ ...result, flag: result.flag ?? undefined })),
       },
-    ];
-  });
-  if (rows.length) await db.insert(alert).values(rows);
+      member ? `${member.firstname} ${member.lastname} · ${record.code}` : record.code,
+      record.performedAt,
+    );
+    const pages = (await PDFDocument.load(bytes)).getPageCount();
+    const key = MedicalDocumentStore.keyFor(record.userId, record.id, 0, filename);
+    await medicalDocumentStore.put(key, bytes, "application/pdf");
+    return {
+      record: {
+        ...record,
+        summary: record.summary.replace(/PDF \d+ p\./, `PDF ${pages} p.`),
+        attachments: record.attachments.map((attachment) =>
+          attachment.kind === "pdf" ? { ...attachment, pages, sizeBytes: bytes.byteLength } : attachment,
+        ),
+      },
+      document: { key, kind: "pdf", filename, contentType: "application/pdf", sizeBytes: bytes.byteLength },
+    };
+  } catch (error) {
+    console.warn(`Medical document upload skipped for ${record.id}: ${error instanceof Error ? error.message : error}`);
+    return { record, error: true };
+  }
 }
 
-const formatClockOf = (date: Date) =>
-  formatClock(date.getUTCHours() * 60 + date.getUTCMinutes());
-
-/* ------------------------------------------------- reminders & requests */
-
-type RuleKey = "wellbeing" | "bp" | "hydration" | "sleepQuality" | "bodyMass";
-
-const ruleTemplates: Record<
-  RuleKey,
-  {
-    metric: string;
-    label: string;
-    cadence: ReminderCadence;
-    everyHours?: number;
-    time?: string;
-    window?: { from: string; to: string };
-    weekday?: number;
-    condition?: string;
-    isMedicalProtocol: boolean;
-    active: boolean;
-  }
-> = {
-  wellbeing: {
-    metric: "questionnaire.daily_wellbeing",
-    label: "Fatigue & mood questionnaire",
-    cadence: "daily",
-    time: "12:00",
-    condition: "Follow-up after 2 h without an answer",
-    isMedicalProtocol: false,
-    active: true,
-  },
-  bp: {
-    metric: "blood_pressure",
-    label: "Blood pressure",
-    cadence: "daily",
-    time: "15:00",
-    isMedicalProtocol: true,
-    active: true,
-  },
-  // The mock says 08:00–20:00 but shows the open request at 15:00; a 09:00
-  // start keeps that request on a 3-hour slot.
-  hydration: {
-    metric: "hydration",
-    label: "Hydration",
-    cadence: "every_n_hours",
-    everyHours: 3,
-    window: { from: "09:00", to: "21:00" },
-    condition: "Personal preference: reminder if < 50% of the goal at 14:00",
-    isMedicalProtocol: false,
-    active: true,
-  },
-  sleepQuality: {
-    metric: "sleep_quality",
-    label: "Sleep quality",
-    cadence: "on_wake",
-    isMedicalProtocol: false,
-    active: true,
-  },
-  bodyMass: {
-    metric: "body_mass",
-    label: "Body mass",
-    cadence: "weekly",
-    weekday: 1,
-    time: "07:00",
-    isMedicalProtocol: true,
-    active: false,
-  },
-};
-
-/** Scenario rules whose clock times follow the seed's time of day. */
-const anchoredRules = new Set<RuleKey>(["wellbeing", "bp", "hydration"]);
-
-/** A scenario outcome on today's slot of a rule: completed at `at` (mock clock). */
-type Outcome = { rule: RuleKey; slot?: string; at: string; dueAt?: string };
-
-const crewPlans: Record<string, { rules: RuleKey[]; outcomes: Outcome[] }> = {
-  "AX-01": {
-    rules: ["wellbeing", "bp", "hydration", "sleepQuality", "bodyMass"],
-    outcomes: [
-      { rule: "sleepQuality", at: "05:20", dueAt: "05:00" },
-      { rule: "hydration", slot: "09:00", at: "09:58" },
-      { rule: "hydration", slot: "12:00", at: "12:30" },
-      // wellbeing (12:00) stays unanswered → overdue; blood pressure due 15:00.
-    ],
-  },
-  "AX-02": {
-    rules: ["wellbeing", "sleepQuality"],
-    outcomes: [
-      { rule: "sleepQuality", at: "06:10", dueAt: "06:00" },
-      { rule: "wellbeing", at: "12:14" },
-    ],
-  },
-  "AX-03": {
-    rules: ["wellbeing", "sleepQuality"],
-    outcomes: [
-      { rule: "sleepQuality", at: "05:45", dueAt: "05:30" },
-      { rule: "wellbeing", at: "12:40" },
-    ],
-  },
-  "AX-04": {
-    rules: ["wellbeing", "sleepQuality"],
-    outcomes: [{ rule: "sleepQuality", at: "06:30", dueAt: "06:15" }],
-  },
-  "AX-05": {
-    rules: ["wellbeing", "sleepQuality", "hydration"],
-    outcomes: [
-      { rule: "sleepQuality", at: "06:00", dueAt: "05:45" },
-      { rule: "hydration", slot: "09:00", at: "09:40" },
-      { rule: "wellbeing", at: "12:05" },
-      { rule: "hydration", slot: "12:00", at: "13:32" },
-    ],
-  },
-  "AX-06": {
-    rules: ["wellbeing", "sleepQuality"],
-    outcomes: [
-      { rule: "sleepQuality", at: "06:40", dueAt: "06:30" },
-      { rule: "wellbeing", at: "12:20" },
-    ],
-  },
-};
-
-/** Elena's questionnaire history (frontend mock `questionnaires`). */
-const wellbeingHistory = [
-  { daysAgo: 1, status: "completed", at: "21:10" },
-  { daysAgo: 2, status: "completed", at: "21:05" },
-  { daysAgo: 3, status: "skipped", at: "21:00" },
-  { daysAgo: 4, status: "completed", at: "21:15" },
-  { daysAgo: 5, status: "completed", at: "21:08" },
-] as const;
-
-const ruleId = (key: RuleKey, code: string) =>
-  `rr-${key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)}-${slug(code)}`;
-
-async function seedRemindersAndRequests(
-  ctx: SeedContext,
-  crew: Map<string, string>,
-  shift: (iso: string) => Date,
-) {
-  const today = utcDayKey(ctx.now);
-  const todayStart = utcDayStart(today);
-  const { clock, at } = scenarioClock(ctx.now);
-  const template = (key: RuleKey) => {
-    const base = ruleTemplates[key];
-    if (!anchoredRules.has(key)) return base;
-    return {
-      ...base,
-      ...(base.time ? { time: clock(base.time) } : {}),
-      ...(base.window ? { window: { from: clock(base.window.from), to: clock(base.window.to) } } : {}),
-    };
-  };
-
-  for (const [code, plan] of Object.entries(crewPlans)) {
-    const userId = crew.get(code);
-    if (!userId) continue;
-    const ids = plan.rules.map((key) => ruleId(key, code));
-
-    // Reset the scenario window (history + today) of the seeded rules.
-    await db
-      .delete(dataRequest)
-      .where(
-        and(
-          inArray(dataRequest.ruleId, ids),
-          gte(dataRequest.dueAt, utcDayStart(addDays(today, -7))),
-          lt(dataRequest.dueAt, new Date(todayStart.getTime() + DAY_MS)),
-        ),
-      );
-
-    for (const [index, key] of plan.rules.entries()) {
-      const rule = new ReminderRule({
-        ...template(key),
-        userId,
-        // Active from today: earlier days only hold the explicit history below.
-        activeSince: todayStart,
-      });
-      // Staggered creation times keep the settings list in the mock's order.
-      const values = {
-        ...rule.toDatabase(),
-        createdAt: new Date(ctx.now.getTime() + index),
-        updatedAt: ctx.now,
-      };
-      await db
-        .insert(reminderRule)
-        .values({ id: ruleId(key, code), ...values })
-        .onConflictDoUpdate({ target: reminderRule.id, set: values });
-    }
-
-    await dataRequestService.materialize(userId, today, ctx.now);
-
-    for (const outcome of plan.outcomes) {
-      const completedAt = at(today, outcome.at);
-      if (completedAt.getTime() > ctx.now.getTime()) continue;
-      await db
-        .update(dataRequest)
-        .set({
-          status: "completed",
-          completedAt,
-          completedBy: `seed-${ruleId(outcome.rule, code)}`,
-          ...(outcome.dueAt ? { dueAt: at(today, outcome.dueAt) } : {}),
-        })
-        .where(
-          and(
-            eq(dataRequest.ruleId, ruleId(outcome.rule, code)),
-            eq(dataRequest.slotKey, outcome.slot ? `${today}T${clock(outcome.slot)}` : today),
-          ),
-        );
-    }
-  }
-
-  // Questionnaire history for every personal sleep screen.
-  for (const [code, userId] of crew) {
-    const wellbeing = new ReminderRule({ ...template("wellbeing"), userId });
-    const bp = new ReminderRule({ ...template("bp"), userId });
-    const history = [
-      ...wellbeingHistory.map((entry) => {
-        const day = addDays(today, -entry.daysAgo);
-        return {
-          rule: wellbeing,
-          id: ruleId("wellbeing", code),
-          day,
-          status: entry.status,
-          at: at(day, entry.at),
-        };
-      }),
-      ...(code === "AX-01" ? [{
-        rule: bp,
-        id: ruleId("bp", "AX-01"),
-        day: addDays(today, -1),
-        status: "completed" as const,
-        at: at(addDays(today, -1), "15:02"),
-      }] : []),
-    ];
-    await db.insert(dataRequest).values(
-      history.map((entry) => ({
-        userId,
-        ruleId: entry.id,
-        slotKey: entry.day,
-        metric: entry.rule.metric,
-        title: entry.rule.label,
-        reason: entry.rule.reason(),
-        dueAt: entry.rule.slotsOnDay(entry.day)[0].dueAt,
-        status: entry.status,
-        completedAt: entry.status === "completed" ? entry.at : null,
-        completedBy: entry.status === "completed" ? `seed-${entry.id}-${entry.day}` : null,
-        skippedAt: entry.status === "skipped" ? entry.at : null,
-        createdAt: utcDayStart(entry.day),
+async function insertRecord(record: RecordSeed, documents: MedicalDocument[]) {
+  await db.insert(medicalRecord).values({
+    id: record.id,
+    userId: record.userId,
+    type: record.type,
+    title: record.title,
+    performedAt: record.performedAt,
+    preflight: record.preflight,
+    source: record.source,
+    sourceLabel: record.sourceLabel,
+    author: record.author,
+    status: record.status,
+    readAt: record.status === "read" ? new Date(record.performedAt.getTime() + 3_600_000) : null,
+    syncStatus: record.syncStatus,
+    summary: record.summary,
+    reference: record.reference ?? null,
+    attachments: record.attachments,
+    documents,
+    details: record.details ?? null,
+    createdAt: record.performedAt,
+  });
+  if (record.results?.length) {
+    await db.insert(medicalResult).values(
+      record.results.map((result, position) => ({
+        id: `${record.id}-r${position + 1}`,
+        recordId: record.id,
+        position,
+        parameter: result.parameter,
+        valueNumber: result.value,
+        unit: result.unit,
+        labLow: result.low,
+        labHigh: result.high,
+        labRangeText: result.text,
+        labFlag: result.flag,
       })),
     );
   }
-
-  // Ad-hoc request raised with the SpO₂ alert: "1 reading to retake".
-  const amara = crew.get("AX-03");
-  await db.delete(dataRequest).where(eq(dataRequest.id, "rq-ax03-spo2-recheck"));
-  if (amara) {
-    const raisedAt = shift("2026-11-14T13:58:11Z");
-    await db.insert(dataRequest).values({
-      id: "rq-ax03-spo2-recheck",
-      userId: amara,
-      ruleId: null,
-      slotKey: null,
-      metric: "spo2",
-      title: "Retake SpO₂",
-      reason: `Retake the reading at rest after the ${formatClockOf(raisedAt)} SpO₂ alert.`,
-      dueAt: new Date(raisedAt.getTime() + 15 * MINUTE_MS),
-      createdAt: raisedAt,
-    });
-  }
-}
-
-/* -------------------------------------------------------------- exercise */
-
-type SessionSeed = {
-  type: string;
-  clock: string;
-  minutes: number;
-  hr: number | null;
-  rpe: number | null;
-};
-
-const SESSION_SOURCE = "Watch (simulated)";
-
-const T = "treadmill";
-const A = "ared";
-const C = "cycle";
-
-/**
- * Elena's last 14 days (index 0 = 13 days ago, 13 = today): daily totals
- * 58 62 45 70 61 (rest) 52 66 48 60 57 63 44 41, as in the mock chart.
- */
-const elenaDays: (SessionSeed[] | "rest")[] = [
-  [
-    { type: T, clock: "09:00", minutes: 30, hr: 126, rpe: 6 },
-    { type: A, clock: "16:00", minutes: 28, hr: 114, rpe: 7 },
-  ],
-  [
-    { type: C, clock: "09:00", minutes: 30, hr: 118, rpe: 5 },
-    { type: A, clock: "16:00", minutes: 32, hr: 116, rpe: 7 },
-  ],
-  [{ type: A, clock: "16:00", minutes: 45, hr: 119, rpe: 7 }],
-  [
-    { type: T, clock: "09:00", minutes: 40, hr: 130, rpe: 6 },
-    { type: C, clock: "16:00", minutes: 30, hr: 115, rpe: null },
-  ],
-  [
-    { type: C, clock: "09:00", minutes: 30, hr: 117, rpe: 5 },
-    { type: A, clock: "16:00", minutes: 31, hr: 113, rpe: 6 },
-  ],
-  "rest",
-  [{ type: C, clock: "09:00", minutes: 52, hr: 117, rpe: 5 }],
-  [
-    { type: T, clock: "09:00", minutes: 36, hr: 129, rpe: 6 },
-    { type: A, clock: "16:00", minutes: 30, hr: 118, rpe: 7 },
-  ],
-  [{ type: T, clock: "09:00", minutes: 48, hr: 124, rpe: null }],
-  [
-    { type: T, clock: "09:00", minutes: 30, hr: 125, rpe: 5 },
-    { type: C, clock: "16:00", minutes: 30, hr: 112, rpe: 6 },
-  ],
-  [
-    { type: C, clock: "09:15", minutes: 12, hr: 104, rpe: null },
-    { type: A, clock: "15:45", minutes: 45, hr: 121, rpe: 7 },
-  ],
-  [
-    { type: C, clock: "09:00", minutes: 25, hr: 109, rpe: null },
-    { type: T, clock: "16:10", minutes: 38, hr: 131, rpe: 6 },
-  ],
-  [{ type: A, clock: "16:00", minutes: 44, hr: 112, rpe: 7 }],
-  [{ type: T, clock: "09:30", minutes: 41, hr: 128, rpe: 6 }],
-];
-
-/** Other crew members: one session a day, `null` = planned rest day. */
-const crewDays: Record<string, (number | null)[]> = {
-  "AX-02": [55, 60, 62, null, 58, 61, 64, 59, 60, 63, null, 57, 62, 30],
-  "AX-03": [48, 52, null, 50, 55, 47, 60, 52, null, 49, 51, 58, 46, 25],
-  "AX-04": [62, 65, 60, 61, null, 66, 63, 60, 62, 64, 61, null, 65, 45],
-  "AX-05": [40, 45, 38, null, 42, 47, 35, 44, null, 41, 39, 46, 37, 20],
-  "AX-06": [60, 62, 64, 61, 63, null, 65, 60, 62, 61, 66, 63, null, 50],
-};
-
-async function seedExercise(ctx: SeedContext, crew: Map<string, string>) {
-  const today = utcDayKey(ctx.now);
-  const { at } = scenarioClock(ctx.now);
-  if (!crew.size) return;
-  // Seeded ids are deterministic per astronaut code: delete them whoever owns
-  // them, so a re-created account never collides with an earlier run.
-  await db
-    .delete(exerciseSession)
-    .where(or(...[...crew.keys()].map((code) => like(exerciseSession.id, `ex-${slug(code)}-%`))));
-
-  const rows: (typeof exerciseSession.$inferInsert)[] = [];
-  const add = (code: string, userId: string, dayIndex: number, sessions: SessionSeed[] | "rest") => {
-    const day = addDays(today, dayIndex - 13);
-    const prefix = `ex-${slug(code)}-${day}`;
-    if (sessions === "rest") {
-      rows.push({ id: `${prefix}-rest`, userId, type: "rest", status: "rest", startedAt: utcDayStart(day), source: SESSION_SOURCE });
-      return;
-    }
-    sessions.forEach((session, index) => {
-      const startedAt = at(day, session.clock);
-      // Never seed a finished session that ends after "now".
-      if (startedAt.getTime() + session.minutes * MINUTE_MS > ctx.now.getTime()) return;
-      rows.push({
-        id: `${prefix}-${index + 1}`,
-        userId,
-        type: session.type,
-        status: "completed",
-        startedAt,
-        source: SESSION_SOURCE,
-        durationMin: session.minutes,
-        avgHeartRate: session.hr,
-        perceivedExertion: session.rpe,
-        exertionAt:
-          session.rpe === null
-            ? null
-            : new Date(startedAt.getTime() + (session.minutes + 7) * MINUTE_MS),
-      });
-    });
-  };
-  const plan = (code: string, userId: string, clock: string) => {
-    let day = today;
-    if (at(day, clock).getTime() <= ctx.now.getTime()) day = addDays(day, 1);
-    rows.push({
-      id: `ex-${slug(code)}-${day}-planned`,
-      userId,
-      type: A,
-      status: "planned",
-      startedAt: at(day, clock),
-      source: SESSION_SOURCE,
-      durationMin: 45,
-    });
-  };
-
-  const elena = crew.get("AX-01");
-  if (elena) {
-    elenaDays.forEach((sessions, index) => add("AX-01", elena, index, sessions));
-    plan("AX-01", elena, "16:00");
-  }
-  Object.entries(crewDays).forEach(([code, minutes], member) => {
-    const userId = crew.get(code);
-    if (!userId) return;
-    minutes.forEach((value, index) =>
-      add(
-        code,
-        userId,
-        index,
-        value === null
-          ? "rest"
-          : [
-              {
-                type: [T, A, C][(index + member) % 3],
-                clock: formatClock(8 * 60 + member * 30),
-                minutes: value,
-                hr: 108 + ((value * 7 + member) % 22),
-                rpe: index % 4 === 0 ? null : 5 + (value % 3),
-              },
-            ],
-      ),
+  if (record.notes?.length) {
+    await db.insert(medicalNote).values(
+      record.notes.map((note, index) => ({
+        id: `${record.id}-n${index + 1}`,
+        recordId: record.id,
+        authorUserId: note.authorUserId,
+        author: note.author,
+        text: note.text,
+        createdAt: note.at,
+      })),
     );
-    plan(code, userId, formatClock(16 * 60 + (member + 1) * 20));
-  });
-  if (rows.length) await db.insert(exerciseSession).values(rows);
-}
-
-/* ------------------------------------------------------- medical records */
-
-type RecordSeed = {
-  suffix: string;
-  type: string;
-  title: string;
-  performedAt: string;
-  preflight: boolean;
-  source: "import" | "entry";
-  sourceLabel: string;
-  author: string;
-  status: "new" | "read";
-  attachments: { kind: "pdf" | "image"; count: number; sizeBytes?: number; pages?: number }[];
-  syncStatus: "synced" | "pending";
-  summary: string;
-  reference?: string;
-  details?: MedicalRecordDetails;
-  pdf?: boolean;
-  results?: {
-    parameter: string;
-    value: number;
-    unit: string;
-    low: number;
-    high: number;
-    text: string;
-    flag: "within" | "below" | "above";
-  }[];
-  notes?: { author: string; at: string; text: string }[];
-};
-
-const elenaRecords: RecordSeed[] = [
-  {
-    suffix: "1108",
-    type: "lab",
-    title: "Blood panel",
-    performedAt: "2026-11-08T07:40:00Z",
-    preflight: false,
-    source: "import",
-    sourceLabel: "Import · onboard lab",
-    author: "E. Vasquez",
-    status: "new",
-    attachments: [{ kind: "pdf", count: 1, pages: 3, sizeBytes: 412_000 }],
-    syncStatus: "pending",
-    summary: "PDF 3 p. · 12 parameters",
-    reference: "LAB-2026-1108-01",
-    details: { analyzer: "Onboard hematology analyzer", importedBy: "E. Vasquez" },
-    pdf: true,
-    results: [
-      { parameter: "Hemoglobin", value: 13.6, unit: "g/dL", low: 12, high: 16, text: "12.0 – 16.0", flag: "within" },
-      { parameter: "Hematocrit", value: 40.2, unit: "%", low: 36, high: 46, text: "36 – 46", flag: "within" },
-      { parameter: "White blood cells", value: 6.1, unit: "10⁹/L", low: 4, high: 10, text: "4.0 – 10.0", flag: "within" },
-      { parameter: "Platelets", value: 245, unit: "10⁹/L", low: 150, high: 400, text: "150 – 400", flag: "within" },
-      { parameter: "Fasting glucose", value: 5.1, unit: "mmol/L", low: 3.9, high: 5.8, text: "3.9 – 5.8", flag: "within" },
-      { parameter: "Creatinine", value: 68, unit: "µmol/L", low: 45, high: 90, text: "45 – 90", flag: "within" },
-      { parameter: "Total calcium", value: 2.38, unit: "mmol/L", low: 2.15, high: 2.55, text: "2.15 – 2.55", flag: "within" },
-      { parameter: "Vitamin D (25-OH)", value: 52, unit: "nmol/L", low: 75, high: 250, text: "75 – 250", flag: "below" },
-      { parameter: "Sodium", value: 140, unit: "mmol/L", low: 135, high: 145, text: "135 – 145", flag: "within" },
-      { parameter: "Potassium", value: 4.2, unit: "mmol/L", low: 3.5, high: 5.1, text: "3.5 – 5.1", flag: "within" },
-      { parameter: "Ferritin", value: 65, unit: "µg/L", low: 15, high: 150, text: "15 – 150", flag: "within" },
-      { parameter: "Magnesium", value: 0.85, unit: "mmol/L", low: 0.7, high: 1.05, text: "0.70 – 1.05", flag: "within" },
-    ],
-  },
-  {
-    suffix: "1102",
-    type: "cognitive",
-    title: "Vigilance test",
-    performedAt: "2026-11-02T10:00:00Z",
-    preflight: false,
-    source: "entry",
-    sourceLabel: "Entry",
-    author: "E. Vasquez",
-    status: "read",
-    attachments: [],
-    syncStatus: "synced",
-    summary: "Score 46/50 · reaction time 312 ms",
-  },
-  {
-    suffix: "1028",
-    type: "imaging",
-    title: "Cardiac ultrasound",
-    performedAt: "2026-10-28T09:00:00Z",
-    preflight: false,
-    source: "import",
-    sourceLabel: "Import",
-    author: "A. Okafor",
-    status: "read",
-    attachments: [
-      { kind: "pdf", count: 1 },
-      { kind: "image", count: 12 },
-    ],
-    syncStatus: "synced",
-    summary: "Report + 12 images",
-    pdf: true,
-  },
-  {
-    suffix: "1015",
-    type: "observation",
-    title: "Medical team observation",
-    performedAt: "2026-10-15T16:00:00Z",
-    preflight: false,
-    source: "entry",
-    sourceLabel: "Entry · ground medical team",
-    author: "Ground medical team",
-    status: "read",
-    attachments: [],
-    syncStatus: "synced",
-    summary: "1 note",
-    notes: [
-      {
-        author: "Ground medical team",
-        at: "2026-10-15T16:05:00Z",
-        text: "Weekly check-in held with the astronaut. Nothing to report.",
-      },
-    ],
-  },
-  {
-    suffix: "0814",
-    type: "reference_exam",
-    title: "Bone densitometry (DXA)",
-    performedAt: "2026-08-14T09:00:00Z",
-    preflight: true,
-    source: "import",
-    sourceLabel: "Import · preflight baseline exam",
-    author: "Medical center",
-    status: "read",
-    attachments: [{ kind: "pdf", count: 1 }],
-    syncStatus: "synced",
-    summary: "Preflight baseline exam",
-    pdf: true,
-  },
-];
-
-async function seedMedicalRecords(crew: Map<string, string>, shift: (iso: string) => Date) {
-  const plans = [...crew.entries()].map(([code, userId]) => ({
-    code,
-    userId,
-    records: elenaRecords,
-  }));
-  const ids = plans.flatMap((plan) =>
-    plan.records.map((record) => `mr-${slug(plan.code)}-${record.suffix}`),
-  );
-  if (!ids.length) return;
-  // Cascades to the seeded results and notes.
-  await db.delete(medicalRecord).where(inArray(medicalRecord.id, ids));
-
-  for (const plan of plans) {
-    const member = CREW.find((member) => member.code === plan.code);
-    const personalAuthor = member ? `${member.firstname[0]}. ${member.lastname}` : "Crew member";
-    for (let record of plan.records) {
-      const id = `mr-${slug(plan.code)}-${record.suffix}`;
-      const documents: MedicalDocument[] = [];
-      if (record.pdf) {
-        const filename = `${record.reference ?? id}.pdf`;
-        const bytes = await createDemoMedicalPdf({ ...record,
-          performedAt: shift(record.performedAt).toISOString(),
-          author: record.author === "E. Vasquez" ? personalAuthor : record.author,
-        }, member ? `${member.firstname} ${member.lastname} · ${plan.code}` : plan.code);
-        const pages = (await PDFDocument.load(bytes)).getPageCount();
-        const key = MedicalDocumentStore.keyFor(plan.userId, id, 0, filename);
-        try {
-          await medicalDocumentStore.put(key, bytes, "application/pdf");
-          documents.push({ key, kind: "pdf", filename, contentType: "application/pdf", sizeBytes: bytes.byteLength });
-          record = { ...record, summary: record.summary.replace(/PDF \d+ p\./, `PDF ${pages} p.`), attachments: record.attachments.map((attachment) => attachment.kind === "pdf" ? { ...attachment, pages, sizeBytes: bytes.byteLength } : attachment) };
-        } catch (error) {
-          console.warn(`Medical document upload skipped for ${id}: ${error instanceof Error ? error.message : error}`);
-        }
-      }
-      await db.insert(medicalRecord).values({
-        id,
-        userId: plan.userId,
-        type: record.type,
-        title: record.title,
-        performedAt: shift(record.performedAt),
-        preflight: record.preflight,
-        source: record.source,
-        sourceLabel: record.sourceLabel,
-        author: record.author === "E. Vasquez" ? personalAuthor : record.author,
-        status: record.status,
-        readAt: record.status === "read" ? shift(record.performedAt) : null,
-        syncStatus: record.syncStatus,
-        summary: record.summary,
-        reference: record.reference ?? null,
-        attachments: record.attachments,
-        documents,
-        details: record.details
-          ? { ...record.details, importedBy: personalAuthor, sampledAt: shift(record.performedAt).toISOString() }
-          : null,
-      });
-      if (record.results) {
-        await db.insert(medicalResult).values(
-          record.results.map((result, position) => ({
-            id: `${id}-r${position + 1}`,
-            recordId: id,
-            position,
-            parameter: result.parameter,
-            valueNumber: result.value,
-            unit: result.unit,
-            labLow: result.low,
-            labHigh: result.high,
-            labRangeText: result.text,
-            labFlag: result.flag,
-          })),
-        );
-      }
-      if (record.notes) {
-        await db.insert(medicalNote).values(
-          record.notes.map((note, index) => ({
-            id: `${id}-n${index + 1}`,
-            recordId: id,
-            author: note.author,
-            text: note.text,
-            createdAt: shift(note.at),
-          })),
-        );
-      }
-    }
   }
 }
 

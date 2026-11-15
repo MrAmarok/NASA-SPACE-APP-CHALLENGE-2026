@@ -43,7 +43,7 @@ Route status legend:
 
 | Data shown | Mockup example | Route |
 |---|---|---|
-| Mission name, mission day, mission clock | "MISSION ARTEMIS-5", "T+042d 13:22:07", "Mission day 42" | 🆕 `GET /missions/:missionId`. The clock is computed on the frontend 💻 from `startedAt`. |
+| Mission name, mission day, mission clock | "MISSION ARTEMIS-5", "T+120d 04:12:07", "Mission day 120" | 🆕 `GET /missions/:missionId`. The clock is computed on the frontend 💻 from `startedAt`. |
 | Connection state to the mission server | "Mission server offline · local network active" | 💻 detected on the frontend (failed `GET /health`). |
 | Data waiting to sync | "12 items queued" | 💻 number of entries in the Dexie outbox |
 | Last sync | "Last sync 13:41 UTC" | 💻 recorded by the frontend after a successful `POST /sync/push` |
@@ -52,7 +52,7 @@ Route status legend:
 | Alarm banner (V1) / Important alerts (V2) | severity, message, member, time, acknowledged or not | 🆕 `GET /missions/:missionId/alerts?status=active` |
 | "Acknowledge" button | — | 🆕 `POST /alerts/:alertId/acknowledge` |
 | "Crew status" table (V1) | member, status, HR, SpO₂, sleep, to enter, member's last sync | same response as `/crew` |
-| Cabin (summary) | CO₂ 2.9 mmHg, cumulative dose 18.4 mGy, temp. 22.1 °C, humidity 45 % | 🆕 `GET /missions/:missionId/environment/latest` |
+| Cabin (summary) | CO₂ 2.9 mmHg, cumulative dose 26.83 mGy, temp. 22.1 °C, humidity 45 % | 🆕 `GET /missions/:missionId/environment/latest` |
 | Simulated sensors | "7 / 8 active", Watch ✓, Vest ✓, Oximeter ✓, Dosimeter ⚠ | 🆕 `GET /missions/:missionId/devices` |
 
 > ⚠️ **Privacy:** this screen is shown **before** sign-in, on a shared device. See open point §8.1.
@@ -124,10 +124,10 @@ Route status legend:
 |---|---|
 | CO₂, O₂ partial pressure, cabin pressure, temperature, humidity: value, 24-h average, module, time | `GET /missions/:missionId/environment/latest` |
 | "Alert thresholds not configured" | 🆕 `GET /missions/:missionId/thresholds` (returns `[]` until anything is validated) |
-| **Personal dose**: 18.4 mGy cumulative since day 1, rate 9.1 µGy/h (24-h avg.), daily avg., last dosimeter packet, "weak signal" state | 🆕 `GET /me/radiation` |
+| **Personal dose**: 26.83 mGy cumulative since day 1, rate 9.1 µGy/h (24-h avg.), daily avg., last dosimeter packet, "weak signal" state | 🆕 `GET /me/radiation` |
 | **Ambient radiation** (cabin): 14.6 µGy/h, kept apart from the personal dose | included in `environment/latest` (`ambient_radiation_rate`) |
 | CO₂ over 24 h (min, max, average, module) | 🆕 `GET /missions/:missionId/environment/series?metric=co2&period=24h` |
-| Cumulative dose from day 1 to day 42 | 🆕 `GET /me/radiation/series?period=mission` |
+| Cumulative dose from day 1 to day 120 | 🆕 `GET /me/radiation/series?period=mission` |
 | Readings per module: CO₂, temperature, humidity, sensor, status (nominal / partial), "not received since 11:20" | 🆕 `GET /missions/:missionId/modules` |
 | "Export readings" | 🆕 `GET /missions/:missionId/environment/export?format=csv&period=` |
 

@@ -131,33 +131,47 @@ cd backend
 bun --env-file=../.env run src/seed.ts
 ```
 
-The seed is idempotent and prints no secret. It creates:
+The seed is idempotent, runs in about 10 s and prints no secret. It creates:
 
-- mission `artemis-5` ("ARTEMIS-5"), started 42 d 13 h 22 before the seed time;
-- crew AX-01…AX-06 (Elena Vasquez, Kenji Mori, Amara Okafor, Lukas Brandt,
-  Sofia Lindqvist, Rahul Desai), emails `ax-0N@artemis-5.astra.local`, badge
-  UIDs `LUNA7-AX-0N`. Sign in with
+- mission `artemis-5` ("ARTEMIS-5"), started exactly 120 days before the seed
+  time (mission day 120);
+- crew AX-01…AX-05: Elena Vasquez (Commander), Kenji Mori (Pilot), Amara
+  Okafor (Medical officer, the mission doctor), Lukas Brandt (Systems
+  engineer), Sofia Lindqvist (Mission specialist). Emails
+  `ax-0N@artemis-5.astra.local`, badge UIDs `ARTEMIS5-AX-0N`. Sign in with
   `POST /auth/crew-login {"astronautId":"AX-01","pin":"123456"}`. The PIN
   comes from `SEED_PIN` (default `123456`). Email/password login is only
-  enabled when `SEED_PASSWORD` is set;
-- each member's preferences (`settings.privacy`, `settings.goals`) and a
-  personal gridstack dashboard;
-- the telemetry the interface routes read, generated from the frontend mocks
-  (`frontend/lib/mock`). Every mock timestamp is shifted so that the mock "now"
-  (2026-11-14T14:06Z) maps onto the seed time;
-- the alert, reminder, request, medical and exercise data
-  (`src/seed/domains.ts`).
+  enabled when `SEED_PASSWORD` is set. The former AX-06 account leaves the
+  crew (its astronaut profile is removed);
+- each member's own preferences (default period, sleep hours, privacy, daily
+  goals in `settings.goals`) and personal gridstack dashboard, built around
+  their role;
+- 4 months of telemetry generated from each astronaut's story
+  (`src/seed/story.ts`, `src/seed/scenario.ts`, deterministic noise from
+  `src/seed/random.ts`): heart rate as hourly aggregates plus raw readings every
+  minute over the last 26 h, SpO₂ and breathing rate as 3-hour aggregates plus
+  raw readings, manual blood pressure, a daily body temperature, nightly sleep
+  and sleep quality, daily questionnaires, drinks, weigh-ins, recovery and
+  exertion after sessions, a daily dose rate and the cumulative dose, personal
+  30-day references, the sleep forecast, devices and crew assessments; the 4
+  habitat modules as hourly aggregates plus raw readings every 5 min. About
+  95,000 rows. The latest readings equal the live simulation baselines
+  (`simulation/src/catalogue.ts`), so the fleet continues the history;
+- the exercise sessions, alerts, reminder rules, data requests and medical
+  records of the same stories (`src/seed/plan.ts`, written by
+  `src/seed/domains.ts`).
 
 Re-running re-anchors the scenario on the new time and replaces only the
-seeded rows (`anonymous_id = 'seed:artemis-5'`). Entries created through the API
-are kept. To also wipe them, use `SEED_RESET=1`.
+seeded rows (`anonymous_id = 'seed:artemis-5'`, domain rows by their id
+prefixes). Entries created through the API are kept, and so are a dashboard and
+preferences the astronaut changed. To also wipe them, use `SEED_RESET=1`.
 
 Scenario rows use these `telemetry_event.name` values:
 
 | `name` | Meaning |
 |---|---|
 | `metric`, `measurement` | raw reading. `properties`: `origin`, `quality`, `qualityReason`, `deviceId`, `sourceLabel`, `components`, `module` (environment) |
-| `measurement.aggregate` | device readings pre-aggregated by 3 h (`count`, `min`, `max`) |
+| `measurement.aggregate` | device readings pre-aggregated by 1 h or 3 h (`bucket`, `count`, `min`, `max`, optional `annotation`) |
 | `reference.personal` | personal 30-day range (`low`, `high`, `method`, `mean`) |
 | `forecast` | experimental prediction (`origin: predicted`, `lower`, `upper`, `generatedAt`) |
 | `device.status` | device registry entry (`kind`, `label`, `status`, `module`) |
@@ -465,8 +479,9 @@ curl -X POST http://localhost:3001/me/medical-records \
 - `type` is a code (`treadmill`, `ared`, `cycle`). The extra `label` field
   holds the display text ("Treadmill"). `breakdown[]` and `nextSession`
   also carry `label`.
-- Daily minutes are the sum of the day's completed sessions against the 60 min
-  goal. A day without any session has `minutes: null`; it is never shown as 0.
+- Daily minutes are the sum of the day's completed sessions against the daily
+  goal: the astronaut's `settings.goals.exercise_duration` preference, else
+  60 min. A day without any session has `minutes: null`; it is never shown as 0.
   A planned rest day (a `rest` row) is `restDay`, and today is `inProgress`.
 - `stats.avgMinutes` counts rest days as 0 and ignores days without data.
   `goalReachedDays` / `countedDays` only count finished days. The extra fields
@@ -475,17 +490,25 @@ curl -X POST http://localhost:3001/me/medical-records \
 
 ### Demo seed
 
-`seedPersistenceDomains` (`src/seed/domains.ts`, called by `src/seed.ts`)
-recreates the ARTEMIS-5 scenario of `frontend/lib/mock` for AX-01…AX-06. It is
-idempotent and keyed by deterministic ids:
+`buildDomainPlan` (`src/seed/plan.ts`) derives the domain rows of AX-01…AX-05
+from the same stories as the telemetry, and `seedDomains`
+(`src/seed/domains.ts`, called by `src/seed.ts`) writes them. It is idempotent
+and keyed by deterministic ids (`ex-ax01-…`, `al-ax01-…`, `rr-…-ax01`,
+`rq-ax01-…`, `mr-ax01-…`):
 
-- the three crew alerts, timed relative to the seed time;
-- the reminder rules and today's requests. At seed time this gives AX-01 an
-  overdue questionnaire plus blood pressure and hydration requests due within
-  the hour. AX-03 has a SpO₂ re-check, AX-04 a questionnaire and AX-05
-  hydration. Elena also has five days of questionnaire history. The scenario's
-  clock times follow the seed's time of day, rounded to 5 minutes;
-- 14 days of exercise sessions per astronaut. Elena's match the mock chart
-  (average 52 min, goal reached 6/13, rest day, next ARED session);
-- Elena's five medical records, with the blood-test results, a note, and
-  demo PDFs uploaded to S3. The rest of the crew gets the pre-flight DXA exam.
+- alerts: today's three (Elena's sleep, acknowledged; Amara's critical
+  SpO₂ 91 %; Sofia's hydration) and about 20 resolved ones over the 4 months
+  (solar particle event, habitat CO₂, Elena's EVA preparation stress, Kenji's
+  fever, Lukas' exercise and body mass, Sofia's hydration);
+- reminder rules per astronaut and every request since each rule was created
+  (completed, skipped, or left pending, i.e. overdue). Today's requests give
+  the crew cards their counts at any time of day: AX-01 the questionnaire and
+  blood pressure, AX-03 the SpO₂ re-check, AX-04 the questionnaire, AX-05 one
+  hydration slot. Rule clock times are on the station clock (UTC);
+- 120 days of exercise sessions (treadmill, ARED, cycle), a planned rest day a
+  week and the next planned session;
+- medical records: a preflight baseline exam and DXA, four monthly blood panels
+  with lab results, vigilance tests, a ground medical conference, and the
+  medical officer's follow-up observations and notes (Kenji's viral illness,
+  Elena's EVA clearance and sleep, Lukas' body mass, Sofia's hydration). Demo
+  PDFs are uploaded to the object store.

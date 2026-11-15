@@ -20,7 +20,7 @@ To run the local demo, install Bun and Docker with the Compose plugin, and start
 
 From the repository root, run `bun run simulation:start` to start the infrastructure,
 migrate the database, configure the ingestion key, seed the ARTEMIS-5 demo scenario
-(crew AX-01…AX-06, PIN `123456`), and start the backend, MQTT bridge, and the
+(crew AX-01…AX-05, PIN `123456`), and start the backend, MQTT bridge, and the
 station devices. The command waits for service health before starting
 the bridge. An existing `.env` is preserved. Use `bun run simulation:stop` to
 stop the stack while keeping its data. Port 3001 must be available.
@@ -47,7 +47,7 @@ The steps below are an alternative for running the backend directly on the host.
    bun run simulation:backend
    ```
 
-   `db:seed` creates or refreshes the idempotent ARTEMIS-5 demo scenario: mission `artemis-5`, crew AX-01…AX-06 (sign in with `POST /auth/crew-login`, PIN `123456` unless `SEED_PIN` is set) and 14 days of history anchored on the current time. Re-run it right before a demo; `SEED_RESET=1` also clears entries made through the API.
+   `db:seed` creates or refreshes the idempotent ARTEMIS-5 demo scenario: mission `artemis-5`, crew AX-01…AX-05 (sign in with `POST /auth/crew-login`, PIN `123456` unless `SEED_PIN` is set) and 4 months of history (mission day 120) anchored on the current time. Re-run it right before a demo; `SEED_RESET=1` also clears entries made through the API.
 
    Setup saves a valid key to the root `.env` without printing it and reuses it on later runs. These scripts explicitly load that file. Keep this terminal running. The API listens on port 3001 (`PORT` overrides it).
 

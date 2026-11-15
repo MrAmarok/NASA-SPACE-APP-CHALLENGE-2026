@@ -1,10 +1,10 @@
 # Station device simulation
 
 Simulated MQTT devices for the ARTEMIS-5 demo mission. They carry on the seeded
-scenario (`backend/src/seed/scenario.ts`, `frontend/lib/mock/*`) without
+scenario (`backend/src/seed/crew.ts`, `backend/src/seed/scenario.ts`) without
 contradicting it. They use the same mission (`artemis-5`), crew codes
-(AX-01…AX-06), device ids, units and latest values, so the live readings
-continue the seeded history in the app.
+(AX-01…AX-05), device ids, units, latest values and cumulative doses, so the
+live readings continue the 4-month seeded history in the app.
 
 Only real sensor metrics are simulated. Declared data is entered by people
 through the app and is never streamed by a device: questionnaires (fatigue,
@@ -35,25 +35,24 @@ last will.
 | `oxi-0n` | oximeter | `spo2` (`%`) | 60 s | crew latest value, ±1, ≤ 100 |
 | `DP-0n` | dosimeter | `radiation_dose_rate` (`µGy/h`) and `radiation_dose_cumulative` (`mGy`) | 60 s | 9.1 µGy/h ± 0.25; dose = start dose + rate × elapsed time |
 
-Latest seeded values per crew member:
+Latest seeded values per crew member (mission day 120):
 
-| Crew | HR (bpm) | SpO₂ (%) | RR (/min) |
-|---|---|---|---|
-| AX-01 Elena Vasquez | 74 | 97 | 14 |
-| AX-02 Kenji Mori | 66 | 98 | 13 |
-| AX-03 Amara Okafor | 88 | **91** | 17 |
-| AX-04 Lukas Brandt | 70 | 98 | 14 |
-| AX-05 Sofia Lindqvist | 79 | 97 | 15 |
-| AX-06 Rahul Desai | 68 | 99 | 12 |
+| Crew | HR (bpm) | SpO₂ (%) | RR (/min) | Cumulative dose (mGy) |
+|---|---|---|---|---|
+| AX-01 Elena Vasquez, Commander | 74 | 97 | 14 | 26.83 |
+| AX-02 Kenji Mori, Pilot | 66 | 98 | 13 | 26.71 |
+| AX-03 Amara Okafor, Medical officer | 88 | **91** | 17 | 26.44 |
+| AX-04 Lukas Brandt, Systems engineer | 70 | 98 | 14 | 26.78 |
+| AX-05 Sofia Lindqvist, Mission specialist | 79 | 97 | 15 | 26.86 |
 
 - Amara (AX-03) stays around 91 % SpO₂, so the "SpO₂ to recheck" alert story
   holds.
 - AX-01's dosimeter keeps the scenario's weak signal. `DP-01` sends rare
   packets (every 5 min) tagged `properties.signal: "weak"`.
-- The cumulative dose continues the mission dose (18.4 mGy on day 42) instead of
-  restarting at 0. It integrates the dose rate over the whole elapsed time, so
-  it stays correct between rare packets. It restarts from the configured start
-  dose when the fleet restarts.
+- Each dosimeter's cumulative dose continues its astronaut's seeded mission dose
+  (table above, mission day 120) instead of restarting at 0. It integrates the
+  dose rate over the whole elapsed time, so it stays correct between rare
+  packets. It restarts from the start dose when the fleet restarts.
 - Vitals are integers, like the seed. Each value drifts slowly (6–20 min
   period) around its baseline, with a little jitter. The first readings equal
   the seeded latest values.
@@ -68,10 +67,10 @@ These publish every 60 s, one message per metric, tagged with
 | `ENV-LAB-1` | `laboratory` | co2 2.9 mmHg, cabin_temperature 22.4 °C, humidity 44 % |
 | `ENV-HAB-1` | `habitat` | co2 2.9 mmHg, o2_partial_pressure 21.3 kPa, cabin_pressure 101.2 kPa, cabin_temperature 22.1 °C, humidity 45 %, ambient_radiation_rate 14.6 µGy/h |
 | `ENV-N2-1` | `node_2` | co2 3.0 mmHg, cabin_temperature 21.8 °C, humidity 47 % |
-| `ENV-SAS-1` | `airlock` | co2 3.1 mmHg, cabin_temperature 19.6 °C, humidity 49 %. **Silent by default**, so the scenario's "no data since 11:20" stays true. Set `ENABLE_AIRLOCK=true` to start it. |
+| `ENV-SAS-1` | `airlock` | co2 3.1 mmHg, cabin_temperature 19.6 °C, humidity 49 %. **Silent by default**, so the scenario's "no data since" story (last packet about 3 h before the seed time) stays true. Set `ENABLE_AIRLOCK=true` to start it. |
 
-The default fleet has 24 wearables and 3 habitat sensors. It sends about
-40 messages per minute: about one reading a minute per device, like a real
+The default fleet has 20 wearables and 3 habitat sensors. It sends about
+35 messages per minute: about one reading a minute per device, like a real
 wearable syncing. Each reading reaches the open app within seconds over the
 backend's WebSocket (`/events`), so the dashboard, Vitals and Environment cards
 update live, about once a minute, without reloading the page. Lower the
@@ -85,7 +84,7 @@ intervals below for a faster demo (e.g. `WATCH_INTERVAL_MS=10000`).
 |---|---|---|
 | `MQTT_URL` | `mqtt://localhost:1883` | Broker |
 | `MISSION_ID` | `artemis-5` | Mission in the topics and payloads |
-| `CREW` | `AX-01,AX-02,AX-03,AX-04,AX-05,AX-06` | Crew codes; 4 wearables each (`AX-07` → `watch-07`…) |
+| `CREW` | `AX-01,AX-02,AX-03,AX-04,AX-05` | Crew codes; 4 wearables each (`AX-07` → `watch-07`…) |
 | `WATCH_INTERVAL_MS` | `60000` | Heart rate |
 | `VEST_INTERVAL_MS` | `60000` | Respiratory rate |
 | `OXIMETER_INTERVAL_MS` | `60000` | SpO₂ |
@@ -93,7 +92,7 @@ intervals below for a faster demo (e.g. `WATCH_INTERVAL_MS=10000`).
 | `WEAK_DOSIMETER_INTERVAL_MS` | `300000` | Dosimeters with a weak signal |
 | `WEAK_SIGNAL_CREW` | `AX-01` | Crew whose dosimeter has a weak signal (empty: none) |
 | `ENV_INTERVAL_MS` | `60000` | Habitat sensors |
-| `START_DOSE_MGY` | `18.4` | Mission dose when the dosimeters start |
+| `START_DOSE_MGY` | each member's seeded dose (26.44–26.86; 26.83 for an unknown code) | Mission dose when the dosimeters start; when set, the same value for every dosimeter |
 | `ENABLE_AIRLOCK` | `false` | Also run `ENV-SAS-1` |
 
 Intervals must be at least 100 ms.

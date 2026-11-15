@@ -70,7 +70,7 @@ services:
     environment:
       MQTT_URL: mqtt://mqtt:1883
       MISSION_ID: artemis-5
-      CREW: AX-01,AX-02,AX-03,AX-04,AX-05,AX-06
+      CREW: AX-01,AX-02,AX-03,AX-04,AX-05
       # Optional: ENABLE_AIRLOCK, START_DOSE_MGY, WATCH_INTERVAL_MS, ENV_INTERVAL_MS…
     depends_on: [mqtt-bridge]
     restart: unless-stopped

@@ -49,7 +49,7 @@ export type Category =
 export type Mission = {
   id: string;
   name: string;
-  /** Mission start (day 1) — MET and "Mission day 42" are derived from it. */
+  /** Mission start (day 1) — MET and "Mission day 120" are derived from it. */
   startedAt: string;
   crewCount: number;
 };

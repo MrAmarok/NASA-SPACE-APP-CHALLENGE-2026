@@ -3,7 +3,7 @@ import { buildScenario, CREW } from "../seed/scenario";
 import { DAY_MS } from "./metric-math";
 import { sleepForecast } from "./sleep-forecast";
 
-test("trains all six five-month sleep histories and predicts the next three nights", () => {
+test("trains all five four-month sleep histories and predicts the next three nights", () => {
   const userIds = Object.fromEntries(CREW.map(c => [c.code, c.code]));
   const scenario = buildScenario({ now: new Date("2026-11-15T12:00:00Z"), userIds });
   for (const crew of CREW) {
