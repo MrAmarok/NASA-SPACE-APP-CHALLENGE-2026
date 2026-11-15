@@ -8,15 +8,21 @@
  *    after a lost answer never creates a duplicate server-side;
  *  - removed only once the server acknowledged it (2xx, including `duplicate: true`).
  *
- * Flush triggers: right after `enqueue`, the `online` event, window focus / tab visible, an
- * interval, and `flush({ force: true })` (« Réessayer la synchro »). A flush stops at the first
- * connectivity failure (offline / 502 / 504) or 401, keeping the order of what is left. A 501
- * (domain not persisted yet) or 5xx is retried later with backoff; other 4xx are moved aside as
- * `failed` (they would never succeed).
+ * Flush triggers: right after `enqueue`, the reconnection (`online` event, or a /health probe
+ * answering again after a failure — every 10 s while offline), window focus / tab visible, an
+ * interval, and « Réessayer la synchro » (`flush({ force: true, includeFailed: true })`). A
+ * reconnection first resumes an offline login (Server Action), then replays everything (force).
+ * A flush stops at the first connectivity failure (offline / 502 / 504), keeping the order of what
+ * is left. A 501 (domain not persisted yet) or 5xx is retried later with backoff; a 404 on a
+ * content-less toggle (read / acknowledge / skip…) is dropped as obsolete; other 4xx are moved
+ * aside as `failed` (shown, retried by « Réessayer », discarded by « Écarter »).
  *
- * Shared station: entries remember the session owner (GET /me user id) and are only replayed
- * with that owner's session. Entries written before the owner is known are claimed by the next
- * session that flushes; `resetIdentity()` must be called on logout.
+ * Shared station, signed in or not: each entry remembers its author (astronaut code, set by the
+ * app shell — `setCurrentOwner`) and is sent with `x-astra-owner`. The BFF uses the session when
+ * it is that astronaut's, else the device sync credential kept for them (token kept at logout,
+ * or PIN of an offline login checked once the server is back — lib/server/sync-jar.ts). A 401
+ * only holds that astronaut's writes; the others go on. Once someone's queue is empty, their
+ * kept credential is released (`releaseCredentials`). `resetIdentity()` must be called on logout.
  */
 import { useEffectEvent, useEffect, useSyncExternalStore } from "react";
 import {
@@ -44,6 +50,7 @@ import {
   type ApiErrorKind,
   type ApiLayoutItem,
   type ApiWidget,
+  type CallOptions,
   type ExertionInput,
   type HydrationInput,
   type MeasurementInput,
@@ -109,8 +116,10 @@ export type OutboxEntry<K extends OutboxKind = OutboxKind> = {
   lastErrorKind?: ApiErrorKind | "unexpected";
 };
 
-export type Sender = (entry: OutboxEntry) => Promise<unknown>;
-export type Senders = { [K in OutboxKind]: (entry: OutboxEntry<K>) => Promise<unknown> };
+/** `owner`: the astronaut the write is sent for (BFF `x-astra-owner`), null = the session's. */
+export type SendContext = { owner: string | null };
+export type Sender = (entry: OutboxEntry, ctx: SendContext) => Promise<unknown>;
+export type Senders = { [K in OutboxKind]: (entry: OutboxEntry<K>, ctx: SendContext) => Promise<unknown> };
 
 /* ------------------------------------------------------------------------------------------ */
 /* Storage drivers                                                                             */
@@ -268,8 +277,10 @@ export type OutboxSnapshot = {
   flushing: boolean;
   /** Browser online and the last request reached the mission server. */
   online: boolean;
-  /** The last flush got a 401: the session must be renewed. */
+  /** The signed-in astronaut's writes got a 401: the session must be renewed. */
   authRequired: boolean;
+  /** Other astronauts whose queued writes wait for them to sign in again here ("AX-01, AX-03"). */
+  waitingFor: string | null;
   lastSyncAt: string | null;
   lastError: string | null;
   storage: OutboxStorage["name"] | "none";
@@ -279,7 +290,9 @@ export type FlushReport = {
   sent: string[];
   failed: string[];
   retried: string[];
-  /** Why the flush stopped early, if it did. */
+  /** Obsolete toggles dropped (404 on a target the server does not know). */
+  dropped: string[];
+  /** Why the flush stopped early (offline), or `unauthorized` when every attempt got a 401. */
   stopped: "offline" | "unauthorized" | null;
 };
 
@@ -294,8 +307,13 @@ export type EnqueueResult = {
 export type OutboxOptions = {
   storage: () => Promise<OutboxStorage> | OutboxStorage;
   senders: Partial<Senders>;
-  /** Current session owner; throw ApiError("offline" | "unauthorized") to stop the flush. */
-  identity?: () => Promise<string | null>;
+  /**
+   * Who the session is (GET /me): astronaut code, plus aliases (backend user id of older
+   * entries). Throw ApiError("offline") to stop the flush; "unauthorized" = no session.
+   */
+  identity?: () => Promise<Identity | string | null>;
+  /** Called when someone's queue emptied, with the owners that still have pending writes. */
+  releaseCredentials?: (keepOwners: string[]) => unknown;
   /** Connectivity probe used when nothing is pending. */
   probe?: () => Promise<unknown>;
   meta?: MetaStore;
@@ -311,6 +329,25 @@ const UNAVAILABLE_BACKOFF_MS = 60_000;
 /** Unexpected (non-HTTP) errors are given up after this many attempts. */
 const MAX_UNEXPECTED_ATTEMPTS = 8;
 const MAX_FAILED_KEPT = 50;
+
+export type Identity = { id: string; aliases?: string[] };
+
+function toIdentity(value: Identity | string | null): Identity | null {
+  if (!value) return null;
+  return typeof value === "string" ? { id: value, aliases: [] } : value;
+}
+
+/** Content-less toggles: when the server does not know the target (404 / 410) there is nothing left to sync. */
+const OBSOLETE_WHEN_MISSING: ReadonlySet<OutboxKind> = new Set<OutboxKind>([
+  "medical.read",
+  "alert.acknowledge",
+  "request.skip",
+  "reminder.update",
+]);
+
+function isObsolete(entry: OutboxEntry, error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 410) && OBSOLETE_WHEN_MISSING.has(entry.kind);
+}
 
 function errorKind(error: unknown): ApiErrorKind | "unexpected" {
   return error instanceof ApiError ? error.kind : "unexpected";
@@ -331,11 +368,15 @@ export class Outbox {
   private flushing: Promise<FlushReport> | null = null;
   private rerun = false;
   private rerunForce = false;
+  private rerunFailed = false;
   private lastSeq = 0;
-  /** undefined = not resolved in this page session. */
-  private owner: string | null | undefined = undefined;
+  /** Who the session is (GET /me); undefined = not resolved in this page session, null = no session. */
+  private sessionIdent: Identity | null | undefined = undefined;
+  /** Astronaut signed in on this screen (set by the app shell): stamps new entries. */
+  private currentOwner: string | null = null;
+  /** Owners ("" = the session itself) whose last attempt got a 401: waiting for a sign-in. */
+  private readonly blocked = new Set<string>();
   private offline = false;
-  private authRequired = false;
   private lastError: string | null = null;
   private lastSyncAt: string | null = null;
   private snapshot: OutboxSnapshot;
@@ -418,9 +459,39 @@ export class Outbox {
     return [...this.entries.values()].filter((e) => e.state === "failed").sort((a, b) => a.seq - b.seq);
   }
 
+  /** Authors of the pending entries (their sync credentials must be kept). */
+  pendingOwners(): string[] {
+    return [...new Set(this.pendingEntries().map((e) => e.owner).filter((o): o is string => !!o))];
+  }
+
   /** True when a pending entry matches (e.g. "a dashboard layout is waiting to be sent"). */
   hasPending(predicate: (e: OutboxEntry) => boolean): boolean {
     return this.pendingEntries().some(predicate);
+  }
+
+  /** Owner an entry is replayed for: its own (older user ids mapped to the code), else the session's. */
+  private ownerOf(entry: OutboxEntry, ident: Identity | null | undefined): string | null {
+    if (entry.owner && ident && ident.aliases?.includes(entry.owner)) return ident.id;
+    return entry.owner ?? ident?.id ?? this.currentOwner ?? null;
+  }
+
+  /** The astronaut signed in on this screen (null on the crew screen / after logout). */
+  setCurrentOwner(owner: string | null) {
+    if (owner === this.currentOwner) return;
+    this.currentOwner = owner;
+    this.blocked.clear();
+    this.emit();
+  }
+
+  /** Stamps the entries written before the owner was known (logout: they keep their author). */
+  async claimUnowned(owner: string) {
+    let changed = false;
+    for (const e of this.pendingEntries()) {
+      if (e.owner) continue;
+      await this.save({ ...e, owner });
+      changed = true;
+    }
+    if (changed) this.changed();
   }
 
   /**
@@ -432,7 +503,7 @@ export class Outbox {
     { waitMs = 6_000 }: { waitMs?: number } = {},
   ): Promise<EnqueueResult> {
     await this.init();
-    const owner = this.owner ?? null;
+    const owner = this.currentOwner ?? this.sessionIdent?.id ?? null;
     if (input.coalesceKey) {
       for (const e of this.pendingEntries()) {
         if (e.coalesceKey === input.coalesceKey && (e.owner === owner || e.owner === null)) await this.drop(e.clientId);
@@ -466,34 +537,43 @@ export class Outbox {
     const e = this.entries.get(clientId);
     if (!e) return { clientId, status: "sent" };
     if (e.state === "failed") return { clientId, status: "rejected", reason: e.lastErrorKind ?? "rejected" };
-    const reason = this.authRequired ? "unauthorized" : this.offline ? "offline" : (e.lastErrorKind ?? timeout);
+    const blocked = this.blocked.has(this.ownerOf(e, this.sessionIdent) ?? "");
+    const reason = blocked ? "unauthorized" : this.offline ? "offline" : (e.lastErrorKind ?? timeout);
     return { clientId, status: "queued", reason };
   }
 
-  /** Replays the due entries (all of them with `force`). Single-flight. */
-  flush({ force = false }: { force?: boolean } = {}): Promise<FlushReport> {
+  /**
+   * Replays the due entries — all of them with `force`, plus the refused ones with
+   * `includeFailed` (« Réessayer la synchro »). Single-flight.
+   */
+  flush({ force = false, includeFailed = false }: { force?: boolean; includeFailed?: boolean } = {}): Promise<FlushReport> {
     if (this.flushing) {
       this.rerun = true;
       this.rerunForce ||= force;
+      this.rerunFailed ||= includeFailed;
       return this.flushing;
     }
     const run = async () => {
       await this.init();
-      let report = await this.flushOnce(force);
-      while (this.rerun && !report.stopped) {
+      let report = await this.flushOnce(force, includeFailed);
+      while (this.rerun && report.stopped !== "offline") {
         const again = this.rerunForce;
+        const failedAgain = this.rerunFailed;
         this.rerun = false;
         this.rerunForce = false;
-        const next = await this.flushOnce(again);
+        this.rerunFailed = false;
+        const next = await this.flushOnce(again, failedAgain);
         report = {
           sent: [...report.sent, ...next.sent],
           failed: [...report.failed, ...next.failed],
           retried: [...report.retried, ...next.retried],
+          dropped: [...report.dropped, ...next.dropped],
           stopped: next.stopped,
         };
       }
       this.rerun = false;
       this.rerunForce = false;
+      this.rerunFailed = false;
       return report;
     };
     this.flushing = run().finally(() => {
@@ -504,58 +584,93 @@ export class Outbox {
     return this.flushing;
   }
 
-  private async flushOnce(force: boolean): Promise<FlushReport> {
-    const report: FlushReport = { sent: [], failed: [], retried: [], stopped: null };
+  private async flushOnce(force: boolean, includeFailed: boolean): Promise<FlushReport> {
+    const report: FlushReport = { sent: [], failed: [], retried: [], dropped: [], stopped: null };
+    let changed = false;
+    if (includeFailed) {
+      // Refused writes get another chance (the cause may be fixed server-side).
+      for (const e of this.failedEntries()) {
+        await this.save({ ...e, state: "pending", attempts: 0, nextAttemptAt: 0 });
+        changed = true;
+      }
+    }
     const now = this.now();
     const due = this.pendingEntries().filter((e) => force || e.nextAttemptAt <= now);
-    if (!due.length) return report;
+    if (!due.length) {
+      if (changed) this.changed();
+      return report;
+    }
 
     if (this.opts.isOffline?.()) {
       this.offline = true;
       report.stopped = "offline";
+      if (changed) this.changed();
+      else this.emit();
       return report;
     }
 
-    // Who is signed in? Doubles as the connectivity / session check.
-    let owner: string | null = this.owner ?? null;
+    // Who is signed in? Doubles as the connectivity check. No session is fine: the writes of a
+    // known astronaut still go out with the device sync credential (BFF `x-astra-owner`).
+    let ident = this.sessionIdent;
     if (this.opts.identity) {
       try {
-        owner = await this.opts.identity();
-        this.owner = owner;
+        ident = toIdentity(await this.opts.identity());
       } catch (error) {
         const kind = errorKind(error);
-        if (kind === "offline" || kind === "unauthorized") {
-          this.markStopped(kind, error);
-          report.stopped = kind;
+        if (kind === "offline") {
+          this.markOffline(error);
+          report.stopped = "offline";
+          if (changed) this.changed();
           return report;
         }
+        if (kind === "unauthorized") ident = null;
       }
+      this.sessionIdent = ident;
     }
 
     const acked: OutboxEntry[] = [];
-    let changed = false;
+    const blockedNow = new Set<string>();
     for (const entry of due) {
       if (!this.entries.has(entry.clientId)) continue; // coalesced away meanwhile
-      if (entry.owner && owner && entry.owner !== owner) continue; // another crew member's write
-      if (!entry.owner && owner) await this.save({ ...entry, owner });
+      const owner = this.ownerOf(entry, ident);
+      const key = owner ?? "";
+      if (blockedNow.has(key)) continue; // keep this owner's order: nothing after a 401
+      if (owner && entry.owner !== owner) await this.save({ ...entry, owner });
       const current = this.entries.get(entry.clientId) ?? entry;
       const send = this.opts.senders[entry.kind] as Sender | undefined;
       if (!send) continue;
+      changed = true;
       try {
-        await send(current);
+        await send(current, { owner });
         await this.drop(entry.clientId);
         acked.push(current);
         report.sent.push(entry.clientId);
-        changed = true;
+        this.blocked.delete(key);
       } catch (error) {
         const kind = errorKind(error);
-        changed = true;
-        if (kind === "offline" || kind === "unauthorized") {
+        if (kind === "offline") {
           await this.bump(current, kind, error);
           report.retried.push(entry.clientId);
-          this.markStopped(kind, error);
-          report.stopped = kind;
+          this.markOffline(error);
+          report.stopped = "offline";
           break;
+        }
+        if (kind === "unauthorized") {
+          // No valid credential for this astronaut on this device (yet): the others go on.
+          await this.bump(current, kind, error);
+          report.retried.push(entry.clientId);
+          blockedNow.add(key);
+          this.blocked.add(key);
+          this.lastError = errorText(error);
+          if (ident && owner === ident.id) this.sessionIdent = undefined;
+          continue;
+        }
+        if (isObsolete(current, error)) {
+          // A toggle on something the server does not know (e.g. a record seen in demo data).
+          await this.drop(entry.clientId);
+          report.dropped.push(entry.clientId);
+          console.info(`[outbox] ${entry.kind} ${entry.clientId} dropped, target unknown to the server:`, errorText(error));
+          continue;
         }
         if (kind === "rejected" || kind === "conflict" || (kind === "unexpected" && current.attempts + 1 >= MAX_UNEXPECTED_ATTEMPTS)) {
           await this.fail(current, error);
@@ -568,24 +683,34 @@ export class Outbox {
       }
     }
 
-    if (!report.stopped) {
+    if (report.stopped !== "offline") {
       this.offline = false;
-      this.authRequired = false;
-      this.lastError = null;
+      if (!blockedNow.size) this.lastError = null;
       this.lastSyncAt = new Date(this.now()).toISOString();
       this.opts.meta?.set(LAST_SYNC_KEY, this.lastSyncAt);
+      if (blockedNow.size && !report.sent.length) report.stopped = "unauthorized";
     }
     if (changed) this.changed();
+    else this.emit();
     if (acked.length) for (const l of this.syncedListeners) l(acked);
+
+    // Someone else's queue just emptied: its kept credential can go.
+    const sessionOwner = ident?.id ?? null;
+    const stillPending = new Set(this.pendingOwners());
+    const drained = acked.some((e) => e.owner && e.owner !== sessionOwner && e.owner !== this.currentOwner && !stillPending.has(e.owner));
+    if (drained) {
+      // Not awaited: a Server Action roundtrip must not hold the flush (nor `enqueue`).
+      void Promise.resolve()
+        .then(() => this.opts.releaseCredentials?.([...stillPending]))
+        .catch(() => {
+          /* best effort: retried after the next drain / page load */
+        });
+    }
     return report;
   }
 
-  private markStopped(kind: "offline" | "unauthorized", error: unknown) {
-    if (kind === "offline") this.offline = true;
-    else {
-      this.authRequired = true;
-      this.owner = undefined;
-    }
+  private markOffline(error: unknown) {
+    this.offline = true;
     this.lastError = errorText(error);
     this.emit();
   }
@@ -618,20 +743,21 @@ export class Outbox {
     console.warn(`[outbox] ${entry.kind} ${entry.clientId} refused by the server:`, errorText(error));
   }
 
-  /** Clears the refused writes kept for diagnostics. */
+  /** Clears the refused writes kept for diagnostics (« Écarter »). */
   async clearFailed() {
     for (const e of this.failedEntries()) await this.drop(e.clientId);
     this.changed();
   }
 
-  /** Forget the session owner (logout / switch of crew member on the station). */
+  /** Forget the session (logout / switch of crew member on the station). */
   resetIdentity() {
-    this.owner = undefined;
-    this.authRequired = false;
+    this.sessionIdent = undefined;
+    this.currentOwner = null;
+    this.blocked.clear();
     this.emit();
   }
 
-  /** Connectivity check when nothing is pending (clears the offline flag once reachable). */
+  /** Connectivity check (GET /health); clears the offline flag once the mission server answers. */
   async probe(): Promise<boolean> {
     if (!this.opts.probe) return !this.offline;
     if (this.opts.isOffline?.()) {
@@ -676,13 +802,24 @@ export class Outbox {
       if (e.state === "pending") pending += 1;
       else failed += 1;
     }
+    const self = new Set(["", this.currentOwner ?? "", this.sessionIdent?.id ?? ""]);
+    const waiting = new Set<string>();
+    let authRequired = false;
+    for (const e of this.entries.values()) {
+      if (e.state !== "pending") continue;
+      const key = this.ownerOf(e, this.sessionIdent) ?? "";
+      if (!this.blocked.has(key)) continue;
+      if (self.has(key)) authRequired = true;
+      else waiting.add(key);
+    }
     return {
       ready,
       pending,
       failed,
       flushing: this.flushing !== null,
       online: !this.offline,
-      authRequired: this.authRequired,
+      authRequired,
+      waitingFor: waiting.size ? [...waiting].sort().join(", ") : null,
       lastSyncAt: this.lastSyncAt,
       lastError: this.lastError,
       storage: this.storage?.name ?? "none",
@@ -721,37 +858,37 @@ export type DashboardSyncedDetail = { astronautId?: string; dashboard: ApiDashbo
  * The user's dashboard: preferences.defaultDashboardId, else the first one — the same rule as
  * the server-side read (lib/server/mappers.ts pickDashboard), so both sides edit one dashboard.
  */
-export async function findDashboard(): Promise<ApiDashboard | null> {
-  const { dashboards } = await listDashboards();
+export async function findDashboard(call?: CallOptions): Promise<ApiDashboard | null> {
+  const { dashboards } = await listDashboards(call);
   if (!dashboards.length) return null;
   let defaultId: string | null = null;
   try {
-    defaultId = (await getPreferences()).preferences.defaultDashboardId;
+    defaultId = (await getPreferences(call)).preferences.defaultDashboardId;
   } catch {
     /* preferences are optional here */
   }
   return dashboards.find((d) => d.id === defaultId) ?? dashboards[0];
 }
 
-async function sendDashboard(entry: OutboxEntry<"dashboard">) {
+async function sendDashboard(entry: OutboxEntry<"dashboard">, call: SendContext) {
   const p = entry.payload;
   const body = { name: p.name, layout: p.layout, widgets: p.widgets };
   let target: ApiDashboard | null = null;
-  if (!p.dashboardId) target = await findDashboard();
+  if (!p.dashboardId) target = await findDashboard(call);
   const id = p.dashboardId ?? target?.id;
 
   let result: DashboardSyncedDetail;
   if (!id) {
-    const { dashboard } = await createDashboard(body);
+    const { dashboard } = await createDashboard(body, call);
     try {
-      await patchPreferences({ defaultDashboardId: dashboard.id });
+      await patchPreferences({ defaultDashboardId: dashboard.id }, call);
     } catch {
       /* the dashboard is still found by name */
     }
     result = { astronautId: p.astronautId, dashboard, kept: "local" };
   } else {
     const version = p.baseVersion ?? target?.version;
-    const { dashboard, kept } = await putDashboardResolving(id, { ...body, version }, p.updatedAt);
+    const { dashboard, kept } = await putDashboardResolving(id, { ...body, version }, p.updatedAt, call);
     result = { astronautId: p.astronautId, dashboard, kept };
   }
   if (typeof window !== "undefined") {
@@ -773,32 +910,32 @@ export function mergeSettings(current: Record<string, unknown>, patch: Record<st
   return out;
 }
 
-async function sendPreferences(entry: OutboxEntry<"preferences">) {
+async function sendPreferences(entry: OutboxEntry<"preferences">, call: SendContext) {
   const { settings, ...rest } = entry.payload;
-  if (!settings) return patchPreferences(rest);
-  const { preferences } = await getPreferences();
-  return patchPreferences({ ...rest, settings: mergeSettings(preferences.settings ?? {}, settings) });
+  if (!settings) return patchPreferences(rest, call);
+  const { preferences } = await getPreferences(call);
+  return patchPreferences({ ...rest, settings: mergeSettings(preferences.settings ?? {}, settings) }, call);
 }
 
 export const defaultSenders: Senders = {
-  questionnaire: (e) => postQuestionnaire({ clientId: e.clientId, ...e.payload }),
-  "request.skip": (e) => skipRequest(e.payload.requestId, { clientId: e.clientId }),
-  hydration: (e) => postHydration({ clientId: e.clientId, ...e.payload }),
-  measurement: (e) => postMeasurement({ clientId: e.clientId, ...e.payload }),
+  questionnaire: (e, call) => postQuestionnaire({ clientId: e.clientId, ...e.payload }, call),
+  "request.skip": (e, call) => skipRequest(e.payload.requestId, { clientId: e.clientId }, call),
+  hydration: (e, call) => postHydration({ clientId: e.clientId, ...e.payload }, call),
+  measurement: (e, call) => postMeasurement({ clientId: e.clientId, ...e.payload }, call),
   preferences: sendPreferences,
   dashboard: sendDashboard,
-  "reminder.create": (e) => createReminderRule({ clientId: e.clientId, ...e.payload }),
-  "reminder.update": (e) => patchReminderRule(e.payload.ruleId, { ...e.payload.patch, clientId: e.clientId }),
-  "alert.acknowledge": (e) => acknowledgeAlert(e.payload.alertId, { clientId: e.clientId }),
-  "alert.escalate": (e) => escalateAlert(e.payload.alertId, { clientId: e.clientId, message: e.payload.message }),
-  "medical.note": (e) => {
+  "reminder.create": (e, call) => createReminderRule({ clientId: e.clientId, ...e.payload }, call),
+  "reminder.update": (e, call) => patchReminderRule(e.payload.ruleId, { ...e.payload.patch, clientId: e.clientId }, call),
+  "alert.acknowledge": (e, call) => acknowledgeAlert(e.payload.alertId, { clientId: e.clientId }, call),
+  "alert.escalate": (e, call) => escalateAlert(e.payload.alertId, { clientId: e.clientId, message: e.payload.message }, call),
+  "medical.note": (e, call) => {
     const { recordId, ...note } = e.payload;
-    return addMedicalNote(recordId, { clientId: e.clientId, ...note });
+    return addMedicalNote(recordId, { clientId: e.clientId, ...note }, call);
   },
-  "medical.read": (e) => markMedicalRecordRead(e.payload.recordId, { clientId: e.clientId }),
-  "exercise.exertion": (e) => {
+  "medical.read": (e, call) => markMedicalRecordRead(e.payload.recordId, { clientId: e.clientId }, call),
+  "exercise.exertion": (e, call) => {
     const { sessionId, ...exertion } = e.payload;
-    return postExertion(sessionId, { clientId: e.clientId, ...exertion });
+    return postExertion(sessionId, { clientId: e.clientId, ...exertion }, call);
   },
 };
 
@@ -806,18 +943,40 @@ export const defaultSenders: Senders = {
 /* Browser singleton + hooks                                                                   */
 /* ------------------------------------------------------------------------------------------ */
 
-const FLUSH_INTERVAL_MS = 30_000;
+/** Due entries are checked this often; while the mission server is unreachable, /health is probed. */
+const TICK_INTERVAL_MS = 10_000;
 const CHANNEL = "astra-outbox";
+
+/**
+ * Session Server Actions, injected by components/sync/outbox-runner.tsx (this module stays free
+ * of server imports so it can be unit-tested).
+ */
+export type OutboxHooks = {
+  /** Offline login + server back → real session (lib/server/auth-actions.ts resumeSession). */
+  resume?: () => Promise<unknown>;
+  /** Releases the kept credentials of drained queues (pruneSyncCredentials). */
+  release?: (keepOwners: string[]) => Promise<unknown>;
+};
 
 let instance: Outbox | null = null;
 let started = false;
+let hooks: OutboxHooks = {};
+let reconnecting: Promise<void> | null = null;
+
+export function configureOutboxHooks(next: OutboxHooks) {
+  hooks = { ...hooks, ...next };
+}
 
 /** The page-wide outbox (browser only). */
 export function getOutbox(): Outbox {
   instance ??= createOutbox({
     storage: pickBrowserStorage,
     senders: defaultSenders,
-    identity: async () => (await getMe()).user.id,
+    identity: async () => {
+      const { user, astronaut } = await getMe();
+      return { id: astronaut?.code ?? user.id, aliases: [user.id] };
+    },
+    releaseCredentials: (keep) => hooks.release?.(keep),
     probe: ping,
     meta: browserMeta,
     isOffline: () => typeof navigator !== "undefined" && navigator.onLine === false,
@@ -825,10 +984,36 @@ export function getOutbox(): Outbox {
   return instance;
 }
 
-/** Wires the flush triggers once (online, focus / visible tab, interval, other tabs). */
-function start(outbox: Outbox) {
+/**
+ * The mission server answers again (or a check was asked for): resume an offline login, then
+ * replay everything that waits — whoever is signed in, or nobody. Single-flight.
+ */
+function reconnect(outbox: Outbox, { includeFailed = false }: { includeFailed?: boolean } = {}): Promise<void> {
+  if (reconnecting && !includeFailed) return reconnecting;
+  const previous = reconnecting;
+  const run: Promise<void> = (async () => {
+    // « Réessayer » during a reconnection: after it, never two resumes at once.
+    if (previous) await previous.catch(() => {});
+    await outbox.init();
+    if (!(await outbox.probe())) return;
+    try {
+      await hooks.resume?.();
+    } catch {
+      /* the replay below still uses the kept credentials */
+    }
+    await outbox.flush({ force: true, includeFailed });
+  })().finally(() => {
+    if (reconnecting === run) reconnecting = null;
+  });
+  reconnecting = run;
+  return run;
+}
+
+/** Wires the flush triggers once (reconnection, focus / visible tab, interval, other tabs). */
+export function startOutbox() {
   if (started || typeof window === "undefined") return;
   started = true;
+  const outbox = getOutbox();
 
   let channel: BroadcastChannel | null = null;
   try {
@@ -845,25 +1030,31 @@ function start(outbox: Outbox) {
     /* no BroadcastChannel: other tabs catch up on focus */
   }
 
-  const tick = (force = false) => {
-    if (outbox.pendingEntries().length) void outbox.flush({ force });
-    else if (force || !outbox.getSnapshot().online) void outbox.probe();
+  const tick = () => {
+    // Unreachable server: probe until it answers, then replay everything at once (any tab, so
+    // a station left on a hidden tab still syncs). Routine retries: visible tabs only.
+    if (!outbox.getSnapshot().online) void reconnect(outbox);
+    else if (document.visibilityState !== "hidden" && outbox.pendingEntries().length) void outbox.flush();
   };
   if (navigator.onLine === false) outbox.setBrowserOffline(true);
-  window.addEventListener("online", () => tick(true));
+  window.addEventListener("online", () => void reconnect(outbox));
   window.addEventListener("offline", () => outbox.setBrowserOffline(true));
   window.addEventListener("focus", () => {
-    void outbox.reload().then(() => tick());
+    void outbox.reload().then(tick);
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") tick();
   });
-  setInterval(() => {
-    if (document.visibilityState !== "hidden") tick();
-  }, FLUSH_INTERVAL_MS);
+  setInterval(tick, TICK_INTERVAL_MS);
 
-  void outbox.init().then(() => {
-    if (outbox.pendingEntries().length) void outbox.flush();
+  // Page load (sign-in, logout, reload): everything that waits goes out now, then the kept
+  // credentials nobody needs any more are released.
+  void reconnect(outbox).then(async () => {
+    try {
+      await hooks.release?.(outbox.pendingOwners());
+    } catch {
+      /* best effort */
+    }
   });
 }
 
@@ -875,6 +1066,7 @@ const SERVER_SNAPSHOT: OutboxSnapshot = {
   flushing: false,
   online: true,
   authRequired: false,
+  waitingFor: null,
   lastSyncAt: null,
   lastError: null,
   storage: "none",
@@ -882,29 +1074,36 @@ const SERVER_SNAPSHOT: OutboxSnapshot = {
 
 function subscribeOutbox(listener: () => void) {
   const outbox = getOutbox();
-  start(outbox);
+  startOutbox();
   return outbox.subscribe(listener);
 }
 
-/** « Réessayer la synchro »: replays everything now, or re-checks the connection when nothing waits. */
+/**
+ * « Réessayer la synchro »: checks the connection, resumes an offline login, then replays
+ * everything now — refused writes included.
+ */
 export async function retrySync(): Promise<void> {
-  const outbox = getOutbox();
-  await outbox.init();
-  if (outbox.pendingEntries().length) await outbox.flush({ force: true });
-  else await outbox.probe();
+  startOutbox();
+  await reconnect(getOutbox(), { includeFailed: true });
+}
+
+/** « Écarter »: forgets the writes the server refused (they stay on the device otherwise). */
+export async function discardFailed(): Promise<void> {
+  await getOutbox().clearFailed();
 }
 
 /**
  * Live outbox state for the UI ("N données en file d'attente", online flag, last sync) plus
- * `retry()` for « Réessayer la synchro ». `ready` is false before hydration: fall back to the
- * server-provided values meanwhile.
+ * `retry()` for « Réessayer la synchro » and `discard()` for « Écarter ». `ready` is false before
+ * hydration: fall back to the server-provided values meanwhile.
  */
 export function useOutbox(): OutboxSnapshot & {
   flush: (opts?: { force?: boolean }) => Promise<FlushReport>;
   retry: () => Promise<void>;
+  discard: () => Promise<void>;
 } {
   const snapshot = useSyncExternalStore(subscribeOutbox, () => getOutbox().getSnapshot(), () => SERVER_SNAPSHOT);
-  return { ...snapshot, flush: (opts) => getOutbox().flush(opts), retry: retrySync };
+  return { ...snapshot, flush: (opts) => getOutbox().flush(opts), retry: retrySync, discard: discardFailed };
 }
 
 /** Runs `callback` with the entries the server acknowledged (any flush, any trigger). */
@@ -920,7 +1119,7 @@ export function queueWrite<K extends OutboxKind>(
   opts: { coalesceKey?: string; waitMs?: number } = {},
 ): Promise<EnqueueResult> {
   const outbox = getOutbox();
-  start(outbox);
+  startOutbox();
   return outbox.enqueue({ kind, payload, coalesceKey: opts.coalesceKey }, { waitMs: opts.waitMs });
 }
 

@@ -3,7 +3,7 @@
 import { ChevronDown, CloudUpload, LogOut, RefreshCw, TriangleExclamationPoint, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -37,23 +37,36 @@ function NavItem({ entry, active }: { entry: NavEntry; active: boolean }) {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
-/** "Se déconnecter": last chance to send pending writes with this session, then the Server Action. */
-async function signOut() {
+/**
+ * "Se déconnecter": last chance to send pending writes with this session, then the Server
+ * Action. Writes still queued keep their author, and the session is kept on the device as a
+ * sync credential (`keepSync`) so they go out once the server answers — nobody signed in.
+ */
+async function signOut(owner: string) {
   const outbox = getOutbox();
+  await outbox.init();
+  await outbox.claimUnowned(owner);
   if (outbox.pendingEntries().length) {
     await Promise.race([outbox.flush(), new Promise((resolve) => setTimeout(resolve, 1_500))]);
   }
+  const keepSync = outbox.hasPending((e) => e.owner === owner);
   outbox.resetIdentity();
-  await logout();
+  await logout({ keepSync });
 }
 
 /**
  * Offline / sync card: the device's own outbox state once loaded (pending writes, last sync,
  * session to renew), the server-rendered `sync` before that.
  */
-function SyncCard({ sync }: { sync: SyncStatus }) {
+function SyncCard({ sync, owner }: { sync: SyncStatus; owner: string }) {
   const outbox = useOutbox();
   const [retrying, setRetrying] = useState(false);
+  // New writes belong to the astronaut signed in on this screen (replayed for them even after logout).
+  useEffect(() => {
+    const box = getOutbox();
+    box.setCurrentOwner(owner);
+    return () => box.setCurrentOwner(null);
+  }, [owner]);
   const online = outbox.ready ? outbox.online : sync.online;
   const pending = outbox.ready ? outbox.pending : sync.pendingCount;
   const lastSyncAt = outbox.lastSyncAt ?? sync.lastSyncAt;
@@ -69,7 +82,15 @@ function SyncCard({ sync }: { sync: SyncStatus }) {
     }
   };
 
-  const title = outbox.authRequired ? "Reconnexion requise" : !online ? "Hors ligne" : busy ? "Synchronisation…" : "En attente de synchro";
+  const title = outbox.authRequired
+    ? "Reconnexion requise"
+    : !online
+      ? "Hors ligne"
+      : busy
+        ? "Synchronisation…"
+        : pending === 0
+          ? "Synchro incomplète"
+          : "En attente de synchro";
   const Icon = outbox.authRequired ? TriangleExclamationPoint : !online ? WifiOff : CloudUpload;
 
   return (
@@ -81,9 +102,23 @@ function SyncCard({ sync }: { sync: SyncStatus }) {
       {pending > 0 && (
         <span className="text-caption text-fg-2">{plural(pending, "donnée en file d’attente", "données en file d’attente")}</span>
       )}
+      {outbox.waitingFor && (
+        <span className="text-caption text-fg-2">En attente de la reconnexion de {outbox.waitingFor}</span>
+      )}
       {outbox.failed > 0 && (
-        <span className="text-caption text-caution">
-          {plural(outbox.failed, "saisie refusée par le serveur", "saisies refusées par le serveur")}
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-caption text-caution">
+            {plural(outbox.failed, "saisie refusée par le serveur", "saisies refusées par le serveur")}
+          </span>
+          <button
+            type="button"
+            className="shrink-0 text-caption-strong text-fg-3 underline-offset-2 hover:text-fg-2 hover:underline disabled:opacity-50"
+            onClick={() => void outbox.discard()}
+            disabled={busy}
+            title="Supprimer de l’appareil les saisies refusées"
+          >
+            Écarter
+          </button>
         </span>
       )}
       {lastSyncAt && <span className="text-mono-sm text-fg-3">Dernière synchro {formatTime(lastSyncAt)} UTC</span>}
@@ -154,9 +189,9 @@ export function Sidebar({ me, sync }: { me: Astronaut; sync: SyncStatus }) {
 
       <NavItem entry={NAV_SETTINGS} active={isActive(NAV_SETTINGS)} />
 
-      <SyncCard sync={sync} />
+      <SyncCard sync={sync} owner={me.id} />
 
-      <form action={signOut}>
+      <form action={() => signOut(me.id)}>
         <button type="submit" className="flex items-center gap-2 px-3 text-body-sm text-fg-3 hover:text-fg-2">
           <LogOut className="size-4" aria-hidden />
           Se déconnecter

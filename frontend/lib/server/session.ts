@@ -1,18 +1,10 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { OFFLINE_SESSION, PROFILE_COOKIE, SESSION_COOKIE } from "./cookies";
+import { OFFLINE_SESSION, PROFILE_COOKIE, SESSION_COOKIE, SYNC_COOKIE } from "./cookies";
+import { decodeProfile, encodeProfile, type SessionProfile } from "./profile-cookie";
+import { openJar, pruneJar, sealJar, SYNC_COOKIE_MAX_AGE_S, type SyncJar } from "./sync-jar";
 
-/** Astronaut profile remembered on this station (from POST /auth/crew-login). */
-export type SessionProfile = {
-  /** Astronaut code, e.g. "AX-01" — the id used by the UI and the PIN route. */
-  code: string;
-  role: string;
-  missionId: string | null;
-  /** Backend user id (UUID). */
-  userId: string | null;
-  firstname: string;
-  lastname: string;
-};
+export type { SessionProfile } from "./profile-cookie";
 
 export type Session =
   | { kind: "none" }
@@ -22,26 +14,6 @@ export type Session =
 
 const PROFILE_MAX_AGE_S = 180 * 24 * 3600;
 const OFFLINE_SESSION_MAX_AGE_S = 12 * 3600;
-
-function decodeProfile(raw: string | undefined): SessionProfile | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<SessionProfile>;
-    if (typeof value.code !== "string" || !value.code) return null;
-    return {
-      code: value.code,
-      role: typeof value.role === "string" ? value.role : "",
-      missionId: typeof value.missionId === "string" ? value.missionId : null,
-      userId: typeof value.userId === "string" ? value.userId : null,
-      firstname: typeof value.firstname === "string" ? value.firstname : "",
-      lastname: typeof value.lastname === "string" ? value.lastname : "",
-    };
-  } catch {
-    return null;
-  }
-}
-
-const encodeProfile = (profile: SessionProfile) => Buffer.from(JSON.stringify(profile), "utf8").toString("base64url");
 
 /** Current session, from the httpOnly cookie (request-time data: render it inside <Suspense>). */
 export async function readSession(): Promise<Session> {
@@ -79,4 +51,26 @@ export async function writeSession(session: { token: string; expiresAt: Date } |
 /** Drops the session (the profile cookie stays: "last profile used on this station"). */
 export async function clearSession() {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+/** Device sync credentials (lib/server/sync-jar.ts), expired entries dropped. */
+export async function readSyncJar(): Promise<SyncJar> {
+  return openJar((await cookies()).get(SYNC_COOKIE)?.value);
+}
+
+/** Server Actions / Route Handlers only. An empty jar deletes the cookie. */
+export async function writeSyncJar(jar: SyncJar) {
+  const store = await cookies();
+  const pruned = pruneJar(jar);
+  if (!Object.keys(pruned).length) {
+    store.delete(SYNC_COOKIE);
+    return;
+  }
+  store.set(SYNC_COOKIE, sealJar(pruned), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: await isHttps(),
+    path: "/",
+    maxAge: SYNC_COOKIE_MAX_AGE_S,
+  });
 }

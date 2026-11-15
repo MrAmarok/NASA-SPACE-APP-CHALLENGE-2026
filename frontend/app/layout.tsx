@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { OutboxRunner } from "@/components/sync/outbox-runner";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -28,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full bg-canvas text-fg">{children}</body>
+      <body className="min-h-full bg-canvas text-fg">
+        {children}
+        <OutboxRunner />
+      </body>
     </html>
   );
 }
