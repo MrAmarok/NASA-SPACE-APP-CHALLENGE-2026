@@ -18,17 +18,17 @@ import { getMyAlerts, getMyRequests, getQuestionnaires, getSleep, getSleepForeca
 import { formatDuration, formatDurationLong, formatTime, untilTime } from "@/lib/format";
 import type { PersonalReference, SleepNight } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Sommeil & Mental — OrVitals" };
+export const metadata: Metadata = { title: "Sleep & Mind — OrVitals" };
 
-const NIGHTS_ANCHOR = "nuits";
+const NIGHTS_ANCHOR = "nights";
 
-/** Subjective sleep quality, worded with the questionnaire anchors (1 = très mauvaise … 5 = excellente). */
+/** Subjective sleep quality, worded with the questionnaire anchors (1 = very poor … 5 = excellent). */
 const QUALITY_LABEL: Record<number, string> = {
-  1: "Très mauvaise",
-  2: "Plutôt mauvaise",
-  3: "Moyenne",
-  4: "Plutôt bonne",
-  5: "Excellente",
+  1: "Very poor",
+  2: "Fairly poor",
+  3: "Average",
+  4: "Fairly good",
+  5: "Excellent",
 };
 
 /**
@@ -36,12 +36,12 @@ const QUALITY_LABEL: Record<number, string> = {
  * Without a personal range yet (server still computing it), the night is only reported.
  */
 function lastNightStatus(night: SleepNight | undefined, referenceMin: number, range: PersonalReference | null): StatusInfo {
-  if (!night || night.durationMin == null) return { tone: "missing", label: "Aucune nuit reçue" };
-  if (!range) return { tone: "neutral", label: "Votre plage habituelle sera calculée après quelques nuits" };
+  if (!night || night.durationMin == null) return { tone: "missing", label: "No night received" };
+  if (!range) return { tone: "neutral", label: "Your usual range will be calculated after a few nights" };
   const delta = night.durationMin - referenceMin;
-  if (night.durationMin < range.low) return { tone: "caution", label: `${formatDurationLong(-delta)} de moins que d’habitude` };
-  if (night.durationMin > range.high) return { tone: "neutral", label: `${formatDurationLong(delta)} de plus que d’habitude` };
-  return { tone: "nominal", label: "Dans votre plage habituelle" };
+  if (night.durationMin < range.low) return { tone: "caution", label: `${formatDurationLong(-delta)} less than usual` };
+  if (night.durationMin > range.high) return { tone: "neutral", label: `${formatDurationLong(delta)} more than usual` };
+  return { tone: "nominal", label: "Within your usual range" };
 }
 
 export default async function SleepPage({ searchParams }: { searchParams: PeriodSearchParams }) {
@@ -70,22 +70,22 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
   return (
     <PageContainer className="@container">
       <CategoryHeader
-        title="Sommeil & Mental"
-        summary={sleepAlerts.length > 0 ? `${plural(sleepAlerts.length, "point")} à surveiller` : "Rien à signaler"}
-        attention={questionnaireDue && `questionnaire du jour ${untilTime(questionnaireDue.dueAt)}`}
+        title="Sleep & Mind"
+        summary={sleepAlerts.length > 0 ? `${plural(sleepAlerts.length, "item")} to watch` : "Nothing to report"}
+        attention={questionnaireDue && `daily questionnaire ${untilTime(questionnaireDue.dueAt)}`}
         actions={
           <>
             <PeriodTabs
               defaultValue="14d"
               options={[
                 { value: "24h", label: "24 h" },
-                { value: "7d", label: "7 jours" },
-                { value: "14d", label: "14 jours" },
-                { value: "30d", label: "30 jours" },
+                { value: "7d", label: "7 days" },
+                { value: "14d", label: "14 days" },
+                { value: "30d", label: "30 days" },
               ]}
             />
             <ButtonLink href="/questionnaire" trailingIcon={<ArrowRight aria-hidden />}>
-              Répondre au questionnaire
+              Answer the questionnaire
             </ButtonLink>
           </>
         }
@@ -96,7 +96,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
       <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
         <MetricCard
           icon={<Moon aria-hidden />}
-          label="Dernière nuit"
+          label="Last night"
           value={lastNight?.durationMin != null ? formatDuration(lastNight.durationMin) : "—"}
           valueClassName={nightStatus.tone === "caution" ? "text-caution" : undefined}
           status={nightStatus}
@@ -105,28 +105,28 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
             provenanceLine(
               lastNight.origin,
               shortSource(lastNight.source),
-              lastNight.wakeAt && `réveil ${formatTime(lastNight.wakeAt)}`,
+              lastNight.wakeAt && `woke at ${formatTime(lastNight.wakeAt)}`,
             )
           }
         />
         <MetricCard
           icon={<ClipboardList aria-hidden />}
-          label="Qualité ressentie"
+          label="Perceived quality"
           value={quality ?? "—"}
           unit={quality != null ? "/ 5" : undefined}
           valueClassName={quality != null && quality <= 2 ? "text-caution" : undefined}
           status={
             quality != null
               ? { tone: quality <= 2 ? "caution" : "nominal", label: QUALITY_LABEL[quality] }
-              : { tone: "missing", label: "Non renseignée" }
+              : { tone: "missing", label: "Not answered" }
           }
-          provenance={latest.sleepQualityAt ? provenanceLine("manual", dayMoment(latest.sleepQualityAt)) : "Déclarée · aucune réponse reçue"}
+          provenance={latest.sleepQualityAt ? provenanceLine("manual", dayMoment(latest.sleepQualityAt)) : "Self-reported · no answer received"}
         />
         {latestKnown ? (
           <WellbeingCard wellbeing={latest} />
         ) : (
-          <EmptyCard title="Comment vous sentez-vous" height={96}>
-            Aucun questionnaire rempli pour le moment.
+          <EmptyCard title="How you feel" height={96}>
+            No questionnaire filled in yet.
           </EmptyCard>
         )}
       </div>
@@ -136,21 +136,22 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
           id={NIGHTS_ANCHOR}
           nights={sleep.nights}
           forecast={forecast}
+          period={period}
           referenceMin={referenceMin}
           // No personal range yet: no night is highlighted as "shorter".
           personalLowMin={range?.low ?? 0}
         />
       ) : (
-        <EmptyCard title="Durée de vos nuits" height={180} className="scroll-mt-8">
-          <span id={NIGHTS_ANCHOR}>Aucune nuit reçue pour le moment.</span>
+        <EmptyCard title="Sleep duration" height={180} className="scroll-mt-8">
+          <span id={NIGHTS_ANCHOR}>No nights received yet.</span>
         </EmptyCard>
       )}
 
       {questionnaires.history.length > 0 ? (
         <QuestionnaireList history={questionnaires.history} />
       ) : (
-        <EmptyCard title="Mes questionnaires" height={96}>
-          Aucun questionnaire pour le moment.
+        <EmptyCard title="My questionnaires" height={96}>
+          No questionnaires yet.
         </EmptyCard>
       )}
 
@@ -158,7 +159,7 @@ export default async function SleepPage({ searchParams }: { searchParams: Period
 
       <p className="flex items-center gap-2 text-caption text-fg-3">
         <Lock className="size-3.5 shrink-0" aria-hidden />
-        Vos réponses ne sont visibles que par vous et l’équipe médicale.
+        Only you and the medical team can see your answers.
       </p>
     </PageContainer>
   );

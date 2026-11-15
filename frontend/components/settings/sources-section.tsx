@@ -4,21 +4,17 @@ import { formatTime } from "@/lib/format";
 import type { Device } from "@/lib/types";
 import { SettingsRow, SettingsSection } from "./settings-section";
 
-/** Grammatical gender of the device noun, for "Simulée · vue à" vs "Simulé · vu à". */
-const FEMININE: Partial<Record<Device["kind"], true>> = { watch: true };
-
-const STATE: Record<Device["status"], { tone: Tone; text: string; masc: string; fem: string }> = {
-  connected: { tone: "nominal", text: "text-nominal", masc: "Connecté", fem: "Connectée" },
-  weak_signal: { tone: "caution", text: "text-caution", masc: "Signal faible", fem: "Signal faible" },
-  offline: { tone: "missing", text: "text-fg-3", masc: "Hors ligne", fem: "Hors ligne" },
-  manual: { tone: "neutral", text: "text-fg-3", masc: "Toujours dispo.", fem: "Toujours dispo." },
+const STATE: Record<Device["status"], { tone: Tone; text: string; label: string }> = {
+  connected: { tone: "nominal", text: "text-nominal", label: "Connected" },
+  weak_signal: { tone: "caution", text: "text-caution", label: "Weak signal" },
+  offline: { tone: "missing", text: "text-fg-3", label: "Offline" },
+  manual: { tone: "neutral", text: "text-fg-3", label: "Always available" },
 };
 
 function deviceSubline(d: Device): string {
-  if (d.status === "manual") return "Vos réponses et mesures";
-  const f = FEMININE[d.kind] ? "e" : "";
-  const origin = d.simulated ? `Simulé${f}` : `Réel${f ? "le" : ""}`;
-  return d.lastSeenAt ? `${origin} · vu${f} à ${formatTime(d.lastSeenAt)}` : `${origin} · aucune donnée reçue`;
+  if (d.status === "manual") return "Your answers and readings";
+  const origin = d.simulated ? "Simulated" : "Real device";
+  return d.lastSeenAt ? `${origin} · last seen ${formatTime(d.lastSeenAt)}` : `${origin} · no data received`;
 }
 
 /** Data sources (devices) with their connection state. Read-only. */
@@ -29,8 +25,8 @@ export function SourcesSection({ id, devices }: { id: string; devices: Device[] 
   return (
     <SettingsSection
       id={id}
-      title="Sources de données"
-      description={allSimulated ? "Les appareils de cette démo sont simulés." : undefined}
+      title="Data sources"
+      description={allSimulated ? "The devices in this demo are simulated." : undefined}
     >
       <ul className="flex flex-col">
         {devices.map((d) => {
@@ -43,7 +39,7 @@ export function SourcesSection({ id, devices }: { id: string; devices: Device[] 
                 <span className="text-caption text-fg-3">{deviceSubline(d)}</span>
               </div>
               <span className={cn("shrink-0 whitespace-nowrap text-body-sm", state.text)}>
-                {FEMININE[d.kind] ? state.fem : state.masc}
+                {state.label}
               </span>
             </SettingsRow>
           );

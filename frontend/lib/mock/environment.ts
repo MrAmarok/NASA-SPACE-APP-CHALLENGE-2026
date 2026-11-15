@@ -2,10 +2,10 @@ import type { EnvironmentReading, ModuleStatus, RadiationStatus, SeriesPoint } f
 
 export const environmentLatest: EnvironmentReading[] = [
   { metric: "co2", label: "CO₂", value: 2.9, unit: "mmHg", at: "2026-11-14T14:05:00Z", avg24h: 2.8, module: "Habitat", origin: "simulated_device", quality: "valid" },
-  { metric: "o2_partial_pressure", label: "Oxygène", value: 21.3, unit: "kPa", at: "2026-11-14T14:05:00Z", avg24h: 21.2, module: "Habitat", origin: "simulated_device", quality: "valid" },
-  { metric: "cabin_pressure", label: "Pression", value: 101.2, unit: "kPa", at: "2026-11-14T14:05:00Z", avg24h: 101.2, module: "Habitat", origin: "simulated_device", quality: "valid" },
-  { metric: "cabin_temperature", label: "Température", value: 22.1, unit: "°C", at: "2026-11-14T14:05:00Z", avg24h: 22.0, module: "Habitat", origin: "simulated_device", quality: "valid" },
-  { metric: "humidity", label: "Humidité", value: 45, unit: "%", at: "2026-11-14T14:05:00Z", avg24h: 46, module: "Habitat", origin: "simulated_device", quality: "valid" },
+  { metric: "o2_partial_pressure", label: "Oxygen", value: 21.3, unit: "kPa", at: "2026-11-14T14:05:00Z", avg24h: 21.2, module: "Habitat", origin: "simulated_device", quality: "valid" },
+  { metric: "cabin_pressure", label: "Pressure", value: 101.2, unit: "kPa", at: "2026-11-14T14:05:00Z", avg24h: 101.2, module: "Habitat", origin: "simulated_device", quality: "valid" },
+  { metric: "cabin_temperature", label: "Temperature", value: 22.1, unit: "°C", at: "2026-11-14T14:05:00Z", avg24h: 22.0, module: "Habitat", origin: "simulated_device", quality: "valid" },
+  { metric: "humidity", label: "Humidity", value: 45, unit: "%", at: "2026-11-14T14:05:00Z", avg24h: 46, module: "Habitat", origin: "simulated_device", quality: "valid" },
 ];
 
 /** CO₂ over the last 24 h (hourly, Habitat module). */
@@ -17,10 +17,10 @@ export const co2Series24h: SeriesPoint[] = [
 }));
 
 export const modules: ModuleStatus[] = [
-  { module: "laboratory", label: "Laboratoire", sensorId: "ENV-LAB-1", simulated: true, status: "nominal", lastReadingAt: "2026-11-14T14:05:00Z", values: { co2: 2.9, temperature: 22.4, humidity: 44 } },
+  { module: "laboratory", label: "Laboratory", sensorId: "ENV-LAB-1", simulated: true, status: "nominal", lastReadingAt: "2026-11-14T14:05:00Z", values: { co2: 2.9, temperature: 22.4, humidity: 44 } },
   { module: "habitat", label: "Habitat", sensorId: "ENV-HAB-1", simulated: true, status: "nominal", lastReadingAt: "2026-11-14T14:05:00Z", values: { co2: 2.8, temperature: 22.1, humidity: 45 } },
-  { module: "node_2", label: "Nœud 2", sensorId: "ENV-N2-1", simulated: true, status: "nominal", lastReadingAt: "2026-11-14T14:05:00Z", values: { co2: 3.0, temperature: 21.8, humidity: 47 } },
-  { module: "airlock", label: "Sas", sensorId: "ENV-SAS-1", simulated: true, status: "partial", lastReadingAt: "2026-11-14T11:20:00Z", values: { co2: null, temperature: 19.6, humidity: null } },
+  { module: "node_2", label: "Node 2", sensorId: "ENV-N2-1", simulated: true, status: "nominal", lastReadingAt: "2026-11-14T14:05:00Z", values: { co2: 3.0, temperature: 21.8, humidity: 47 } },
+  { module: "airlock", label: "Airlock", sensorId: "ENV-SAS-1", simulated: true, status: "partial", lastReadingAt: "2026-11-14T11:20:00Z", values: { co2: null, temperature: 19.6, humidity: null } },
 ];
 
 export const radiation: RadiationStatus = {
@@ -33,7 +33,7 @@ export const radiation: RadiationStatus = {
   ambientRateUGyH: 14.6,
 };
 
-/** Cumulative personal dose per mission day (J1 → J42). */
+/** Cumulative personal dose per mission day (day 1 → day 42). */
 export const radiationCumulative: SeriesPoint[] = Array.from({ length: 42 }, (_, i) => ({
   at: new Date(Date.parse("2026-10-03T00:00:00Z") + i * 86400_000).toISOString(),
   value: Math.round(((i + 1) * 18.4) / 42 * 100) / 100,

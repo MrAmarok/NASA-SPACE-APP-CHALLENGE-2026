@@ -31,8 +31,8 @@ type LocalNote = Note & { state: "sent" | "queued" };
 
 /**
  * Detail panel of the selected exam. Results are shown as provided by the lab, without interpretation.
- * Viewing a "Nouveau" record marks it read (POST …/read); notes go through the offline outbox
- * (POST …/notes); "Ouvrir le PDF" opens the pre-signed document URL (GET …/document).
+ * Viewing a "New" record marks it read (POST …/read); notes go through the offline outbox
+ * (POST …/notes); "Open PDF" opens the pre-signed document URL (GET …/document).
  */
 export function RecordDetail({ id, record, online }: { id: string; record: MedicalRecord; online: boolean }) {
   const titleId = `${id}-title`;
@@ -45,7 +45,7 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
   const [pdfMessage, setPdfMessage] = useState<string | null>(null);
   const [openingPdf, setOpeningPdf] = useState(false);
 
-  // Shown in the detail panel = consulted (« Nouveau » → « Consulté »), once per record.
+  // Shown in the detail panel = consulted ("New" → read), once per record.
   useEffect(() => {
     if (record.status !== "new") return;
     void queueWrite("medical.read", { recordId: record.id }, { coalesceKey: `medical.read:${record.id}` });
@@ -77,7 +77,7 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
     }
     setLocalNotes((list) => [
       ...list,
-      { id: result.clientId, author: "Vous", at, text, state: result.status === "sent" ? "sent" : "queued" },
+      { id: result.clientId, author: "You", at, text, state: result.status === "sent" ? "sent" : "queued" },
     ]);
     setNoteText("");
     setNoteOpen(false);
@@ -102,10 +102,10 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
       win?.close();
       setPdfMessage(
         error instanceof ApiError && error.kind === "offline"
-          ? "Document indisponible hors ligne : le serveur de mission ne répond pas."
+          ? "Document unavailable offline: the mission server is not responding."
           : error instanceof ApiError && error.kind === "unauthorized"
-            ? "Session expirée : reconnectez-vous pour ouvrir le document."
-            : "Le document n’est pas disponible sur le serveur de mission.",
+            ? "Session expired: sign in again to open the document."
+            : "The document is not available on the mission server.",
       );
     } finally {
       setOpeningPdf(false);
@@ -130,11 +130,11 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
             aria-controls={noteFieldId}
             onClick={() => setNoteOpen((v) => !v)}
           >
-            Ajouter une note
+            Add a note
           </Button>
           {hasPdf(record) && (
             <Button size="sm" leadingIcon={<FileText aria-hidden />} onClick={() => void openPdf()} disabled={openingPdf}>
-              {openingPdf ? "Ouverture…" : "Ouvrir le PDF"}
+              {openingPdf ? "Opening…" : "Open PDF"}
             </Button>
           )}
         </div>
@@ -156,7 +156,7 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
         >
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={noteFieldId} className="text-caption-strong text-fg-2">
-              Nouvelle note
+              New note
             </label>
             <span className="text-mono-sm text-fg-3">
               {noteText.length} / {NOTE_MAX}
@@ -169,15 +169,15 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
             maxLength={NOTE_MAX}
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
-            placeholder="Ex. : à revoir avec l’équipe médicale au prochain contact."
+            placeholder="E.g. review with the medical team at the next contact."
             className="w-full resize-y rounded-md border border-line bg-surface-2 px-3 py-2.5 text-body text-fg placeholder:text-fg-3"
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setNoteOpen(false)}>
-              Annuler
+              Cancel
             </Button>
             <Button type="submit" size="sm" disabled={!noteText.trim() || savingNote}>
-              {savingNote ? "Enregistrement…" : "Enregistrer la note"}
+              {savingNote ? "Saving…" : "Save note"}
             </Button>
           </div>
         </form>
@@ -190,8 +190,8 @@ export function RecordDetail({ id, record, online }: { id: string; record: Medic
 
       <StatusDot tone={record.syncStatus === "synced" ? "nominal" : "caution"} labelClassName="text-caption text-fg-2">
         {record.syncStatus === "synced"
-          ? "Synchronisé avec le serveur de mission"
-          : `Pas encore synchronisé avec le serveur de mission${online ? "" : " (hors ligne)"}`}
+          ? "Synced with the mission server"
+          : `Not yet synced with the mission server${online ? "" : " (offline)"}`}
       </StatusDot>
 
       {record.results?.length ? <Results results={record.results} /> : <Metadata record={record} />}
@@ -209,8 +209,8 @@ function Notes({ notes }: { notes: (Note & { state?: LocalNote["state"] })[] }) 
           <li key={n.id} className="rounded-md bg-surface-2 p-3">
             <p className="text-body-sm text-fg">{n.text}</p>
             <p className="mt-1 text-caption text-fg-3">
-              {n.author} · {formatExamDay(n.at)} à {formatTime(n.at)}
-              {n.state === "queued" && " · synchro en attente"}
+              {n.author} · {formatExamDay(n.at)} at {formatTime(n.at)}
+              {n.state === "queued" && " · waiting to sync"}
             </p>
           </li>
         ))}
@@ -220,14 +220,14 @@ function Notes({ notes }: { notes: (Note & { state?: LocalNote["state"] })[] }) 
 }
 
 function subtitle(record: MedicalRecord): string {
-  const when = `${record.type === "lab" ? "Prélevé le" : "Le"} ${formatExamDay(record.performedAt)} à ${formatTime(record.performedAt)}`;
+  const when = `${record.type === "lab" ? "Collected " : ""}${formatExamDay(record.performedAt)} at ${formatTime(record.performedAt)}`;
   const how =
     record.source === "import"
       ? record.results?.length
-        ? "résultats importés du rapport du laboratoire"
-        : "document importé"
-      : "saisi dans OrVitals";
-  return [record.preflight ? "Avant le vol" : null, when, how].filter(Boolean).join(" · ");
+        ? "results imported from the lab report"
+        : "imported document"
+      : "entered in OrVitals";
+  return [record.preflight ? "Pre-flight" : null, when, how].filter(Boolean).join(" · ");
 }
 
 function Results({ results }: { results: MedicalResult[] }) {
@@ -239,8 +239,8 @@ function Results({ results }: { results: MedicalResult[] }) {
     <>
       <div className="flex flex-col">
         <div className="flex flex-wrap items-start justify-between gap-x-4 pb-2">
-          <h3 className="text-body-strong text-fg">{showAll ? "Tous les résultats" : "Résultats principaux"}</h3>
-          <p className="text-caption text-fg-3">Intervalle indiqué par le labo</p>
+          <h3 className="text-body-strong text-fg">{showAll ? "All results" : "Key results"}</h3>
+          <p className="text-caption text-fg-3">Range given by the lab</p>
         </div>
         <ul>
           {shown.map((r) => (
@@ -250,14 +250,14 @@ function Results({ results }: { results: MedicalResult[] }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <FictionNote>Résultats affichés tels que fournis par le laboratoire, sans interprétation. Valeurs fictives.</FictionNote>
+        <FictionNote>Results shown as provided by the lab, without interpretation. Fictional values.</FictionNote>
         {hiddenCount > 0 ? (
           <Button variant="ghost" size="sm" trailingIcon={<ArrowRight aria-hidden />} onClick={() => setShowAll(true)}>
-            Voir les {results.length} résultats
+            View all {results.length} results
           </Button>
         ) : showAll ? (
           <Button variant="ghost" size="sm" trailingIcon={<ChevronUp aria-hidden />} onClick={() => setShowAll(false)}>
-            Résultats principaux seulement
+            Key results only
           </Button>
         ) : null}
       </div>
@@ -275,7 +275,7 @@ function ResultRow({ result: r }: { result: MedicalResult }) {
         <span className="text-caption text-fg-3">{r.unit}</span>
       </span>
       <span className="flex w-[170px] shrink-0 flex-col items-end gap-0.5 whitespace-nowrap">
-        <span className="text-mono-sm text-fg-3">Labo : {formatLabRange(r.labRange.text)}</span>
+        <span className="text-mono-sm text-fg-3">Lab: {formatLabRange(r.labRange.text)}</span>
         {flagged && <span className="text-caption text-caution">{LAB_FLAG_LABEL[r.labFlag]}</span>}
       </span>
     </li>
@@ -286,17 +286,17 @@ function Metadata({ record }: { record: MedicalRecord }) {
   const attachments = attachmentsLabel(record);
   const rows: [string, string][] = [
     ["Type", medicalTypeLabels[record.type]],
-    ["Date", `${formatExamDay(record.performedAt)} ${new Date(record.performedAt).getUTCFullYear()} à ${formatTime(record.performedAt)} UTC`],
+    ["Date", `${formatExamDay(record.performedAt)}, ${new Date(record.performedAt).getUTCFullYear()} at ${formatTime(record.performedAt)} UTC`],
     ["Source", record.sourceLabel],
-    [record.source === "import" ? "Importé par" : "Saisi par", record.author],
+    [record.source === "import" ? "Imported by" : "Entered by", record.author],
   ];
-  if (attachments) rows.push(["Pièces jointes", attachments]);
-  if (record.reference) rows.push(["Référence", record.reference]);
+  if (attachments) rows.push(["Attachments", attachments]);
+  if (record.reference) rows.push(["Reference", record.reference]);
 
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h3 className="text-body-strong text-fg">Résumé</h3>
+        <h3 className="text-body-strong text-fg">Summary</h3>
         <p className="text-body text-fg-2">{record.summary}</p>
       </div>
 
@@ -309,7 +309,7 @@ function Metadata({ record }: { record: MedicalRecord }) {
         ))}
       </dl>
 
-      <FictionNote>Document affiché tel que fourni, sans interprétation. Données fictives.</FictionNote>
+      <FictionNote>Document shown as provided, without interpretation. Fictional data.</FictionNote>
     </>
   );
 }

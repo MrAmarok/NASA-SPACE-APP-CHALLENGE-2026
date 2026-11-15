@@ -15,8 +15,8 @@ export async function generateStaticParams() {
   return codes.map((astronautId) => ({ astronautId }));
 }
 
-/** V2 · 02 — Identification (PIN). */
-export default function IdentificationPage({ params }: PageProps<"/identification/[astronautId]">) {
+/** V2 · 02 — Sign in (PIN). */
+export default function IdentificationPage({ params }: PageProps<"/sign-in/[astronautId]">) {
   return (
     <div className="flex min-h-screen flex-col">
       <Suspense fallback={<AppHeaderBones />}>
@@ -29,7 +29,7 @@ export default function IdentificationPage({ params }: PageProps<"/identificatio
           leadingIcon={<ArrowLeft aria-hidden />}
           className="absolute left-7 top-6"
         >
-          Retour à l’équipage
+          Back to crew
         </ButtonLink>
 
         <Suspense fallback={<IdentificationSkeleton />}>
@@ -37,9 +37,9 @@ export default function IdentificationPage({ params }: PageProps<"/identificatio
         </Suspense>
 
         <p className="flex items-center gap-1 text-body-sm text-fg-3">
-          Ce n’est pas vous ?
+          Not you?
           <Link href="/" className="text-body-strong text-accent hover:underline">
-            Changer de profil
+            Switch profile
           </Link>
         </p>
       </main>
@@ -47,7 +47,7 @@ export default function IdentificationPage({ params }: PageProps<"/identificatio
   );
 }
 
-async function IdentificationDetails({ params }: Pick<PageProps<"/identification/[astronautId]">, "params">) {
+async function IdentificationDetails({ params }: Pick<PageProps<"/sign-in/[astronautId]">, "params">) {
   const { astronautId } = await params;
   const member = await getCrewMember(astronautId);
   if (!member) notFound();
@@ -61,16 +61,16 @@ async function IdentificationDetails({ params }: Pick<PageProps<"/identification
       <div className="flex w-full flex-col items-center gap-3 text-center">
         <Avatar initials={astronaut.initials} size="lg" round className="mb-1" />
         <h1 id="identification-title" className="text-h1 text-fg">
-          Bonjour {astronaut.firstname}
+          Hello, {astronaut.firstname}
         </h1>
-        <p className="text-body text-fg-2">Saisissez votre code pour ouvrir votre tableau de bord.</p>
+        <p className="text-body text-fg-2">Enter your PIN to open your dashboard.</p>
       </div>
 
       <PinForm astronautId={astronaut.id} />
 
       <p className="flex items-center justify-center gap-1.5 text-caption text-fg-3">
         <Lock className="size-3.5" aria-hidden />
-        Fonctionne aussi hors connexion
+        Also works offline
       </p>
     </section>
   );
@@ -80,7 +80,7 @@ function IdentificationSkeleton() {
   return (
     <div
       role="status"
-      aria-label="Loading identification"
+      aria-label="Loading sign-in"
       className="flex min-h-[522px] w-full max-w-[440px] flex-col items-center gap-8 rounded-xl border border-line-subtle bg-surface p-10"
     >
       <div aria-hidden className="flex w-full animate-pulse flex-col items-center gap-4">

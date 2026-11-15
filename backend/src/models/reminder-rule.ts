@@ -19,26 +19,26 @@ export type ReminderCadence = (typeof reminderCadences)[number];
 export const DEFAULT_WAKE_TIME = "07:00";
 
 const weekdayNames = [
-  "dimanche",
-  "lundi",
-  "mardi",
-  "mercredi",
-  "jeudi",
-  "vendredi",
-  "samedi",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ];
 
 const metricLabels: Record<string, string> = {
-  "questionnaire.daily_wellbeing": "Questionnaire fatigue & humeur",
-  blood_pressure: "Pression artérielle",
-  hydration: "Hydratation",
-  sleep_quality: "Qualité du sommeil",
-  body_mass: "Masse corporelle",
-  body_temperature: "Température corporelle",
-  heart_rate: "Fréquence cardiaque",
-  respiratory_rate: "Fréquence respiratoire",
+  "questionnaire.daily_wellbeing": "Fatigue & mood questionnaire",
+  blood_pressure: "Blood pressure",
+  hydration: "Hydration",
+  sleep_quality: "Sleep quality",
+  body_mass: "Body mass",
+  body_temperature: "Body temperature",
+  heart_rate: "Heart rate",
+  respiratory_rate: "Breathing rate",
   spo2: "SpO₂",
-  perceived_exertion: "Effort ressenti",
+  perceived_exertion: "Perceived exertion",
 };
 
 export const defaultMetricLabel = (metric: string): string =>
@@ -161,19 +161,19 @@ export class ReminderRule {
     }
   }
 
-  /** Plain-language schedule (V2), e.g. "Tous les jours à 12:00". */
+  /** Plain-language schedule (V2), e.g. "Every day at 12:00". */
   public sentence(): string {
     switch (this.cadence) {
       case "daily":
-        return `Tous les jours à ${this.time}`;
+        return `Every day at ${this.time}`;
       case "weekly":
-        return `Chaque ${weekdayNames[this.weekday ?? 0]} à ${this.time}`;
+        return `Every ${weekdayNames[this.weekday ?? 0]} at ${this.time}`;
       case "every_n_hours":
         return this.window
-          ? `Toutes les ${this.everyHours} h, de ${this.window.from} à ${this.window.to}`
-          : `Toutes les ${this.everyHours} h`;
+          ? `Every ${this.everyHours} h, from ${this.window.from} to ${this.window.to}`
+          : `Every ${this.everyHours} h`;
       case "on_wake":
-        return "À chaque réveil (détecté par la montre)";
+        return "Each time you wake up (detected by the watch)";
     }
   }
 
@@ -183,22 +183,22 @@ export class ReminderRule {
     switch (this.cadence) {
       case "daily":
         return protocol
-          ? `Mesure quotidienne à ${this.time}.`
-          : `Rappel quotidien défini dans vos paramètres (${this.time}).`;
+          ? `Daily reading at ${this.time}.`
+          : `Daily reminder set in your settings (${this.time}).`;
       case "weekly": {
         const when = `${weekdayNames[this.weekday ?? 0]} ${this.time}`;
         return protocol
-          ? `Mesure hebdomadaire (${when}).`
-          : `Rappel hebdomadaire défini dans vos paramètres (${when}).`;
+          ? `Weekly reading (${when}).`
+          : `Weekly reminder set in your settings (${when}).`;
       }
       case "every_n_hours":
         return this.window
-          ? `Rappel toutes les ${this.everyHours} h entre ${this.window.from} et ${this.window.to}.`
-          : `Rappel toutes les ${this.everyHours} h.`;
+          ? `Reminder every ${this.everyHours} h between ${this.window.from} and ${this.window.to}.`
+          : `Reminder every ${this.everyHours} h.`;
       case "on_wake":
         return protocol
-          ? "Mesure au réveil."
-          : "Rappel au réveil défini dans vos paramètres.";
+          ? "Reading on waking."
+          : "Wake-up reminder set in your settings.";
     }
   }
 

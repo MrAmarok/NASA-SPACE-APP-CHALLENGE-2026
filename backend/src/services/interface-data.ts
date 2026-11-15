@@ -90,34 +90,34 @@ const SERIES_NAMES: string[] = [...EVENT_NAMES.measurement, EVENT_NAMES.aggregat
 
 export type MetricCategory = "vitals" | "sleep_mind" | "activity" | "environment";
 
-/** Metric catalog (docs/Interface_Donnees_API.md §7). Order = display order. */
+/** Metric catalog (docs/Data_API_Interface.md §7). Order = display order. */
 export const metricCatalog: Record<
   string,
   { unit: string; category: MetricCategory; label: string; scope: "personal" | "mission" }
 > = {
-  heart_rate: { unit: "bpm", category: "vitals", label: "Fréquence cardiaque", scope: "personal" },
+  heart_rate: { unit: "bpm", category: "vitals", label: "Heart rate", scope: "personal" },
   spo2: { unit: "%", category: "vitals", label: "SpO₂", scope: "personal" },
-  blood_pressure: { unit: "mmHg", category: "vitals", label: "Pression artérielle", scope: "personal" },
-  respiratory_rate: { unit: "/min", category: "vitals", label: "Fréquence respiratoire", scope: "personal" },
-  body_temperature: { unit: "°C", category: "vitals", label: "Température corporelle", scope: "personal" },
-  sleep_duration: { unit: "min", category: "sleep_mind", label: "Durée de sommeil", scope: "personal" },
-  sleep_quality: { unit: "/5", category: "sleep_mind", label: "Qualité du sommeil", scope: "personal" },
+  blood_pressure: { unit: "mmHg", category: "vitals", label: "Blood pressure", scope: "personal" },
+  respiratory_rate: { unit: "/min", category: "vitals", label: "Breathing rate", scope: "personal" },
+  body_temperature: { unit: "°C", category: "vitals", label: "Body temperature", scope: "personal" },
+  sleep_duration: { unit: "min", category: "sleep_mind", label: "Sleep duration", scope: "personal" },
+  sleep_quality: { unit: "/5", category: "sleep_mind", label: "Sleep quality", scope: "personal" },
   fatigue: { unit: "/5", category: "sleep_mind", label: "Fatigue", scope: "personal" },
-  mood: { unit: "/5", category: "sleep_mind", label: "Humeur", scope: "personal" },
+  mood: { unit: "/5", category: "sleep_mind", label: "Mood", scope: "personal" },
   stress: { unit: "/5", category: "sleep_mind", label: "Stress", scope: "personal" },
-  exercise_duration: { unit: "min", category: "activity", label: "Exercice", scope: "personal" },
-  perceived_exertion: { unit: "/10", category: "activity", label: "Effort ressenti", scope: "personal" },
-  recovery_hr_1min: { unit: "bpm", category: "activity", label: "FC de récupération à 1 min", scope: "personal" },
-  hydration: { unit: "mL", category: "activity", label: "Hydratation", scope: "personal" },
-  body_mass: { unit: "kg", category: "activity", label: "Masse corporelle", scope: "personal" },
+  exercise_duration: { unit: "min", category: "activity", label: "Exercise", scope: "personal" },
+  perceived_exertion: { unit: "/10", category: "activity", label: "Perceived exertion", scope: "personal" },
+  recovery_hr_1min: { unit: "bpm", category: "activity", label: "1-min heart rate recovery", scope: "personal" },
+  hydration: { unit: "mL", category: "activity", label: "Hydration", scope: "personal" },
+  body_mass: { unit: "kg", category: "activity", label: "Body mass", scope: "personal" },
   co2: { unit: "mmHg", category: "environment", label: "CO₂", scope: "mission" },
-  o2_partial_pressure: { unit: "kPa", category: "environment", label: "Oxygène", scope: "mission" },
-  cabin_pressure: { unit: "kPa", category: "environment", label: "Pression", scope: "mission" },
-  cabin_temperature: { unit: "°C", category: "environment", label: "Température", scope: "mission" },
-  humidity: { unit: "%", category: "environment", label: "Humidité", scope: "mission" },
-  ambient_radiation_rate: { unit: "µGy/h", category: "environment", label: "Radiation ambiante", scope: "mission" },
-  radiation_dose_cumulative: { unit: "mGy", category: "environment", label: "Dose cumulée", scope: "personal" },
-  radiation_dose_rate: { unit: "µGy/h", category: "environment", label: "Débit de dose", scope: "personal" },
+  o2_partial_pressure: { unit: "kPa", category: "environment", label: "Oxygen", scope: "mission" },
+  cabin_pressure: { unit: "kPa", category: "environment", label: "Pressure", scope: "mission" },
+  cabin_temperature: { unit: "°C", category: "environment", label: "Temperature", scope: "mission" },
+  humidity: { unit: "%", category: "environment", label: "Humidity", scope: "mission" },
+  ambient_radiation_rate: { unit: "µGy/h", category: "environment", label: "Ambient radiation", scope: "mission" },
+  radiation_dose_cumulative: { unit: "mGy", category: "environment", label: "Cumulative dose", scope: "personal" },
+  radiation_dose_rate: { unit: "µGy/h", category: "environment", label: "Dose rate", scope: "personal" },
 };
 
 const metricOrder = Object.keys(metricCatalog);
@@ -142,10 +142,10 @@ export const metricsInCategory = (category?: string) =>
     : [];
 
 export const MODULES: { id: string; label: string }[] = [
-  { id: "laboratory", label: "Laboratoire" },
+  { id: "laboratory", label: "Laboratory" },
   { id: "habitat", label: "Habitat" },
-  { id: "node_2", label: "Nœud 2" },
-  { id: "airlock", label: "Sas" },
+  { id: "node_2", label: "Node 2" },
+  { id: "airlock", label: "Airlock" },
 ];
 export const moduleLabel = (module: string) =>
   MODULES.find((entry) => entry.id === module)?.label ?? module;
@@ -274,7 +274,7 @@ const referenceFromEvent = (event: TelemetryRow): PersonalReference | undefined 
     high,
     unit: normalizeUnit(event.unit) || metricCatalog[event.metric]?.unit || "",
     window: "30d",
-    method: text(properties.method) ?? "P10–P90 sur 30 jours",
+    method: text(properties.method) ?? "P10–P90 over 30 days",
     ...(num(properties.mean) !== undefined ? { mean: num(properties.mean) } : {}),
   };
 };
@@ -325,19 +325,19 @@ export type CrewSignals = {
   openRequests?: Map<string, number>;
 };
 
-/** Pending request due times by metric (BP "mesure attendue à 15:00"). */
+/** Pending request due times by metric (BP "reading expected at 15:00"). */
 export type Expectations = Map<string, string>;
 
 const statusRank: Record<string, number> = { nominal: 0, caution: 1, critical: 2 };
 const defaultStatusLabel: Record<Severity, string> = {
-  nominal: "Tout va bien",
-  caution: "À surveiller",
-  critical: "À vérifier",
+  nominal: "All good",
+  caution: "To watch",
+  critical: "To check",
 };
 export const pendingLabelFor = (count: number) =>
   count === 0
-    ? "Rien à faire aujourd'hui"
-    : `${count} ${count > 1 ? "choses" : "chose"} à faire aujourd'hui`;
+    ? "Nothing to do today"
+    : `${count} ${count > 1 ? "things" : "thing"} to do today`;
 
 export class InterfaceData {
   /** Raw events of a user, newest first (kept for the other domains). */
@@ -529,7 +529,7 @@ export class InterfaceData {
         high: round(range.high, 1),
         unit: metricCatalog[metric]?.unit ?? "",
         window: "30d",
-        method: "P10–P90 sur 30 jours",
+        method: "P10–P90 over 30 days",
       });
       result.set(userId, forUser);
     }
@@ -894,7 +894,7 @@ export class InterfaceData {
         metric,
         experimental: true as const,
         method: "linear_regression" as const,
-        trainingWindow: text(properties.trainingWindow) ?? "14 nuits",
+        trainingWindow: text(properties.trainingWindow) ?? "14 nights",
         horizon: Math.min(steps, generation.length),
         generatedAt: latestGeneration,
         points: generation.slice(0, steps).map((row) => {
@@ -978,7 +978,7 @@ export class InterfaceData {
           // Older entries stored the drink as the source label.
           drink:
             text(properties.drink) ??
-            (row.source && row.source !== "manual" ? row.source : "Boisson"),
+            (row.source && row.source !== "manual" ? row.source : "Drink"),
           volumeMl: row.value ?? 0,
           origin: "manual" as const,
         };
@@ -1251,7 +1251,7 @@ export class InterfaceData {
       {
         id: "manual",
         kind: "manual" as const,
-        label: "Saisie manuelle",
+        label: "Manual entry",
         simulated: false,
         status: "manual" as const,
         lastSeenAt: manual?.at ? new Date(manual.at).toISOString() : null,

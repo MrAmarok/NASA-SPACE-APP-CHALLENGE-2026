@@ -53,8 +53,8 @@ export function SizeSelector({
             type="button"
             role="radio"
             aria-checked={checked}
-            aria-label={preset ? `${SIZE_NAMES[key]} (${preset.w} × ${preset.h})` : `${SIZE_NAMES[key]} (indisponible)`}
-            title={preset ? `${SIZE_NAMES[key]} · ${preset.w} × ${preset.h} cases` : "Taille indisponible pour ce widget"}
+            aria-label={preset ? `${SIZE_NAMES[key]} (${preset.w} × ${preset.h})` : `${SIZE_NAMES[key]} (unavailable)`}
+            title={preset ? `${SIZE_NAMES[key]} · ${preset.w} × ${preset.h} cells` : "Size not available for this widget"}
             tabIndex={checked && !disabled ? 0 : -1}
             disabled={disabled || unavailable}
             onClick={() => onChange(key)}

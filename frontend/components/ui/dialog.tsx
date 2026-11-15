@@ -68,7 +68,7 @@ export function Dialog({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fermer"
+              aria-label="Close"
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg"
             >
               <X className="size-4" aria-hidden />

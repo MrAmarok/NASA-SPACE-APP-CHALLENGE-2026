@@ -7,8 +7,8 @@ import { usePeriodNavigation } from "@/lib/use-period";
 
 const PERIODS: { value: Exclude<Period, "custom">; label: string }[] = [
   { value: "24h", label: "24 h" },
-  { value: "7d", label: "7 jours" },
-  { value: "30d", label: "30 jours" },
+  { value: "7d", label: "7 days" },
+  { value: "30d", label: "30 days" },
 ];
 
 /** Segmented period selector backed by the page's period query parameter. */
@@ -28,7 +28,7 @@ export function PeriodSelector({
   return (
     <div
       role="radiogroup"
-      aria-label="Période affichée"
+      aria-label="Displayed period"
       className={cn("inline-flex items-center gap-0.5 rounded-md border border-line-subtle bg-surface p-[3px]", className)}
     >
       {PERIODS.map((p) => {

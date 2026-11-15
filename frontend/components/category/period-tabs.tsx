@@ -6,9 +6,9 @@ import { cn } from "@/lib/cn";
 export type PeriodOption = { value: string; label: string };
 
 /**
- * Segmented period selector with configurable options ("24 h / 7 jours / 14 jours",
- * "Aujourd’hui / 14 jours / 30 jours"). Same look as components/ui PeriodSelector,
- * whose options are fixed to 24 h / 7 jours / 30 jours.
+ * Segmented period selector with configurable options ("24 h / 7 days / 14 days",
+ * "Today / 14 days / 30 days"). Same look as components/ui PeriodSelector,
+ * whose options are fixed to 24 h / 7 days / 30 days.
  *
  * The URL carries the selection so server components reload the selected range.
  */
@@ -27,7 +27,7 @@ export function PeriodTabs({
   return (
     <div
       role="radiogroup"
-      aria-label="Période affichée"
+      aria-label="Displayed period"
       className={cn("inline-flex items-center gap-0.5 rounded-md border border-line-subtle bg-surface p-[3px]", className)}
     >
       {options.map((o) => {

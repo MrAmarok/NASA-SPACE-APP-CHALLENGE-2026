@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { ProvenanceTag } from "@/components/ui/status";
 import { formatNumber, formatShortDate } from "@/lib/format";
 
-/** Small "Masse corporelle" card: periodic measurement, not live telemetry. */
+/** Small "Body mass" card: periodic measurement, not live telemetry. */
 export function BodyMassCard({
   valueKg,
   measuredAt,
@@ -16,10 +16,10 @@ export function BodyMassCard({
 }) {
   return (
     <Card className="flex flex-col gap-2">
-      <MetricLabel icon={<User aria-hidden />}>Masse corporelle</MetricLabel>
+      <MetricLabel icon={<User aria-hidden />}>Body mass</MetricLabel>
       <MetricValue size="lg" value={valueKg != null ? formatNumber(valueKg, 1) : "—"} unit={valueKg != null ? "kg" : undefined} />
       <p className="text-caption text-fg-2">
-        Mesure périodique · {measuredAt ? `dernière le ${formatShortDate(measuredAt)}` : "aucune mesure reçue"}
+        Periodic reading · {measuredAt ? `last on ${formatShortDate(measuredAt)}` : "no reading received"}
       </p>
       <ProvenanceTag variant="text">{provenance}</ProvenanceTag>
     </Card>

@@ -1,6 +1,6 @@
 /**
  * Data access layer of the Server Components. Each function maps to a route of
- * docs/Interface_Donnees_API.md, calls the mission server through lib/server (Bearer token
+ * docs/Data_API_Interface.md, calls the mission server through lib/server (Bearer token
  * from the httpOnly session cookie, timeouts) and maps the response to lib/types.ts in
  * lib/server/mappers.ts.
  *
@@ -160,7 +160,7 @@ export const getCrew = cache(async (): Promise<CrewMemberSummary[]> =>
   }),
 );
 
-/** Crew member by astronaut code (identification screen). */
+/** Crew member by astronaut code (sign-in screen). */
 export async function getCrewMember(astronautId: string): Promise<CrewMemberSummary | null> {
   const crew = await getCrew();
   return crew.find((c) => c.astronaut.id === astronautId) ?? null;

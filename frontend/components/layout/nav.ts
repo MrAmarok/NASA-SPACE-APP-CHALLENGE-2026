@@ -22,13 +22,13 @@ export type NavEntry = {
 
 /** Sidebar categories (Figma "Sidebar V2"). Counts come from today's requests/alerts. */
 export const NAV_CATEGORIES: NavEntry[] = [
-  { href: "/dashboard", label: "Vue d'ensemble", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/vitals", label: "Vitals", icon: HeartPulse, count: 1 },
-  { href: "/sommeil", label: "Sommeil & Mental", icon: Moon, count: 2, match: ["/questionnaire"] },
-  { href: "/activite", label: "Activité & Récup.", icon: Dumbbell, count: 1 },
-  { href: "/environnement", label: "Environnement", icon: Wind },
-  { href: "/risques", label: "Risques de mission", icon: ShieldHalf },
-  { href: "/historique", label: "Historique médical", icon: ClipboardList },
+  { href: "/sleep", label: "Sleep & Mind", icon: Moon, count: 2, match: ["/questionnaire"] },
+  { href: "/activity", label: "Activity & Recovery", icon: Dumbbell, count: 1 },
+  { href: "/environment", label: "Environment", icon: Wind },
+  { href: "/risks", label: "Mission risks", icon: ShieldHalf },
+  { href: "/history", label: "Medical history", icon: ClipboardList },
 ];
 
-export const NAV_SETTINGS: NavEntry = { href: "/parametres", label: "Paramètres", icon: Settings2 };
+export const NAV_SETTINGS: NavEntry = { href: "/settings", label: "Settings", icon: Settings2 };

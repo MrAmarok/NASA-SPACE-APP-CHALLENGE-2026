@@ -98,19 +98,20 @@ function VitalWidget({
 function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRate7d"] }) {
   const ref = series.reference;
   const note = series.annotations?.[0]?.label;
+  const span = series.period === "24h" ? "24-hour" : series.period === "30d" ? "30-day" : "7-day";
   return (
-    <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`Tendance cardiaque ${series.period === "24h" ? "24 h" : series.period === "30d" ? "30 j" : "7 j"}`} tag="simulée · montre">
-      <WidgetValue value={series.summary.avg} unit="bpm en moyenne" />
+    <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`${span} heart rate trend`} tag="simulated · watch">
+      <WidgetValue value={series.summary.avg} unit="bpm on average" />
       <WidgetContext dot={ref ? "nominal" : "neutral"} keepWhenEditing hideWhenShort>
-        Entre {series.summary.min} et {series.summary.max} bpm
-        {ref ? ` · zone habituelle ${ref.low}–${ref.high}` : ""}
+        Between {series.summary.min} and {series.summary.max} bpm
+        {ref ? ` · usual range ${ref.low}–${ref.high}` : ""}
       </WidgetContext>
       <LineChart
         points={series.points}
         domain={[50, 95]}
         height={96}
         band={ref ? [ref.low, ref.high] : undefined}
-        label={`Fréquence cardiaque, période ${series.period}`}
+        label={`Heart rate, ${span} period`}
         className="shrink-0"
       />
       {note && <p className="truncate text-caption text-fg-3 [@container(max-height:300px)]:hidden">{note}</p>}
@@ -137,22 +138,22 @@ function SleepWidget({ sleep, period, days }: { sleep: DashboardWidgetData["slee
   return (
     <WidgetCard
       icon={WIDGET_META.sleep.icon}
-      title="Sommeil"
-      tag={last ? `${provenance(last.origin)} · montre` : "aucune source"}
+      title="Sleep"
+      tag={last ? `${provenance(last.origin)} · watch` : "no source"}
     >
-      <WidgetValue value={lastMin != null ? formatDuration(lastMin) : null} unit="la nuit dernière" tone={below ? "caution" : undefined} />
+      <WidgetValue value={lastMin != null ? formatDuration(lastMin) : null} unit="last night" tone={below ? "caution" : undefined} />
       {lastMin == null ? (
         <WidgetContext dot="missing" muted keepWhenEditing>
-          Pas de mesure pour la nuit dernière
+          No reading for last night
         </WidgetContext>
       ) : below ? (
         <WidgetContext tone="caution" keepWhenEditing>
-          {formatDurationLong(ref - lastMin)} de moins que d’habitude
-          {streak > 1 ? `, ${streak} nuits de suite` : ""}
+          {formatDurationLong(ref - lastMin)} less than usual
+          {streak > 1 ? `, ${streak} nights in a row` : ""}
         </WidgetContext>
       ) : (
         <WidgetContext dot="nominal" keepWhenEditing>
-          Dans votre durée habituelle
+          Within your usual duration
         </WidgetContext>
       )}
       <PeriodStats
@@ -165,22 +166,22 @@ function SleepWidget({ sleep, period, days }: { sleep: DashboardWidgetData["slee
         nights={sleep.nights}
         referenceMin={ref}
         personalLowMin={low}
-        label={`Durée de sommeil nuit par nuit sur les ${sleep.nights.length} dernières nuits, dernière nuit ${lastMin != null ? formatDuration(lastMin) : "non reçue"}, habitude ${formatDurationLong(ref)}`}
+        label={`Sleep duration night by night over the last ${sleep.nights.length} nights, last night ${lastMin != null ? formatDuration(lastMin) : "not received"}, usual ${formatDurationLong(ref)}`}
       />
       <div className="flex items-center justify-between gap-3 text-caption [@container(max-height:300px)]:hidden">
         <span className="flex min-w-0 items-center gap-3 text-fg-3">
           <span className="flex min-w-0 items-center gap-1.5">
             <span aria-hidden className="w-3 shrink-0 border-t border-dashed border-fg-3" />
-            <span className="truncate">habitude {formatDurationLong(ref)}</span>
+            <span className="truncate">usual {formatDurationLong(ref)}</span>
           </span>
           {low > 0 && (
             <span className="flex min-w-0 items-center gap-1.5">
               <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-caution" />
-              <span className="truncate">nuit plus courte</span>
+              <span className="truncate">shorter night</span>
             </span>
           )}
         </span>
-        <WidgetMore>Voir le détail →</WidgetMore>
+        <WidgetMore>See details →</WidgetMore>
       </div>
     </WidgetCard>
   );
@@ -193,7 +194,7 @@ function ScaleRow({ label, value, high }: { label: string; value: number | null 
         <span className="text-fg-2">{label}</span>
         <span className={cn("text-mono-sm", value == null ? "text-fg-3" : "text-fg")}>{value ?? "—"} / 5</span>
       </div>
-      <SegmentScale value={value ?? null} tone={high ? "caution" : "info"} label={`${label} : ${value ?? "non renseigné"} sur 5`} />
+      <SegmentScale value={value ?? null} tone={high ? "caution" : "info"} label={`${label}: ${value ?? "not answered"} out of 5`} />
     </div>
   );
 }
@@ -201,10 +202,10 @@ function ScaleRow({ label, value, high }: { label: string; value: number | null 
 function MoodWidget({ q }: { q: DashboardWidgetData["questionnaires"] }) {
   const { fatigue, mood, declaredAt } = q.latest;
   return (
-    <WidgetCard icon={WIDGET_META.mood.icon} title="Fatigue et humeur" tag="déclarée">
+    <WidgetCard icon={WIDGET_META.mood.icon} title="Fatigue & mood" tag="self-reported">
       <ScaleRow label="Fatigue" value={fatigue} high={fatigue >= 4} />
-      <ScaleRow label="Humeur" value={mood} high={mood <= 2} />
-      <WidgetContext muted>Répondu {formatWhen(declaredAt)}</WidgetContext>
+      <ScaleRow label="Mood" value={mood} high={mood <= 2} />
+      <WidgetContext muted>Answered {formatWhen(declaredAt)}</WidgetContext>
     </WidgetCard>
   );
 }
@@ -219,12 +220,12 @@ function SleepForecastWidget({
   const end = forecast.points.at(-1);
   const spread = end ? Math.round((end.upper - end.lower) / 2) : null;
   return (
-    <WidgetCard icon={WIDGET_META["forecast-sleep"].icon} title="Prévision du sommeil" tag="expérimentale" forecast>
+    <WidgetCard icon={WIDGET_META["forecast-sleep"].icon} title="Sleep forecast" tag="experimental" forecast>
       <div className="flex items-center justify-between gap-6">
         <div className="flex min-w-0 flex-col gap-1">
           <WidgetValue value={end ? `≈${formatDuration(end.value)}` : null} />
           <p className="truncate text-caption text-fg-3">
-            d’ici {forecast.horizon} nuits{spread != null ? ` · ± ${spread} min` : ""} · basé sur {forecast.trainingWindow}
+            in {forecast.horizon} nights{spread != null ? ` · ± ${spread} min` : ""} · based on {forecast.trainingWindow}
           </p>
         </div>
         <div className="w-[220px] shrink-0 @max-[28rem]:hidden">
@@ -233,12 +234,12 @@ function SleepForecastWidget({
             forecast={forecast.points}
             domain={[200, 460]}
             height={64}
-            label={`Durée de sommeil : ${Math.min(4, nights.length)} dernières nuits puis prévision expérimentale avec sa marge d’incertitude`}
+            label={`Sleep duration: last ${Math.min(4, nights.length)} nights, then the experimental forecast with its uncertainty margin`}
           />
         </div>
       </div>
       <WidgetContext muted keepWhenEditing>
-        Ne remplace pas une observation réelle.
+        Does not replace a real observation.
       </WidgetContext>
     </WidgetCard>
   );
@@ -249,24 +250,24 @@ function SleepForecastWidget({
 function ExerciseWidget({ stats, days, period }: { stats: DashboardWidgetData["activity"]["stats"]; days: DashboardWidgetData["activity"]["days"]; period: string }) {
   const left = Math.max(0, stats.goalMin - stats.todayMin);
   return (
-    <WidgetCard icon={WIDGET_META.activity.icon} title="Exercice" tag="calculée">
+    <WidgetCard icon={WIDGET_META.activity.icon} title="Exercise" tag="calculated">
       <WidgetValue value={stats.todayMin} unit={`/ ${stats.goalMin} min`} />
       <PeriodStats points={days.map((day) => ({ value: day.minutes }))} unit="min" period={period} />
-      <ProgressBar value={stats.todayMin} max={stats.goalMin} label="Exercice du jour" />
-      <WidgetContext>{left > 0 ? `Il vous reste ${left} min aujourd’hui` : "Objectif du jour atteint"}</WidgetContext>
+      <ProgressBar value={stats.todayMin} max={stats.goalMin} label="Today’s exercise" />
+      <WidgetContext>{left > 0 ? `${left} min left today` : "Daily goal reached"}</WidgetContext>
     </WidgetCard>
   );
 }
 
 function HydrationWidget({ day }: { day: DashboardWidgetData["hydration"] }) {
   return (
-    <WidgetCard icon={WIDGET_META.hydration.icon} title="Hydratation" tag="déclarée">
+    <WidgetCard icon={WIDGET_META.hydration.icon} title="Hydration" tag="self-reported">
       <WidgetValue value={formatNumber(day.totalMl / 1000)} unit={`/ ${formatNumber(day.goalMl / 1000)} L`} />
-      <ProgressBar value={day.totalMl} max={day.goalMl} label="Hydratation du jour" />
+      <ProgressBar value={day.totalMl} max={day.goalMl} label="Today’s hydration" />
       <WidgetContext>
         {day.nextRequestAt
-          ? `Prochain rappel à ${formatTime(day.nextRequestAt)}`
-          : `${day.entries.length} prise${day.entries.length > 1 ? "s" : ""} aujourd’hui`}
+          ? `Next reminder at ${formatTime(day.nextRequestAt)}`
+          : `${day.entries.length} drink${day.entries.length === 1 ? "" : "s"} today`}
       </WidgetContext>
     </WidgetCard>
   );
@@ -277,39 +278,39 @@ function HydrationWidget({ day }: { day: DashboardWidgetData["hydration"] }) {
 function RadiationWidget({ status, points, period }: { status: DashboardWidgetData["radiation"]["status"]; points: SeriesPoint[]; period: string }) {
   const weak = status.dosimeter.status !== "ok";
   return (
-    <WidgetCard icon={WIDGET_META.radiation.icon} title="Radiation" tag="simulée">
-      <WidgetValue value={formatNumber(status.cumulativeDoseMGy)} unit="mGy cumulés" />
+    <WidgetCard icon={WIDGET_META.radiation.icon} title="Radiation" tag="simulated">
+      <WidgetValue value={formatNumber(status.cumulativeDoseMGy)} unit="mGy cumulative" />
       <PeriodStats points={points} unit="mGy" period={period} />
       {weak ? (
         <WidgetContext dot="caution" tone="caution">
-          Dosimètre : {status.dosimeter.status === "offline" ? "hors ligne" : "signal faible"}
+          Dosimeter: {status.dosimeter.status === "offline" ? "offline" : "weak signal"}
         </WidgetContext>
       ) : (
-        <WidgetContext dot="neutral">≈ {formatNumber(status.dailyAvgMGy, 2)} mGy par jour</WidgetContext>
+        <WidgetContext dot="neutral">≈ {formatNumber(status.dailyAvgMGy, 2)} mGy per day</WidgetContext>
       )}
     </WidgetCard>
   );
 }
 
-/* ---------- Suivi ---------- */
+/* ---------- Follow-up ---------- */
 
 /** All catalog widgets, keyed by id. Only the visible ones end up on the board. */
 export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNode> {
   const hr = latest(d.vitals, "heart_rate");
   const now = clockNow();
-  const period = d.period === "24h" ? "24 h" : d.period === "7d" ? "7 jours" : "30 jours";
+  const period = d.period === "24h" ? "24 h" : d.period === "7d" ? "7 days" : "30 days";
   return {
     "heart-rate": (
       <VitalWidget
         id="heart-rate"
         metric="heart_rate"
-        title="Fréquence cardiaque"
+        title="Heart rate"
         value={hr}
         unit="bpm"
         history={d.history.heart_rate}
         points={d.series.heart_rate ?? []}
         period={period}
-        within="Dans votre zone habituelle"
+        within="Within your usual range"
         now={now}
       />
     ),
@@ -317,13 +318,13 @@ export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNod
       <VitalWidget
         id="spo2"
         metric="spo2"
-        title="Oxygène dans le sang"
+        title="Blood oxygen"
         value={latest(d.vitals, "spo2")}
         unit="%"
         history={d.history.spo2}
         points={d.series.spo2 ?? []}
         period={period}
-        within="Normal pour vous"
+        within="Normal for you"
         now={now}
       />
     ),
@@ -332,13 +333,13 @@ export function renderWidgets(d: DashboardWidgetData): Record<WidgetId, ReactNod
       <VitalWidget
         id="respiration"
         metric="respiratory_rate"
-        title="Respiration"
+        title="Breathing rate"
         value={latest(d.vitals, "respiratory_rate")}
         unit="/min"
         history={d.history.respiratory_rate}
         points={d.series.respiratory_rate ?? []}
         period={period}
-        within="Dans votre zone habituelle"
+        within="Within your usual range"
         now={now}
       />
     ),

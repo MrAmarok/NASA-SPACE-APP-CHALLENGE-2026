@@ -7,7 +7,7 @@ import { pruneSyncCredentials, resumeSession } from "@/lib/server/auth-actions";
 import { EXPIRED_PARAM, EXPIRED_VALUE } from "@/lib/server/cookies";
 
 /**
- * Runs the offline outbox on every page — signed-in screens AND the crew / identification
+ * Runs the offline outbox on every page — signed-in screens AND the crew / sign-in
  * screens — so queued writes reach the mission server as soon as it answers again, whoever is
  * signed in (lib/outbox.ts startOutbox). Wires the session Server Actions it needs:
  * - resume an offline login once the server is back (then re-render with live data), or

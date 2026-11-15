@@ -40,7 +40,7 @@ const sizes = {
   lg: "size-[88px] text-h1",
 } as const;
 
-/** Initials avatar. `round` for the V2 crew cards / identification, rounded-square elsewhere. */
+/** Initials avatar. `round` for the V2 crew cards / sign-in, rounded-square elsewhere. */
 export function Avatar({
   initials,
   size = "md",

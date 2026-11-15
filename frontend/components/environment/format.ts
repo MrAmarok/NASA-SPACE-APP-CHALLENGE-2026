@@ -32,13 +32,13 @@ export function sortModules(modules: ModuleStatus[]): ModuleStatus[] {
 
 type ModuleValueKey = keyof ModuleStatus["values"];
 
-const MODULE_VALUES: { key: ModuleValueKey; name: string; unit: string; digits: number; feminine: boolean }[] = [
-  { key: "co2", name: "CO₂", unit: "mmHg", digits: 1, feminine: false },
-  { key: "temperature", name: "température", unit: "°C", digits: 1, feminine: true },
-  { key: "humidity", name: "humidité", unit: "%", digits: 0, feminine: true },
+const MODULE_VALUES: { key: ModuleValueKey; name: string; unit: string; digits: number }[] = [
+  { key: "co2", name: "CO₂", unit: "mmHg", digits: 1 },
+  { key: "temperature", name: "temperature", unit: "°C", digits: 1 },
+  { key: "humidity", name: "humidity", unit: "%", digits: 0 },
 ];
 
-/** "2,9 mmHg · 22,4 °C · 44 %" — compact line for a module where every value is present. */
+/** "2.9 mmHg · 22.4 °C · 44 %" — compact line for a module where every value is present. */
 export function moduleValuesLine(values: ModuleStatus["values"]): string {
   return MODULE_VALUES.map((m) => {
     const v = values[m.key];
@@ -48,22 +48,20 @@ export function moduleValuesLine(values: ModuleStatus["values"]): string {
 
 /**
  * Plain-language line for a module with missing values, shown as an absence:
- * "CO₂ et humidité absents · température 19,6 °C".
+ * "CO₂ and humidity missing · temperature 19.6 °C".
  */
 export function moduleAbsenceLine(values: ModuleStatus["values"]): string {
   const missing = MODULE_VALUES.filter((m) => values[m.key] == null);
   const present = MODULE_VALUES.filter((m) => values[m.key] != null);
   if (!missing.length) return moduleValuesLine(values);
-  if (!present.length) return "Aucune valeur reçue";
+  if (!present.length) return "No value received";
 
   const names = missing.map((m) => m.name);
-  const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}` : names[0];
-  const allFeminine = missing.every((m) => m.feminine);
-  const adjective = `absent${allFeminine ? "e" : ""}${missing.length > 1 ? "s" : ""}`;
+  const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   const capitalised = joined.charAt(0).toUpperCase() + joined.slice(1);
 
   const rest = present.map((m) => `${m.name} ${formatNumber(values[m.key] as number, m.digits)} ${m.unit}`);
-  return [`${capitalised} ${adjective}`, ...rest].join(" · ");
+  return [`${capitalised} missing`, ...rest].join(" · ");
 }
 
 /** Channels of a module line: `ModuleStatus.values` key → environment metric. */

@@ -3,7 +3,7 @@ import { formatDayMonth, formatDuration, formatShortDate } from "@/lib/format";
 import type { SleepNight } from "@/lib/types";
 
 /*
- * Compact night-by-night line for the dashboard "Sommeil" widget, in the style of the
+ * Compact night-by-night line for the dashboard "Sleep" widget, in the style of the
  * vitals sparklines (thin cyan line, round end point), made readable for 7 to 30 nights:
  * hour scale on the left, one small dot per night (amber when shorter than the personal
  * range), the personal habit as a dashed line, Monday dates under the axis and the last
@@ -111,7 +111,7 @@ export function SleepTrend({
 
           {nights.map((night, i) => {
             const v = night.durationMin;
-            const title = `Nuit du ${formatDayMonth(night.date)} : ${v != null ? formatDuration(v) : "aucune donnée reçue"}`;
+            const title = `Night of ${formatDayMonth(night.date)}: ${v != null ? formatDuration(v) : "no data received"}`;
             const isLast = i === lastIndex;
             return (
               <div

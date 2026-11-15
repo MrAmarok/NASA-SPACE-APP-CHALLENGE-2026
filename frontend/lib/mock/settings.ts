@@ -7,11 +7,11 @@ import type {
 } from "../types";
 
 export const reminderRules: ReminderRule[] = [
-  { id: "rr-wellbeing", metric: "questionnaire.daily_wellbeing", label: "Questionnaire fatigue & humeur", cadence: "daily", time: "12:00", sentence: "Tous les jours à 12:00", condition: "Relance après 2 h sans réponse", isMedicalProtocol: false, active: true },
-  { id: "rr-bp", metric: "blood_pressure", label: "Pression artérielle", cadence: "daily", time: "15:00", sentence: "Tous les jours à 15:00", isMedicalProtocol: true, active: true },
-  { id: "rr-hydration", metric: "hydration", label: "Hydratation", cadence: "every_n_hours", everyHours: 3, window: { from: "08:00", to: "20:00" }, sentence: "Toutes les 3 h, de 08:00 à 20:00", condition: "Préférence perso. : rappel si < 50 % de l'objectif à 14:00", isMedicalProtocol: false, active: true },
-  { id: "rr-sleep-quality", metric: "sleep_quality", label: "Qualité du sommeil", cadence: "on_wake", sentence: "À chaque réveil (détecté par la montre)", isMedicalProtocol: false, active: true },
-  { id: "rr-body-mass", metric: "body_mass", label: "Masse corporelle", cadence: "weekly", weekday: 1, time: "07:00", sentence: "Chaque lundi à 07:00", isMedicalProtocol: true, active: false },
+  { id: "rr-wellbeing", metric: "questionnaire.daily_wellbeing", label: "Fatigue & mood questionnaire", cadence: "daily", time: "12:00", sentence: "Every day at 12:00", condition: "Follow-up after 2 h without an answer", isMedicalProtocol: false, active: true },
+  { id: "rr-bp", metric: "blood_pressure", label: "Blood pressure", cadence: "daily", time: "15:00", sentence: "Every day at 15:00", isMedicalProtocol: true, active: true },
+  { id: "rr-hydration", metric: "hydration", label: "Hydration", cadence: "every_n_hours", everyHours: 3, window: { from: "08:00", to: "20:00" }, sentence: "Every 3 h, from 08:00 to 20:00", condition: "Personal preference: reminder if < 50% of the goal at 14:00", isMedicalProtocol: false, active: true },
+  { id: "rr-sleep-quality", metric: "sleep_quality", label: "Sleep quality", cadence: "on_wake", sentence: "Each time you wake up (detected by the watch)", isMedicalProtocol: false, active: true },
+  { id: "rr-body-mass", metric: "body_mass", label: "Body mass", cadence: "weekly", weekday: 1, time: "07:00", sentence: "Every Monday at 07:00", isMedicalProtocol: true, active: false },
 ];
 
 export const userSettings: UserSettings = {
@@ -28,31 +28,31 @@ export const dailyWellbeing: QuestionnaireDefinition = {
   id: "daily_wellbeing",
   version: 1,
   questions: [
-    { key: "fatigue", label: "Comment évaluez-vous votre fatigue en ce moment ?", help: "Sensation globale, indépendamment de la charge de travail prévue.", scale: { min: 1, max: 5, minLabel: "Reposé·e", maxLabel: "Épuisé·e" } },
-    { key: "mood", label: "Comment décririez-vous votre humeur aujourd'hui ?", help: "Tendance générale de la journée.", scale: { min: 1, max: 5, minLabel: "Très basse", maxLabel: "Très bonne" } },
-    { key: "stress", label: "Quel niveau de stress ressentez-vous ?", help: "Stress perçu, pas une mesure physiologique.", scale: { min: 1, max: 5, minLabel: "Aucun", maxLabel: "Très élevé" } },
-    { key: "sleep_quality", label: "Comment évaluez-vous la qualité de votre dernière nuit ?", help: "Nuit du 13 au 14 nov. · durée mesurée 5 h 12 (montre simulée).", scale: { min: 1, max: 5, minLabel: "Très mauvaise", maxLabel: "Excellente" } },
+    { key: "fatigue", label: "How would you rate your fatigue right now?", help: "Your overall feeling, regardless of the planned workload.", scale: { min: 1, max: 5, minLabel: "Rested", maxLabel: "Exhausted" } },
+    { key: "mood", label: "How would you describe your mood today?", help: "Your general mood over the day.", scale: { min: 1, max: 5, minLabel: "Very low", maxLabel: "Very good" } },
+    { key: "stress", label: "How much stress are you feeling?", help: "Perceived stress, not a physiological measurement.", scale: { min: 1, max: 5, minLabel: "None", maxLabel: "Very high" } },
+    { key: "sleep_quality", label: "How would you rate last night's sleep?", help: "Night of Nov 13 to 14 · measured duration 5 h 12 min (simulated watch).", scale: { min: 1, max: 5, minLabel: "Very poor", maxLabel: "Excellent" } },
   ],
 };
 
 /** Widget catalog — default size and resize bounds in gridstack units (12 columns). */
 export const widgetCatalog: WidgetCatalogItem[] = [
-  { id: "heart-rate", label: "Fréquence cardiaque", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "spo2", label: "Oxygène dans le sang", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "blood-pressure", label: "Tension artérielle", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
-  { id: "respiration", label: "Respiration", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "hr-trend-7d", label: "Tendance cardiaque 7 j", category: "Vitals", default: { w: 6, h: 4 }, min: { w: 6, h: 3 }, max: { w: 12, h: 4 } },
-  { id: "sleep", label: "Sommeil", category: "Sommeil & Mental", default: { w: 6, h: 4 }, min: { w: 6, h: 3 }, max: { w: 12, h: 4 } },
-  { id: "mood", label: "Fatigue et humeur", category: "Sommeil & Mental", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "forecast-sleep", label: "Prévision du sommeil (expérimentale)", category: "Sommeil & Mental", default: { w: 6, h: 2 }, min: { w: 6, h: 2 }, max: { w: 12, h: 4 } },
-  { id: "activity", label: "Exercice", category: "Activité & Récup.", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "hydration", label: "Hydratation", category: "Activité & Récup.", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
-  { id: "habitat", label: "Habitacle", category: "Environnement", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
-  { id: "radiation", label: "Radiation", category: "Environnement", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
-  { id: "pending-requests", label: "Mesures à saisir", category: "Suivi", default: { w: 6, h: 2 }, min: { w: 3, h: 2 }, max: { w: 12, h: 4 } },
+  { id: "heart-rate", label: "Heart rate", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
+  { id: "spo2", label: "Blood oxygen", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
+  { id: "blood-pressure", label: "Blood pressure", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
+  { id: "respiration", label: "Breathing rate", category: "Vitals", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
+  { id: "hr-trend-7d", label: "7-day heart rate trend", category: "Vitals", default: { w: 6, h: 4 }, min: { w: 6, h: 3 }, max: { w: 12, h: 4 } },
+  { id: "sleep", label: "Sleep", category: "Sleep & Mind", default: { w: 6, h: 4 }, min: { w: 6, h: 3 }, max: { w: 12, h: 4 } },
+  { id: "mood", label: "Fatigue & mood", category: "Sleep & Mind", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
+  { id: "forecast-sleep", label: "Sleep forecast (experimental)", category: "Sleep & Mind", default: { w: 6, h: 2 }, min: { w: 6, h: 2 }, max: { w: 12, h: 4 } },
+  { id: "activity", label: "Exercise", category: "Activity & Recovery", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
+  { id: "hydration", label: "Hydration", category: "Activity & Recovery", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
+  { id: "habitat", label: "Cabin", category: "Environment", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 } },
+  { id: "radiation", label: "Radiation", category: "Environment", default: { w: 3, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 2 } },
+  { id: "pending-requests", label: "Readings to enter", category: "Follow-up", default: { w: 6, h: 2 }, min: { w: 3, h: 2 }, max: { w: 12, h: 4 } },
 ];
 
-/** Elena's saved layout (Figma "Spécification gridstack" §3). */
+/** Elena's saved layout (Figma gridstack specification frame, §3). */
 export const defaultLayout: DashboardWidget[] = [
   { id: "heart-rate", x: 0, y: 0, w: 3, h: 2, visible: true, period: "7d" },
   { id: "spo2", x: 3, y: 0, w: 3, h: 2, visible: true, period: "7d" },

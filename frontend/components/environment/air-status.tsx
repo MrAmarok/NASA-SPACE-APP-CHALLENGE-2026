@@ -24,12 +24,12 @@ export function AirStatus({
   const responding = modules.filter((m) => m.status === "nominal").length;
 
   const headline = ok
-    ? "L’air de l’habitacle est normal"
-    : `${missing.map((r) => r.label).join(", ")} : pas de relevé récent`;
+    ? "Cabin air is normal"
+    : `${missing.map((r) => r.label).join(", ")}: no recent reading`;
   const sensors =
     responding === modules.length
-      ? "Tous les capteurs d’air répondent"
-      : `${responding} capteurs d’air sur ${modules.length} répondent`;
+      ? "All air sensors are responding"
+      : `${responding} of ${modules.length} air sensors responding`;
 
   return (
     <Card className="flex flex-wrap items-center gap-4">
@@ -38,13 +38,13 @@ export function AirStatus({
         <p className="text-h1 text-fg">{headline}</p>
         <p className="text-body text-fg-2">
           {sensors}
-          {lastAt ? ` · dernier relevé à ${formatTime(lastAt)} UTC` : " · aucun relevé reçu"}
+          {lastAt ? ` · last reading at ${formatTime(lastAt)} UTC` : " · no reading received"}
         </p>
       </div>
       {!thresholdsConfigured && (
         <p className="flex items-center gap-1.5 text-caption text-fg-3">
           <Info className="size-3.5 shrink-0" aria-hidden />
-          Seuils d’alerte non configurés — à valider par l’équipe médicale
+          Alert thresholds not configured — to be validated by the medical team
         </p>
       )}
     </Card>

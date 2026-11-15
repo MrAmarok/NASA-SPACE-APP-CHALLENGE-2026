@@ -3,7 +3,7 @@ import { ChartCardBones, HeaderBones, ListCardBones, MetricCardBones, PageBones 
 /** V2 · 05 while sleep & mind load: 3 cards, nights chart, questionnaires. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement du sommeil" className="@container">
+    <PageBones label="Loading sleep" className="@container">
       <HeaderBones actions={2} />
       <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
         {Array.from({ length: 3 }, (_, i) => (

@@ -1,5 +1,5 @@
 /**
- * Domain types shared by the UI. They follow docs/Interface_Donnees_API.md (§5),
+ * Domain types shared by the UI. They follow docs/Data_API_Interface.md (§5),
  * so the mock layer (lib/mock) can be swapped for real API calls in lib/api.ts.
  */
 
@@ -49,7 +49,7 @@ export type Category =
 export type Mission = {
   id: string;
   name: string;
-  /** Mission start (J1) — MET and "Jour 42" are derived from it. */
+  /** Mission start (day 1) — MET and "Mission day 42" are derived from it. */
   startedAt: string;
   crewCount: number;
 };
@@ -66,7 +66,7 @@ export type Astronaut = {
 export type Source = {
   kind: "device" | "manual" | "import";
   deviceId?: string;
-  /** Human label, e.g. "Montre (simulée)". */
+  /** Human label, e.g. "Watch (simulated)". */
   label: string;
 };
 
@@ -100,7 +100,7 @@ export type Measurement = {
 export type LatestValue = Measurement & {
   reference?: PersonalReference;
   position?: "below" | "within" | "above";
-  /** e.g. blood pressure "mesure attendue à 15:00". */
+  /** e.g. blood pressure "reading expected at 15:00". */
   nextExpectedAt?: string;
 };
 
@@ -126,7 +126,7 @@ export type MetricSeries = {
 export type CrewMemberSummary = {
   astronaut: Astronaut;
   status: Severity;
-  /** Plain-language status line (V2), e.g. "Sommeil à surveiller". */
+  /** Plain-language status line (V2), e.g. "Sleep to watch". */
   statusLabel: string;
   headline: string | null;
   latest: {
@@ -135,7 +135,7 @@ export type CrewMemberSummary = {
     sleepLastNightMin: number | null;
   };
   pendingRequests: number;
-  /** Plain-language pending line (V2), e.g. "2 choses à faire aujourd'hui". */
+  /** Plain-language pending line (V2), e.g. "2 things to do today". */
   pendingLabel: string;
   lastSyncAt: string | null;
 };
@@ -190,7 +190,7 @@ export type ReminderRule = {
   time?: string;
   window?: { from: string; to: string };
   weekday?: number;
-  /** Plain-language sentence (V2), e.g. "Tous les jours à 12:00". */
+  /** Plain-language sentence (V2), e.g. "Every day at 12:00". */
   sentence: string;
   condition?: string;
   isMedicalProtocol: boolean;
@@ -258,7 +258,7 @@ export type ExerciseSession = {
   type: string;
   durationMin: number;
   avgHeartRate: number | null;
-  /** null = "non renseigné" (absence, not zero). */
+  /** null = "not reported" (absence, not zero). */
   perceivedExertion: number | null;
   origin: DataOrigin;
   source: string;

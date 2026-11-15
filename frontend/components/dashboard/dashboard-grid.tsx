@@ -43,7 +43,7 @@ import { WIDGET_META } from "./widget-meta";
  *    hide/show cycles: on re-show, the grid is re-created and the existing elements re-registered;
  *  - after each commit, a reconcile pass registers new elements (`makeWidget`), forgets removed
  *    ones (`removeWidget(el, false)`, React already detached them) and, when the layout was
- *    changed programmatically (Annuler, Réinitialiser, stored layout), moves widgets with `load`;
+ *    changed programmatically (Cancel, Reset, stored layout), moves widgets with `load`;
  *  - geometry flows back to React through gridstack events (`added change removed`) using
  *    `grid.save(false)`, which always reports the 12-column layout even in 1-column mode;
  *  - catalog widgets dropped from the drawer (`GridStack.setupDragIn`) arrive as a clone that
@@ -144,13 +144,13 @@ export function DashboardGrid({ items, catalog, editing, widgets, onPositionsCha
         margin: GRID_MARGIN,
         mode: "top", // v14 name of `float: false`
         animate: true,
-        staticGrid: true, // reading mode; setStatic(false) when customising
+        staticGrid: true, // reading mode; setStatic(false) when customizing
         auto: false, // React-rendered items are registered by the reconcile pass below
         draggable: { handle: ".widget-handle" },
         resizable: { handles: "se" },
         alwaysShowResizeHandle: true,
         acceptWidgets: ".catalog-item",
-        placeholderText: "Déposer ici",
+        placeholderText: "Drop here",
       },
       el,
     );
@@ -267,15 +267,15 @@ function GridItem({
               <div className="pointer-events-auto absolute right-3 top-3 flex gap-1">
                 <span
                   className="widget-handle flex size-7 cursor-grab items-center justify-center rounded-sm bg-surface-3 text-fg-2 transition-colors hover:text-fg active:cursor-grabbing"
-                  title={`Déplacer « ${label} »`}
+                  title={`Move “${label}”`}
                 >
                   <GripVertical className="size-4" aria-hidden />
                 </span>
                 <button
                   type="button"
                   onClick={() => onRemove(item.id)}
-                  aria-label={`Retirer « ${label} » du tableau`}
-                  title="Retirer du tableau"
+                  aria-label={`Remove “${label}” from the dashboard`}
+                  title="Remove from dashboard"
                   className="flex size-7 items-center justify-center rounded-sm bg-surface-3 text-fg-2 transition-colors hover:text-fg"
                 >
                   <X className="size-4" aria-hidden />
@@ -297,7 +297,7 @@ function GridItem({
 }
 
 /**
- * Faint 12-column guide shown while customising, plus the slot freed by the widget being
+ * Faint 12-column guide shown while customizing, plus the slot freed by the widget being
  * dragged. Hidden when gridstack runs on a single column (see dashboard-grid.css).
  */
 function GridOverlay({ freed }: { freed: Geometry | null }) {
@@ -319,7 +319,7 @@ function GridOverlay({ freed }: { freed: Geometry | null }) {
             height: freed.h * CELL_HEIGHT - SIDE,
           }}
         >
-          Emplacement libéré
+          Freed slot
         </div>
       )}
     </div>

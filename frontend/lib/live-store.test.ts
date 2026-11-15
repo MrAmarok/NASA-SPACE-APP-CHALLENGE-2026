@@ -17,7 +17,7 @@ const rawMeasurement = (over: Record<string, unknown> = {}) => ({
   receivedAt: "2026-11-15T08:00:01.000Z",
   origin: "simulated_device",
   quality: "valid",
-  source: { kind: "wearable", label: "Montre" },
+  source: { kind: "wearable", label: "Watch" },
   ...over,
 });
 
@@ -27,8 +27,8 @@ const alert = (over: Partial<Alert> = {}): Alert => ({
   category: "vitals",
   severity: "caution",
   kind: "validated_rule",
-  title: "FC élevée",
-  summary: "FC élevée",
+  title: "High heart rate",
+  summary: "High heart rate",
   message: "",
   origin: "derived",
   source: "",
@@ -43,7 +43,7 @@ const request = (over: Partial<DataRequest> = {}): DataRequest => ({
   id: "r-1",
   ruleId: null,
   metric: "blood_pressure",
-  title: "Tension",
+  title: "Blood pressure",
   dueAt: "2026-11-15T15:00:00.000Z",
   status: "pending",
   completedAt: null,

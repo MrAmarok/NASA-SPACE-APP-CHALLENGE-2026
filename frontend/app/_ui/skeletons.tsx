@@ -106,7 +106,7 @@ export function SidebarBones() {
   return (
     <aside
       role="status"
-      aria-label="Chargement du profil"
+      aria-label="Loading profile"
       className="sticky top-0 flex h-screen w-[264px] shrink-0 animate-pulse flex-col gap-5 border-r border-line-subtle bg-surface px-4 py-5"
     >
       <Bone className="h-8 w-28" />
@@ -129,10 +129,10 @@ export function SidebarBones() {
   );
 }
 
-/** Top bar of the crew / identification screens (AppHeader) while the mission loads. */
+/** Top bar of the crew / sign-in screens (AppHeader) while the mission loads. */
 export function AppHeaderBones() {
   return (
-    <div role="status" aria-label="Chargement de la mission" className="flex h-16 animate-pulse items-center justify-between px-10">
+    <div role="status" aria-label="Loading mission" className="flex h-16 animate-pulse items-center justify-between px-10">
       <Bone className="h-7 w-28" />
       <Bone className="h-4 w-44" />
       <Bone className="h-4 w-20" />

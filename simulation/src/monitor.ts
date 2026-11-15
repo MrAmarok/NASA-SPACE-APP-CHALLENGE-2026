@@ -49,7 +49,7 @@ export function startMonitor(
       Object.entries(CREW_BASELINES).map(([code, member]) => [code, member.name]),
     ) as Record<string, string>,
     modules: Object.fromEntries(
-      MODULES.map((module) => [module, HABITAT_SENSORS[module].label.replace(" (simulé)", "")]),
+      MODULES.map((module) => [module, HABITAT_SENSORS[module].label.replace(" (simulated)", "")]),
     ) as Record<string, string>,
     devices: Object.create(null) as Record<string, MonitoredDevice>,
     events: [] as { topic: string; receivedAt: number; data: Reading }[],

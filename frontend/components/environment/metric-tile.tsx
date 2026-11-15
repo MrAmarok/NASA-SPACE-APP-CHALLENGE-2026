@@ -11,7 +11,7 @@ export function MetricTile({ reading }: { reading: EnvironmentReading }) {
     <Card className="flex min-w-0 flex-col gap-2">
       <h2 className="text-caption-strong text-fg-2">{label}</h2>
       {missing ? (
-        <p className="text-value-xl text-fg-3" aria-label={`${label} : aucune donnée`}>
+        <p className="text-value-xl text-fg-3" aria-label={`${label}: no data`}>
           —
         </p>
       ) : (
@@ -22,10 +22,10 @@ export function MetricTile({ reading }: { reading: EnvironmentReading }) {
       )}
       <p className="text-caption text-fg-3">
         {missing
-          ? `Pas de relevé depuis ${formatTime(at)}`
+          ? `No reading since ${formatTime(at)}`
           : avg24h != null
-            ? `Moyenne 24 h : ${formatEnvValue(metric, avg24h)}`
-            : "Moyenne 24 h indisponible"}
+            ? `24 h average: ${formatEnvValue(metric, avg24h)}`
+            : "24 h average unavailable"}
       </p>
     </Card>
   );

@@ -38,9 +38,9 @@ function outcomeOf(results: EnqueueResult[]): SaveOutcome {
 
 /**
  * Settings screen (client): all sections are visible on one page.
- * Edits stay local until "Enregistrer", which
+ * Edits stay local until "Save", which
  * writes PATCH /preferences, PUT /dashboards/:id and PATCH /me/reminder-rules/:id through
- * the offline outbox (applied locally right away, synchronised when the server answers).
+ * the offline outbox (applied locally right away, synced when the server answers).
  */
 export function SettingsScreen({
   catalog,
@@ -147,34 +147,34 @@ export function SettingsScreen({
   const synced = saveOutcome === "synced" || (saveOutcome === "queued" && outbox.ready && outbox.pending === 0);
   const status =
     changes > 0
-      ? `${changes} modification${changes > 1 ? "s" : ""} non enregistrée${changes > 1 ? "s" : ""}`
+      ? `${changes} unsaved change${changes > 1 ? "s" : ""}`
       : justSaved
         ? synced
-          ? "Modifications enregistrées et synchronisées"
+          ? "Changes saved and synced"
           : saveOutcome === "auth"
-            ? "Enregistré localement — reconnectez-vous pour synchroniser"
+            ? "Saved on this device — sign in again to sync"
             : saveOutcome === "rejected"
-              ? "Enregistré sur l’appareil — une modification a été refusée par le serveur"
+              ? "Saved on this device — one change was refused by the server"
               : saveOutcome === "queued"
-                ? "Enregistré localement — synchronisé à la reconnexion"
-                : "Modifications enregistrées sur l’appareil"
-        : "Aucune modification";
+                ? "Saved on this device — will sync when back online"
+                : "Changes saved on this device"
+        : "No changes";
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Paramètres"
-        subtitle="Vos préférences sont enregistrées sur l’appareil, puis synchronisées."
+        title="Settings"
+        subtitle="Your preferences are saved on this device, then synced."
         actions={
           <>
             <p role="status" className="text-caption text-fg-3">
               {status}
             </p>
             <Button variant="secondary" onClick={cancel} disabled={changes === 0}>
-              Annuler
+              Cancel
             </Button>
             <Button onClick={save} disabled={changes === 0}>
-              Enregistrer
+              Save
             </Button>
           </>
         }
@@ -189,7 +189,7 @@ export function SettingsScreen({
             onChange={(widgetId, pref) => update((p) => ({ ...p, widgets: { ...p.widgets, [widgetId]: pref } }))}
           />
           <RemindersSection
-            id="settings-rappels"
+            id="settings-reminders"
             rules={rules}
             active={draft.reminders}
             onChange={(ruleId, value) => update((p) => ({ ...p, reminders: { ...p.reminders, [ruleId]: value } }))}
@@ -198,12 +198,12 @@ export function SettingsScreen({
         <div className="flex w-full flex-col gap-6 xl:w-[400px] xl:shrink-0">
           <SourcesSection id="settings-sources" devices={devices} />
           <PrivacySection
-            id="settings-confidentialite"
+            id="settings-privacy"
             prefs={draft.privacy}
             sessionLockMinutes={settings.privacy.sessionLockMinutes}
             onChange={(key, value) => update((p) => ({ ...p, privacy: { ...p.privacy, [key]: value } }))}
           />
-          <AppearanceSection id="settings-apparence" />
+          <AppearanceSection id="settings-appearance" />
         </div>
       </div>
     </div>

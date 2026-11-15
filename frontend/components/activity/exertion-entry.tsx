@@ -10,7 +10,7 @@ import { queueWrite, writeStatusMessage, type EnqueueResult } from "@/lib/outbox
 const SCALE = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /**
- * « Renseigner » the perceived exertion (1–10) of a finished session:
+ * "Rate" the perceived exertion (1–10) of a finished session:
  * POST /me/exercise/sessions/:sessionId/exertion through the offline outbox.
  * Once declared, the row shows the value locally until the server data is refreshed.
  */
@@ -38,25 +38,25 @@ export function ExertionEntry({ sessionId, sessionLabel }: { sessionId: string; 
     return (
       <StatusLine
         tone={declared.result.status === "sent" ? "nominal" : "neutral"}
-        label={declared.result.status === "sent" ? `Effort ${declared.value}/10 enregistré` : `Effort ${declared.value}/10 · synchro en attente`}
+        label={declared.result.status === "sent" ? `Exertion ${declared.value}/10 saved` : `Exertion ${declared.value}/10 · waiting to sync`}
       />
     );
   }
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={`Renseigner l’effort ressenti : ${sessionLabel}`}>
-        Renseigner
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={`Rate perceived exertion: ${sessionLabel}`}>
+        Rate
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Effort ressenti"
-        description={`${sessionLabel} · de 1 (très facile) à 10 (effort maximal).`}
+        title="Perceived exertion"
+        description={`${sessionLabel} · from 1 (very easy) to 10 (maximum effort).`}
       >
         <div role="radiogroup" aria-labelledby={`${uid}-scale`} className="flex flex-col gap-2">
           <span id={`${uid}-scale`} className="sr-only">
-            Effort ressenti de 1 à 10
+            Perceived exertion from 1 to 10
           </span>
           <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
             {SCALE.map((n) => (
@@ -76,8 +76,8 @@ export function ExertionEntry({ sessionId, sessionLabel }: { sessionId: string; 
             ))}
           </div>
           <div className="flex justify-between text-caption text-fg-3">
-            <span>Très facile</span>
-            <span>Maximal</span>
+            <span>Very easy</span>
+            <span>Maximum</span>
           </div>
         </div>
         {declared?.result.status === "rejected" && (
@@ -87,10 +87,10 @@ export function ExertionEntry({ sessionId, sessionLabel }: { sessionId: string; 
         )}
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={() => setOpen(false)}>
-            Annuler
+            Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={value == null || sending}>
-            {sending ? "Enregistrement…" : "Enregistrer"}
+            {sending ? "Saving…" : "Save"}
           </Button>
         </div>
       </Dialog>

@@ -8,10 +8,10 @@ import { Dialog, Field, inputClasses } from "@/components/ui/dialog";
 import { ApiError, importMedicalRecord, newClientId, type MedicalRecordType } from "@/lib/client-api";
 
 const TYPES: { value: MedicalRecordType; label: string }[] = [
-  { value: "lab", label: "Analyses" },
-  { value: "imaging", label: "Imagerie" },
-  { value: "reference_exam", label: "Examen de référence (avant le vol)" },
-  { value: "cognitive", label: "Tests cognitifs" },
+  { value: "lab", label: "Lab tests" },
+  { value: "imaging", label: "Imaging" },
+  { value: "reference_exam", label: "Reference exam (pre-flight)" },
+  { value: "cognitive", label: "Cognitive tests" },
   { value: "observation", label: "Observation" },
 ];
 const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
@@ -21,11 +21,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 const titleFromFile = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
 
 /**
- * « Importer un document »: POST /me/medical-records (multipart) through the BFF, then refresh
+ * "Import a document": POST /me/medical-records (multipart) through the BFF, then refresh
  * the history. Needs the mission server: documents are not queued in the offline outbox.
  * A retry reuses the same clientId, so a lost answer never creates a duplicate record.
  */
-export function ImportDocumentButton({ label = "Importer un document" }: { label?: string }) {
+export function ImportDocumentButton({ label = "Import a document" }: { label?: string }) {
   const router = useRouter();
   const uid = useId();
   const [open, setOpen] = useState(false);
@@ -52,7 +52,7 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
     e.preventDefault();
     if (!file || state === "sending") return;
     if (file.size > MAX_BYTES) {
-      setError("Fichier trop volumineux (20 Mo maximum).");
+      setError("File too large (20 MB maximum).");
       return;
     }
     setState("sending");
@@ -62,7 +62,7 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
         file,
         clientId,
         type,
-        title: title.trim() || titleFromFile(file.name) || "Document importé",
+        title: title.trim() || titleFromFile(file.name) || "Imported document",
         performedAt: new Date(`${date}T12:00:00Z`).toISOString(),
       });
       setState("done");
@@ -71,12 +71,12 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
       setState("idle");
       setError(
         err instanceof ApiError && err.kind === "offline"
-          ? "Serveur de mission injoignable : l’import nécessite la connexion. Réessayez à la reconnexion."
+          ? "Mission server unreachable: importing needs a connection. Try again once you are back online."
           : err instanceof ApiError && err.kind === "unauthorized"
-            ? "Session expirée : reconnectez-vous pour importer."
+            ? "Session expired: sign in again to import."
             : err instanceof ApiError && (err.kind === "rejected" || err.kind === "unavailable")
-              ? "Document refusé par le serveur (PDF ou image, 20 Mo maximum)."
-              : "L’import a échoué. Réessayez.",
+              ? "Document refused by the server (PDF or image, 20 MB maximum)."
+              : "The import failed. Try again.",
       );
     }
   }
@@ -91,24 +91,24 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Importer un document"
-        description="PDF ou image (20 Mo maximum). Le document est affiché tel quel, sans interprétation."
+        title="Import a document"
+        description="PDF or image (20 MB maximum). The document is shown as is, without interpretation."
       >
         {state === "done" ? (
           <div className="flex flex-col gap-4">
             <p role="status" className="flex items-center gap-3 rounded-md border border-nominal/30 bg-nominal/10 p-4 text-body-strong text-fg">
               <CircleCheck className="size-[18px] shrink-0 text-nominal" aria-hidden />
-              Document importé dans votre historique.
+              Document imported into your history.
             </p>
             <div className="flex justify-end">
               <Button variant="secondary" onClick={() => setOpen(false)}>
-                Fermer
+                Close
               </Button>
             </div>
           </div>
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-4">
-            <Field label="Fichier" htmlFor={id("file")}>
+            <Field label="File" htmlFor={id("file")}>
               <input
                 id={id("file")}
                 type="file"
@@ -122,7 +122,7 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
                 className="text-body-sm text-fg-2 file:mr-3 file:h-9 file:rounded-md file:border file:border-line file:bg-surface-2 file:px-3 file:text-fg"
               />
             </Field>
-            <Field label="Titre" htmlFor={id("title")}>
+            <Field label="Title" htmlFor={id("title")}>
               <input id={id("title")} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className={inputClasses} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
@@ -135,7 +135,7 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
                   ))}
                 </select>
               </Field>
-              <Field label="Date de l’examen" htmlFor={id("date")}>
+              <Field label="Exam date" htmlFor={id("date")}>
                 <input id={id("date")} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClasses} />
               </Field>
             </div>
@@ -146,10 +146,10 @@ export function ImportDocumentButton({ label = "Importer un document" }: { label
             )}
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setOpen(false)}>
-                Annuler
+                Cancel
               </Button>
               <Button type="submit" disabled={!file || state === "sending"}>
-                {state === "sending" ? "Import en cours…" : "Importer"}
+                {state === "sending" ? "Importing…" : "Import"}
               </Button>
             </div>
           </form>

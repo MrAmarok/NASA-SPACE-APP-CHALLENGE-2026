@@ -3,7 +3,7 @@ import { Bone, CardBones, HeaderBones, ListCardBones, PageBones } from "@/app/_u
 /** V2 · 08 while the medical records load: filters, records list, record detail. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement de l’historique médical">
+    <PageBones label="Loading medical history">
       <div className="flex flex-col gap-6">
         <HeaderBones actions={1} />
         <div aria-hidden className="flex animate-pulse flex-wrap items-center justify-between gap-4">

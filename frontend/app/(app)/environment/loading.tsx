@@ -3,7 +3,7 @@ import { Bone, CardBones, ChartCardBones, HeaderBones, ListCardBones, PageBones 
 /** V2 · 07 while the cabin readings load: air status, metric tiles, radiation + CO₂, modules. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement de l’environnement">
+    <PageBones label="Loading environment">
       <div className="flex flex-col gap-6">
         <HeaderBones actions={1} />
         <CardBones className="flex-row items-center">

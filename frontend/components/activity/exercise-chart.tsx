@@ -5,8 +5,8 @@ import { formatDayMonth } from "@/lib/format";
 import type { ExerciseDay } from "@/lib/types";
 
 /**
- * "Minutes d’exercice sur 14 jours": goal reached = green, not reached = neutral grey,
- * rest day = an absence marker (not a zero), today = dashed "en cours"; the goal is a dashed line.
+ * "Exercise minutes over 14 days": goal reached = green, not reached = neutral grey,
+ * rest day = an absence marker (not a zero), today = dashed "in progress"; the goal is a dashed line.
  */
 export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay[]; goalMin: number; provenance: string }) {
   const counted = days.filter((d) => !d.restDay && !d.inProgress && d.minutes != null);
@@ -17,16 +17,16 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
   const bars: CategoryBar[] = days.map((d) => {
     const date = formatDayMonth(d.date);
     if (d.restDay) {
-      return { key: d.date, value: null, variant: "absent", label: "repos", title: `${date} : jour de repos` };
+      return { key: d.date, value: null, variant: "absent", label: "rest", title: `${date}: rest day` };
     }
     if (d.inProgress) {
       return {
         key: d.date,
         value: d.minutes,
         variant: "current",
-        label: "Auj.",
+        label: "Today",
         labelTone: "current",
-        title: `Aujourd’hui, en cours : ${d.minutes ?? 0} min sur ${d.goal}`,
+        title: `Today, in progress: ${d.minutes ?? 0} of ${d.goal} min`,
       };
     }
     return {
@@ -34,15 +34,15 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
       value: d.minutes,
       tone: d.minutes != null && d.minutes >= d.goal ? "nominal" : "neutral",
       label: String(new Date(d.date).getUTCDate()),
-      title: d.minutes != null ? `${date} : ${d.minutes} min sur ${d.goal}` : `${date} : aucune donnée reçue`,
+      title: d.minutes != null ? `${date}: ${d.minutes} of ${d.goal} min` : `${date}: no data received`,
     };
   });
 
   return (
     <Card className="flex flex-col gap-5">
       <ChartHeader
-        title={`Minutes d’exercice sur ${days.length} jours`}
-        subtitle={`Objectif : ${goalMin} min par jour · atteint ${reached} jours sur ${counted.length}${restDays ? ` (${plural(restDays, "jour")} de repos)` : ""}`}
+        title={`Exercise minutes over ${days.length} days`}
+        subtitle={`Goal: ${goalMin} min per day · reached on ${reached} of ${counted.length} days${restDays ? ` (${plural(restDays, "rest day")})` : ""}`}
         provenance={provenance}
       />
       <CategoryBarChart
@@ -51,14 +51,14 @@ export function ExerciseChart({ days, goalMin, provenance }: { days: ExerciseDay
         height={160}
         reference={goalMin}
         gapClassName="gap-2 @3xl:gap-4"
-        label={`Minutes d’exercice par jour sur ${days.length} jours, objectif ${goalMin} min`}
+        label={`Exercise minutes per day over ${days.length} days, goal ${goalMin} min`}
       />
       <ChartLegend
         items={[
-          { swatch: "fill", color: "bg-nominal", label: "Objectif atteint" },
-          { swatch: "fill", color: "bg-line-strong", label: "Sous l’objectif" },
-          { swatch: "dashed", color: "border-accent bg-accent/8", label: "Aujourd’hui, en cours" },
-          { swatch: "line", label: `Objectif ${goalMin} min` },
+          { swatch: "fill", color: "bg-nominal", label: "Goal reached" },
+          { swatch: "fill", color: "bg-line-strong", label: "Below goal" },
+          { swatch: "dashed", color: "border-accent bg-accent/8", label: "Today, in progress" },
+          { swatch: "line", label: `Goal ${goalMin} min` },
         ]}
       />
     </Card>

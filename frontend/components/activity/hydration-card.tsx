@@ -18,7 +18,7 @@ const QUICK_ADD_ML = [250, 500] as const;
 type LocalAdd = { clientId: string | null; volumeMl: number; at: string; acked: boolean };
 
 /**
- * "Hydratation": declared total vs the personal goal, with big quick-add buttons.
+ * "Hydration": self-reported total vs the personal goal, with big quick-add buttons.
  * Additions update the total locally right away and are sent as POST /me/hydration through
  * the offline outbox; once the server total (props, after router.refresh) includes them they
  * are dropped from the local list.
@@ -61,7 +61,7 @@ export function HydrationCard({
     const at = new Date().toISOString();
     const local: LocalAdd = { clientId: null, volumeMl, at, acked: false };
     setAdds((list) => [...list, local]);
-    const result = await queueWrite("hydration", { volumeMl, drink: "Eau", at, requestId });
+    const result = await queueWrite("hydration", { volumeMl, drink: "Water", at, requestId });
     setLastWrite(result);
     setAdds((list) =>
       result.status === "rejected"
@@ -72,23 +72,23 @@ export function HydrationCard({
 
   return (
     <Card className={cn("flex flex-col gap-4", !reached && "border-caution/35")}>
-      <MetricLabel icon={<GlassWater aria-hidden />}>Hydratation</MetricLabel>
+      <MetricLabel icon={<GlassWater aria-hidden />}>Hydration</MetricLabel>
       <div aria-live="polite" className="flex flex-col gap-4">
         <MetricValue
           value={formatLiters(totalMl)}
-          unit={`sur ${formatLiters(goalMl)}`}
+          unit={`of ${formatLiters(goalMl)}`}
           className={reached ? undefined : "text-caution"}
         />
         <ProgressBar
           value={totalMl}
           max={goalMl}
           tone={reached ? "nominal" : "caution"}
-          label="Hydratation du jour"
+          label="Today’s hydration"
           className="h-2.5!"
         />
         <StatusLine
           tone={reached ? "nominal" : "caution"}
-          label={reached ? "Objectif du jour atteint" : `Il vous manque ${formatLiters(missingMl)} aujourd’hui`}
+          label={reached ? "Today’s goal reached" : `${formatLiters(missingMl)} to go today`}
         />
       </div>
       <div className="flex gap-2">
@@ -98,7 +98,7 @@ export function HydrationCard({
             variant="secondary"
             className="flex-1"
             onClick={() => void add(ml)}
-            aria-label={`Ajouter ${ml} mL d’eau`}
+            aria-label={`Add ${ml} mL of water`}
           >
             +{ml} mL
           </Button>
@@ -106,11 +106,11 @@ export function HydrationCard({
       </div>
       {lastWrite && lastWrite.status !== "sent" && (
         <p role="status" className={cn("text-caption", lastWrite.status === "rejected" ? "text-caution" : "text-fg-2")}>
-          {lastWrite.status === "rejected" ? "Saisie refusée par le serveur de mission." : writeStatusMessage(lastWrite)}
+          {lastWrite.status === "rejected" ? "Entry refused by the mission server." : writeStatusMessage(lastWrite)}
         </p>
       )}
       <ProvenanceTag variant="text">
-        {provenanceLine("manual", lastAt ? `dernière saisie ${formatTime(lastAt)}` : "aucune saisie aujourd’hui")}
+        {provenanceLine("manual", lastAt ? `last entry ${formatTime(lastAt)}` : "no entry today")}
       </ProvenanceTag>
     </Card>
   );

@@ -272,7 +272,7 @@ export class DataRequestService {
     return this.listForDay(userId, utcDayKey(now), new Set(["pending", "overdue"]), now);
   }
 
-  /** Number of open requests today per user (crew cards: "2 mesures à saisir"). */
+  /** Number of open requests today per user (crew cards: "2 readings to enter"). */
   public async openCounts(userIds: string[], now = new Date()): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
     for (const userId of userIds) {
@@ -310,7 +310,7 @@ export class DataRequestService {
     return json;
   }
 
-  /** "Passer cette demande". Skipping never creates a value. */
+  /** "Skip this request". Skipping never creates a value. */
   public async skip(
     userId: string,
     requestId: string,

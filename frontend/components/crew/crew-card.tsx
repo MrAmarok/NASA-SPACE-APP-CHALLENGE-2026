@@ -7,7 +7,7 @@ import type { CrewMemberSummary } from "@/lib/types";
 
 /**
  * Figma "CrewCard V2": round avatar, name, role, plain-language status line with
- * coloured dot, pending count and a full-width "C'est moi" action.
+ * colored dot, pending count and a full-width "That's me" action.
  * The whole card is clickable (the link's ::after covers it).
  */
 export function CrewCard({ member, highlighted = false }: { member: CrewMemberSummary; highlighted?: boolean }) {
@@ -35,13 +35,13 @@ export function CrewCard({ member, highlighted = false }: { member: CrewMemberSu
       </div>
 
       <ButtonLink
-        href={`/identification/${astronaut.id}`}
+        href={`/sign-in/${astronaut.id}`}
         variant={highlighted ? "primary" : "secondary"}
         trailingIcon={<ArrowRight aria-hidden />}
-        aria-label={`C’est moi : ${fullName}`}
+        aria-label={`That’s me: ${fullName}`}
         className="w-full after:absolute after:inset-0 after:rounded-lg"
       >
-        C’est moi
+        That’s me
       </ButtonLink>
     </article>
   );

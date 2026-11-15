@@ -24,7 +24,7 @@ import {
 } from "@/lib/api";
 import { clockNow, missionElapsed } from "@/lib/format";
 
-/** V2 · 03 — personal dashboard (reading mode; "Personnaliser" switches to V2 · 03b in place). */
+/** V2 · 03 — personal dashboard (reading mode; "Customize" switches to V2 · 03b in place). */
 export default async function DashboardPage({ searchParams }: { searchParams: PeriodSearchParams }) {
   const period = selectedPeriod((await searchParams).period, ["24h", "7d", "30d"] as const, "7d");
   const [
@@ -66,8 +66,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
 
   const attention = alerts.length + openRequests(requests).length;
   const { days } = missionElapsed(mission.startedAt);
-  const subtitle = `${formatDayLong(clockNow())} · Jour ${days} de mission · ${
-    attention ? `${plural(attention, "élément demande", "éléments demandent")} votre attention` : "rien ne demande votre attention"
+  const subtitle = `${formatDayLong(clockNow())} · Mission day ${days} · ${
+    attention ? `${plural(attention, "item needs", "items need")} your attention` : "nothing needs your attention"
   }`;
 
   const widgets = renderWidgets({
@@ -93,43 +93,43 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pe
   // Explicit absences when the mission server has nothing yet for a widget.
   if (heartRate7d.points.length === 0) {
     widgets["hr-trend-7d"] = (
-      <EmptyWidget id="hr-trend-7d" title="Tendance cardiaque">
-        Aucune mesure sur la période sélectionnée
+      <EmptyWidget id="hr-trend-7d" title="Heart rate trend">
+        No reading in the selected period
       </EmptyWidget>
     );
   }
   if (sleep.nights.length === 0) {
     widgets.sleep = (
-      <EmptyWidget id="sleep" title="Sommeil">
-        Aucune nuit reçue
+      <EmptyWidget id="sleep" title="Sleep">
+        No night received
       </EmptyWidget>
     );
   }
   if (forecast.points.length === 0) {
     widgets["forecast-sleep"] = (
-      <EmptyWidget id="forecast-sleep" title="Prévision du sommeil">
-        Pas encore assez de nuits pour une prévision
+      <EmptyWidget id="forecast-sleep" title="Sleep forecast">
+        Not enough nights yet for a forecast
       </EmptyWidget>
     );
   }
   if (!questionnaires.latestKnown) {
     widgets.mood = (
-      <EmptyWidget id="mood" title="Fatigue et humeur">
-        Aucun questionnaire rempli
+      <EmptyWidget id="mood" title="Fatigue & mood">
+        No questionnaire answered
       </EmptyWidget>
     );
   }
   if (!activity.days.some((d) => d.minutes != null)) {
     widgets.activity = (
-      <EmptyWidget id="activity" title="Exercice">
-        Aucune séance reçue
+      <EmptyWidget id="activity" title="Exercise">
+        No session received
       </EmptyWidget>
     );
   }
   if (!radiation.available) {
     widgets.radiation = (
       <EmptyWidget id="radiation" title="Radiation">
-        Aucune donnée du dosimètre personnel
+        No data from the personal dosimeter
       </EmptyWidget>
     );
   }

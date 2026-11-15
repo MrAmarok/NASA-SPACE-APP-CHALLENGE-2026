@@ -6,8 +6,8 @@ import { SOURCES } from "@/lib/hrp";
 import type { RadiationStatus } from "@/lib/types";
 
 const DOSIMETER_NOTICE: Record<Exclude<RadiationStatus["dosimeter"]["status"], "ok">, string> = {
-  weak_signal: "Votre dosimètre capte mal le signal",
-  offline: "Votre dosimètre ne transmet plus",
+  weak_signal: "Your dosimeter has a weak signal",
+  offline: "Your dosimeter has stopped transmitting",
 };
 
 /**
@@ -21,46 +21,46 @@ export function RadiationCard({ status, dosimeterSimulated }: { status: Radiatio
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-h2 text-fg">Radiation</h2>
         <ProvenanceTag variant="text">
-          {dosimeterSimulated ? "Simulée" : "Mesurée"} · dosimètre personnel
+          {dosimeterSimulated ? "Simulated" : "Measured"} · personal dosimeter
         </ProvenanceTag>
       </div>
 
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h3 className="text-caption-strong text-fg-2">Votre dose</h3>
+          <h3 className="text-caption-strong text-fg-2">Your dose</h3>
           <p className="flex items-baseline gap-1.5 whitespace-nowrap">
             <span className="text-value-xl text-fg">{formatNumber(status.cumulativeDoseMGy)}</span>
             <span className="text-body text-fg-3">mGy</span>
           </p>
-          <p className="text-caption text-fg-3">Cumulée depuis le début de la mission (J{status.missionDay})</p>
-          <p className="text-body-sm text-fg-2">En ce moment : {formatNumber(status.doseRateUGyH)} µGy/h</p>
+          <p className="text-caption text-fg-3">Total since the start of the mission (day {status.missionDay})</p>
+          <p className="text-body-sm text-fg-2">Right now: {formatNumber(status.doseRateUGyH)} µGy/h</p>
         </div>
 
         <div aria-hidden className="w-px shrink-0 self-stretch bg-line-subtle max-sm:h-px max-sm:w-full" />
 
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h3 className="text-caption-strong text-fg-2">Radiation ambiante</h3>
+          <h3 className="text-caption-strong text-fg-2">Ambient radiation</h3>
           <p className="flex items-baseline gap-1.5 whitespace-nowrap">
             <span className="text-value-lg text-fg-2">{formatNumber(status.ambientRateUGyH)}</span>
             <span className="text-body text-fg-3">µGy/h</span>
           </p>
           <p className="text-caption text-fg-3">
-            Mesurée par le capteur de l’habitat. Ce n’est pas votre dose : les deux valeurs ne s’additionnent pas.
+            Measured by the habitat sensor. This is not your dose: the two values are never added together.
           </p>
         </div>
       </div>
 
       <p className="border-t border-line-subtle pt-4 text-caption text-fg-3">
-        À bord de l’ISS, les neutrons représentent environ 30 % de la radiation ; des spectromètres dédiés comme le CANS de
-        l’Agence spatiale canadienne les mesurent en continu.{" "}
+        On board the ISS, neutrons make up about 30% of the radiation; dedicated spectrometers such as the Canadian Space
+        Agency’s CANS measure them continuously.{" "}
         <a
           href={SOURCES["csa-radiation"].url}
           target="_blank"
           rel="noreferrer"
           className="whitespace-nowrap underline decoration-line-strong underline-offset-2 transition-colors hover:text-fg-2"
         >
-          Source ASC
-          <span className="sr-only"> (nouvel onglet)</span>
+          CSA source
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </p>
 
@@ -70,7 +70,7 @@ export function RadiationCard({ status, dosimeterSimulated }: { status: Radiatio
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-body-strong text-fg">{DOSIMETER_NOTICE[dosimeter.status]}</p>
             <p className="text-body-sm text-fg-2">
-              Dernière donnée reçue à {formatTime(dosimeter.lastPacketAt)}. Vérifiez qu’il est bien porté et à sa place.
+              Last data received at {formatTime(dosimeter.lastPacketAt)}. Check that it is worn and in place.
             </p>
           </div>
         </div>

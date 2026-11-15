@@ -16,7 +16,7 @@ const statusText: Record<Tone, string> = {
 
 export type StatusInfo = { tone: Tone; label: ReactNode };
 
-/** Coloured dot + plain-language sentence ("Dans votre plage habituelle", "Aucune valeur reçue"). */
+/** Coloured dot + plain-language sentence ("Within your usual range", "No value received"). */
 export function StatusLine({ tone, label, className }: StatusInfo & { className?: string }) {
   return (
     <StatusDot tone={tone} className={className} labelClassName={cn("text-caption-strong", statusText[tone])}>

@@ -98,7 +98,7 @@ describe.skipIf(!hasDatabase)("data request materialization (database)", async (
       measuredAt: "2026-11-14T15:02:00Z",
       receivedAt: "2026-11-14T15:02:10Z",
       origin: "manual" as const,
-      source: { kind: "manual" as const, label: "Saisie manuelle" },
+      source: { kind: "manual" as const, label: "Manual entry" },
       requestId: bp.id,
     };
     expect(

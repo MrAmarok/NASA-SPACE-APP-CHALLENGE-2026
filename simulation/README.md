@@ -46,7 +46,7 @@ Latest seeded values per crew member:
 | AX-05 Sofia Lindqvist | 79 | 97 | 15 |
 | AX-06 Rahul Desai | 68 | 99 | 12 |
 
-- Amara (AX-03) stays around 91 % SpO₂, so the "SpO₂ à revérifier" alert story
+- Amara (AX-03) stays around 91 % SpO₂, so the "SpO₂ to recheck" alert story
   holds.
 - AX-01's dosimeter keeps the scenario's weak signal. `DP-01` sends rare
   packets (every 5 min) tagged `properties.signal: "weak"`.
@@ -147,7 +147,7 @@ DEVICE_KIND=env_sensor MODULE=airlock bun run device     # ENV-SAS-1
   "metric": "spo2", "value": 91, "unit": "%", "sequence": 12,
   "timestamp": "2026-11-14T14:12:00.000Z",
   "properties": {
-    "deviceId": "oxi-03", "kind": "oximeter", "sourceLabel": "Oxymètre (simulé)",
+    "deviceId": "oxi-03", "kind": "oximeter", "sourceLabel": "Oximeter (simulated)",
     "origin": "simulated_device", "simulated": true, "quality": "valid",
     "astronautId": "AX-03", "observationType": "health"
   }

@@ -38,7 +38,7 @@ export function EmptyCard({
 /** Dashboard widget without data: same frame as the catalog widget, explicit absence. */
 export function EmptyWidget({ id, title, children }: { id: WidgetId; title: string; children: ReactNode }) {
   return (
-    <WidgetCard icon={WIDGET_META[id].icon} title={title} tag="aucune source">
+    <WidgetCard icon={WIDGET_META[id].icon} title={title} tag="no source">
       <WidgetValue value={null} />
       <WidgetContext dot="missing" muted keepWhenEditing>
         {children}

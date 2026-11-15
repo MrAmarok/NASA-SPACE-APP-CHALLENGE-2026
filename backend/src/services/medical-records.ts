@@ -309,7 +309,7 @@ export class MedicalRecordService {
                 ? `PDF${attachment.pages ? ` ${attachment.pages} p.` : ""}`
                 : `${attachment.count} image${attachment.count > 1 ? "s" : ""}`,
             ),
-            ...(results.length ? [`${results.length} paramètres`] : []),
+            ...(results.length ? [`${results.length} parameter${results.length > 1 ? "s" : ""}`] : []),
           ].join(" · "),
         reference: input.reference?.trim() || null,
         attachments: summarizeDocuments(documents),

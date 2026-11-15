@@ -3,7 +3,7 @@ import { Bone, CardBones, PageBones } from "@/app/_ui/skeletons";
 /** V2 · 10 while the questionnaire loads: breadcrumb, title, questions card. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement du questionnaire">
+    <PageBones label="Loading questionnaire">
       <div aria-hidden className="flex animate-pulse flex-col gap-2">
         <Bone className="h-4 w-56" />
         <Bone className="h-8 w-72" />

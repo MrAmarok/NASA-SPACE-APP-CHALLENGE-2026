@@ -1,45 +1,43 @@
 import { originToLabel } from "@/components/ui/status";
-import { clockNow, formatTime } from "@/lib/format";
+import { clockNow, formatDayMonth, formatTime } from "@/lib/format";
 import type { DataOrigin } from "@/lib/types";
 
-const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
-/** "Samedi 14 novembre" (UTC) — header date of the dashboard. */
+/** "Saturday, November 14" (UTC) — header date of the dashboard. */
 export function formatDayLong(iso: string): string {
   const d = new Date(iso);
-  const day = DAYS[d.getUTCDay()];
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return `${DAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-/** "aujourd'hui à 09:58" / "hier à 21:10" / "le 12/11 à 21:10". */
+/** "today at 09:58" / "yesterday at 21:10" / "on Nov 12 at 21:10". */
 export function formatWhen(iso: string, now: string = clockNow()): string {
   const d = new Date(iso);
   const n = new Date(now);
   const dayMs = 86_400_000;
   const startOfToday = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
   const t = d.getTime();
-  if (t >= startOfToday) return `aujourd’hui à ${formatTime(iso)}`;
-  if (t >= startOfToday - dayMs) return `hier à ${formatTime(iso)}`;
-  const pad = (v: number) => String(v).padStart(2, "0");
-  return `le ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} à ${formatTime(iso)}`;
+  if (t >= startOfToday) return `today at ${formatTime(iso)}`;
+  if (t >= startOfToday - dayMs) return `yesterday at ${formatTime(iso)}`;
+  return `on ${formatDayMonth(iso)} at ${formatTime(iso)}`;
 }
 
-/** "1 alerte", "3 mesures" */
-export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+/** "1 alert", "3 readings" */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Widget provenance tag in lower case: "simulée", "déclarée"… */
+/** Widget provenance tag in lower case: "simulated", "self-reported"… */
 export const provenance = (origin: DataOrigin) => originToLabel(origin).toLowerCase();

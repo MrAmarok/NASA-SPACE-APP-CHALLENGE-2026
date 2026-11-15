@@ -8,18 +8,18 @@ import type { ExerciseSession } from "@/lib/types";
 import { ExertionEntry } from "./exertion-entry";
 
 /**
- * "Dernières séances": an effort that was not declared stays an absence ("non renseigné"), never a 0;
- * « Renseigner » declares it (POST /me/exercise/sessions/:id/exertion via the outbox).
+ * "Recent sessions": an exertion that was not reported stays an absence ("not rated"), never a 0;
+ * "Rate" reports it (POST /me/exercise/sessions/:id/exertion via the outbox).
  */
 export function SessionList({ sessions, limit = 3 }: { sessions: ExerciseSession[]; limit?: number }) {
   return (
     <Card className="flex flex-col">
       <ListCardHeader
-        title="Dernières séances"
+        title="Recent sessions"
         action={
           // TODO: no sessions history screen yet (GET /me/exercise/sessions with pagination).
           <Button variant="ghost" size="sm" trailingIcon={<ArrowRight aria-hidden />}>
-            Voir toutes les séances
+            View all sessions
           </Button>
         }
       />
@@ -27,14 +27,14 @@ export function SessionList({ sessions, limit = 3 }: { sessions: ExerciseSession
         {sessions.slice(0, limit).map((s) => (
           <ListRow
             key={s.id}
-            time={listTime(s.startedAt, "Auj.")}
-            item={s.perceivedExertion != null ? `${s.type} · effort ${s.perceivedExertion}/10` : s.type}
+            time={listTime(s.startedAt, "Today")}
+            item={s.perceivedExertion != null ? `${s.type} · exertion ${s.perceivedExertion}/10` : s.type}
             value={`${s.durationMin} min`}
             status={
               s.perceivedExertion != null ? (
-                <StatusLine tone="nominal" label="Terminée" />
+                <StatusLine tone="nominal" label="Completed" />
               ) : (
-                <StatusLine tone="missing" label="Effort non renseigné" />
+                <StatusLine tone="missing" label="Exertion not rated" />
               )
             }
             action={

@@ -89,7 +89,7 @@ export const requestRoutes = new Elysia({ prefix: "/me/requests" })
         tags: ["ASTRA"],
         summary: "Skip a data request",
         description:
-          "« Passer cette demande ». Marks a pending or overdue request `skipped` (409 if it is already completed). No value is recorded.",
+          "\"Skip this request\". Marks a pending or overdue request `skipped` (409 if it is already completed). No value is recorded.",
         security: [{ bearerAuth: [] }],
       },
     },

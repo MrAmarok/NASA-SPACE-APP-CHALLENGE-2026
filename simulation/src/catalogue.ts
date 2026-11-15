@@ -51,10 +51,10 @@ export const INTERVAL_ENV: Record<IntervalKey, string> = {
 };
 
 const WEARABLE_LABELS: Record<Exclude<DeviceKind, "env_sensor">, string> = {
-  watch: "Montre (simulée)",
-  vest: "Gilet (simulé)",
-  oximeter: "Oxymètre (simulé)",
-  dosimeter: "Dosimètre (simulé)",
+  watch: "Watch (simulated)",
+  vest: "Vest (simulated)",
+  oximeter: "Oximeter (simulated)",
+  dosimeter: "Dosimeter (simulated)",
 };
 
 const heartRate = (baseline: number): Channel => ({ metric: "heart_rate", unit: "bpm", baseline, drift: 2, noise: 1, digits: 0, min: 30, max: 220 });
@@ -73,12 +73,12 @@ export type ModuleName = (typeof MODULES)[number];
 export const HABITAT_SENSORS: Record<ModuleName, { id: string; label: string; channels: Channel[] }> = {
   laboratory: {
     id: "ENV-LAB-1",
-    label: "Capteur Laboratoire (simulé)",
+    label: "Laboratory sensor (simulated)",
     channels: [co2(2.9, 0.2), temperature(22.4, 0.3), humidity(44)],
   },
   habitat: {
     id: "ENV-HAB-1",
-    label: "Capteur Habitat (simulé)",
+    label: "Habitat sensor (simulated)",
     channels: [
       co2(2.9, 0.3),
       { metric: "o2_partial_pressure", unit: "kPa", baseline: 21.3, drift: 0.08, noise: 0.04, digits: 1, min: 0 },
@@ -90,12 +90,12 @@ export const HABITAT_SENSORS: Record<ModuleName, { id: string; label: string; ch
   },
   node_2: {
     id: "ENV-N2-1",
-    label: "Capteur Nœud 2 (simulé)",
+    label: "Node 2 sensor (simulated)",
     channels: [co2(3.0, 0.2), temperature(21.8, 0.2), humidity(47)],
   },
   airlock: {
     id: "ENV-SAS-1",
-    label: "Capteur Sas (simulé)",
+    label: "Airlock sensor (simulated)",
     channels: [co2(3.1, 0.2), temperature(19.6, 0.4), humidity(49)],
   },
 };

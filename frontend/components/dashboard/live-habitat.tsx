@@ -8,7 +8,7 @@ import { provenance } from "./format";
 import { WidgetCard, WidgetContext } from "./widget-card";
 import { WIDGET_META } from "./widget-meta";
 
-/** "Habitacle" widget: request-time readings, replaced by newer ones from the live store. */
+/** "Cabin" widget: request-time readings, replaced by newer ones from the live store. */
 export function LiveHabitatWidget({
   readings: initial,
   dosimeter,
@@ -26,17 +26,17 @@ export function LiveHabitatWidget({
   const fmt = (v: number | null | undefined, digits = 1) => (v == null ? "—" : formatNumber(v, digits));
   const weak = dosimeter !== "ok";
   return (
-    <WidgetCard icon={WIDGET_META.habitat.icon} title="Habitacle" tag={co2 ? provenance(co2.origin) : "aucune source"}>
+    <WidgetCard icon={WIDGET_META.habitat.icon} title="Cabin" tag={co2 ? provenance(co2.origin) : "no source"}>
       <div className="flex items-center gap-2">
         <span aria-hidden className={cn("size-2 shrink-0 rounded-full", ok ? "bg-nominal" : "bg-caution")} />
-        <span className="truncate text-h1 text-fg">{ok ? "Tout va bien" : "Données incomplètes"}</span>
+        <span className="truncate text-h1 text-fg">{ok ? "All good" : "Incomplete data"}</span>
       </div>
       <WidgetContext muted>
         CO₂ {fmt(co2?.value)} mmHg · {fmt(temp?.value)} °C · {fmt(hum?.value, 0)} %
       </WidgetContext>
       {weak && (
         <WidgetContext dot="caution" tone="caution">
-          Dosimètre personnel : {dosimeter === "offline" ? "hors ligne" : "signal faible"}
+          Personal dosimeter: {dosimeter === "offline" ? "offline" : "weak signal"}
         </WidgetContext>
       )}
     </WidgetCard>

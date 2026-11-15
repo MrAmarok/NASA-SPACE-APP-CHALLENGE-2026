@@ -1,0 +1,1 @@
+ALTER TABLE "exercise_session" ALTER COLUMN "source" SET DEFAULT 'Watch (simulated)';

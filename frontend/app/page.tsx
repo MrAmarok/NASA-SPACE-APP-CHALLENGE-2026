@@ -11,13 +11,13 @@ import { clockNow } from "@/lib/format";
 
 const INTRO = (
   <div className="flex min-w-0 flex-col gap-2">
-    <h1 className="text-display text-fg">Qui êtes-vous ?</h1>
-    <p className="text-body text-fg-2">Choisissez votre profil pour ouvrir votre tableau de bord.</p>
+    <h1 className="text-display text-fg">Who are you?</h1>
+    <p className="text-body text-fg-2">Choose your profile to open your dashboard.</p>
   </div>
 );
 
 /**
- * V2 · 01 — Sélection équipage (public). The crew list is fetched on the server: no token
+ * V2 · 01 — Crew selection (public). The crew list is fetched on the server: no token
  * reaches the browser. The static intro is part of the prerendered shell; mission data streams.
  */
 export default function CrewSelectionPage() {
@@ -50,10 +50,10 @@ async function CrewSection() {
         {INTRO}
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line bg-surface px-6 py-12 text-center">
           <Users className="size-6 text-fg-3" aria-hidden />
-          <p className="text-body-strong text-fg">Aucun profil d’équipage pour la mission {mission.name}</p>
+          <p className="text-body-strong text-fg">No crew profile for mission {mission.name}</p>
           <p className="max-w-md text-body-sm text-fg-2">
-            Le serveur de mission répond, mais aucun astronaute n’y est encore rattaché. Les profils apparaîtront ici dès
-            leur enregistrement.
+            The mission server is responding, but no astronaut is assigned to it yet. Profiles will appear here as soon
+            as they are registered.
           </p>
         </div>
       </div>
@@ -95,7 +95,7 @@ async function StationSection() {
 
 function CrewSkeleton() {
   return (
-    <div role="status" aria-label="Chargement de l’équipage">
+    <div role="status" aria-label="Loading crew">
       <div className="flex items-end justify-between gap-6 px-10 pb-8 pt-10">
         {INTRO}
         <div aria-hidden className="flex shrink-0 animate-pulse items-center gap-4">
@@ -126,7 +126,7 @@ function CrewSkeleton() {
 
 function StationSkeleton() {
   return (
-    <div role="status" aria-label="Chargement des alertes" className="flex flex-col gap-4">
+    <div role="status" aria-label="Loading alerts" className="flex flex-col gap-4">
       <CardBones>
         <Bone className="h-5 w-44" />
         <Bone className="h-4 w-full max-w-xl" />

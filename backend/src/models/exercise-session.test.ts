@@ -21,7 +21,7 @@ const session = (
     perceivedExertion: null,
     exertionAt: null,
     origin: "simulated_device",
-    source: "Montre (simulée)",
+    source: "Watch (simulated)",
     createdAt: new Date(startedAt),
   } satisfies typeof exerciseSession.$inferSelect);
 
@@ -68,7 +68,7 @@ describe("summarizeExercise", () => {
   test("reports the next planned session", () => {
     expect(summary.nextSession).toEqual({
       type: "ared",
-      label: "Résistance ARED",
+      label: "ARED resistance",
       at: "2026-11-14T16:00:00.000Z",
       durationMin: 45,
     });

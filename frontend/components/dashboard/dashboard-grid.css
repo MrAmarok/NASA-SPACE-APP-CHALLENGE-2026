@@ -1,6 +1,6 @@
 /*
  * gridstack overrides for the personal dashboard, scoped to `.astra-grid`
- * (Figma "Spécification gridstack" + V2 · 03b). Colours come from the app tokens.
+ * (Figma "gridstack spec" + V2 · 03b). Colors come from the app tokens.
  */
 
 /* Same CSS variables gridstack writes at init, so the server-rendered layout is already
@@ -49,7 +49,7 @@
     center / 12px 12px no-repeat;
 }
 
-/* Drop placeholder: dashed accent outline, "Déposer ici" + live target coordinates. */
+/* Drop placeholder: dashed accent outline, "Drop here" + live target coordinates. */
 .astra-grid > .grid-stack-placeholder > .placeholder-content {
   display: flex;
   align-items: center;

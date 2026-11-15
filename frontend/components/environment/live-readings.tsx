@@ -8,7 +8,7 @@ import { MetricTile } from "./metric-tile";
 import { ModulesCard } from "./modules-card";
 
 /*
- * Live leaves of the Environnement screen: the server renders the request-time readings and
+ * Live leaves of the Environment screen: the server renders the request-time readings and
  * modules, the socket's `environment.reading` events (lib/live-store.ts) update them in place.
  * The signed-in sidebar opens the socket. Same markup as the static components.
  */

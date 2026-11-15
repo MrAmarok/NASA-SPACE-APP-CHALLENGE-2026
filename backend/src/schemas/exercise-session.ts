@@ -22,7 +22,7 @@ export const exerciseSession = pgTable(
     perceivedExertion: integer("perceived_exertion"),
     exertionAt: timestamp("exertion_at", { withTimezone: true, mode: "date" }),
     origin: text("origin").notNull().default("simulated_device"),
-    source: text("source").notNull().default("Montre (simulée)"),
+    source: text("source").notNull().default("Watch (simulated)"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
       .notNull()
       .$defaultFn(() => new Date()),

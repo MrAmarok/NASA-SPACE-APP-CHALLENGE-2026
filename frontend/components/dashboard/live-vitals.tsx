@@ -20,19 +20,19 @@ const NO_MEASUREMENTS: Measurement[] = [];
 /** Window of the store's recent measurements scanned for the sparkline. */
 const RECENT_SCAN = 50;
 
-/** "Dans votre zone habituelle" / above / below — or an explicit absence. */
+/** "Within your usual range" / above / below — or an explicit absence. */
 function ReferenceContext({ value, within, now }: { value: LatestValue | undefined; within: string; now: string }) {
   if (!value || value.value == null || value.quality === "missing") {
     return (
       <WidgetContext dot="missing" muted>
-        Aucune mesure récente
+        No recent reading
       </WidgetContext>
     );
   }
   if (value.quality === "suspect") {
     return (
       <WidgetContext dot="caution" tone="caution">
-        Mesure à confirmer
+        Reading to confirm
       </WidgetContext>
     );
   }
@@ -40,13 +40,13 @@ function ReferenceContext({ value, within, now }: { value: LatestValue | undefin
   if (value.position === "above" || value.position === "below") {
     return (
       <WidgetContext dot="caution" tone="caution">
-        {value.position === "above" ? "Au-dessus" : "En dessous"} de votre zone habituelle
+        {value.position === "above" ? "Above" : "Below"} your usual range
       </WidgetContext>
     );
   }
   return (
     <WidgetContext dot="neutral" muted>
-      Mesurée {relativeTime(value.measuredAt, now)}
+      Measured {relativeTime(value.measuredAt, now)}
     </WidgetContext>
   );
 }
@@ -104,10 +104,10 @@ export function LiveVitalWidget({
   const values = useLiveHistory(metric, history, initial);
   const now = useNow(serverNow);
   return (
-    <WidgetCard icon={WIDGET_META[id].icon} title={title} tag={value ? provenance(value.origin) : "aucune source"}>
+    <WidgetCard icon={WIDGET_META[id].icon} title={title} tag={value ? provenance(value.origin) : "no source"}>
       <div className="flex items-center justify-between gap-3">
         <WidgetValue value={value?.value ?? null} unit={unit} />
-        <MiniTrend values={values} label={`${title}, dernières mesures`} />
+        <MiniTrend values={values} label={`${title}, latest readings`} />
       </div>
       <ReferenceContext value={value} within={within} now={now} />
       {stats}
@@ -121,18 +121,18 @@ export function LiveBloodPressureWidget({ initial, serverNow }: { initial: Lates
   const c = value?.components;
   const reading = value?.value != null && c ? `${c.systolic}/${c.diastolic}` : null;
   return (
-    <WidgetCard icon={WIDGET_META["blood-pressure"].icon} title="Tension artérielle" tag={value ? provenance(value.origin) : "aucune source"}>
-      {/* A new measure is due: the last reading is shown dimmed, as in the design. */}
+    <WidgetCard icon={WIDGET_META["blood-pressure"].icon} title="Blood pressure" tag={value ? provenance(value.origin) : "no source"}>
+      {/* A new reading is due: the last reading is shown dimmed, as in the design. */}
       <WidgetValue value={reading} unit="mmHg" tone={value?.nextExpectedAt ? "dim" : undefined} />
       {value?.nextExpectedAt ? (
         <WidgetContext icon={WIDGET_META["pending-requests"].icon} tone="caution">
-          Nouvelle mesure à {formatTime(value.nextExpectedAt)}
+          New reading at {formatTime(value.nextExpectedAt)}
         </WidgetContext>
       ) : value ? (
-        <WidgetContext muted>Mesurée {formatWhen(value.measuredAt, now)}</WidgetContext>
+        <WidgetContext muted>Measured {formatWhen(value.measuredAt, now)}</WidgetContext>
       ) : (
         <WidgetContext dot="missing" muted>
-          Aucune mesure récente
+          No recent reading
         </WidgetContext>
       )}
     </WidgetCard>

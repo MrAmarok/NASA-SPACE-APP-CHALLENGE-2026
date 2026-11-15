@@ -20,10 +20,10 @@ describe("ReminderRule validation and wording", () => {
 
   test("builds the plain-language sentence and default label", () => {
     const hydration = new ReminderRule({ userId: "u", metric: "hydration", cadence: "every_n_hours", everyHours: 3, window: { from: "08:00", to: "20:00" } });
-    expect(hydration.sentence()).toBe("Toutes les 3 h, de 08:00 à 20:00");
-    expect(hydration.label).toBe("Hydratation");
-    expect(new ReminderRule({ userId: "u", metric: "body_mass", cadence: "weekly", weekday: 1, time: "07:00" }).sentence()).toBe("Chaque lundi à 07:00");
-    expect(new ReminderRule({ userId: "u", metric: "blood_pressure", cadence: "daily", time: "15:00", isMedicalProtocol: true }).reason()).toBe("Mesure quotidienne à 15:00.");
+    expect(hydration.sentence()).toBe("Every 3 h, from 08:00 to 20:00");
+    expect(hydration.label).toBe("Hydration");
+    expect(new ReminderRule({ userId: "u", metric: "body_mass", cadence: "weekly", weekday: 1, time: "07:00" }).sentence()).toBe("Every Monday at 07:00");
+    expect(new ReminderRule({ userId: "u", metric: "blood_pressure", cadence: "daily", time: "15:00", isMedicalProtocol: true }).reason()).toBe("Daily reading at 15:00.");
   });
 
   test("drops the fields that do not belong to the cadence", () => {

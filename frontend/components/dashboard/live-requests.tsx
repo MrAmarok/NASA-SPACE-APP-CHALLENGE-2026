@@ -7,15 +7,15 @@ import { openRequests, progressLabel, requestLabel, requestTiming } from "./requ
 import { WidgetCard, WidgetContext } from "./widget-card";
 import { WIDGET_META } from "./widget-meta";
 
-/** "Mesures à saisir" widget: today's requests, updated by the live store. */
+/** "Readings to enter" widget: today's requests, updated by the live store. */
 export function LivePendingRequestsWidget({ requests: initial, serverNow }: { requests: DataRequest[]; serverNow: string }) {
   const requests = useLiveRequests(initial);
   const now = useNow(serverNow);
   const open = openRequests(requests);
   return (
-    <WidgetCard icon={WIDGET_META["pending-requests"].icon} title="Mesures à saisir" tag="selon vos rappels">
+    <WidgetCard icon={WIDGET_META["pending-requests"].icon} title="Readings to enter" tag="from your reminders">
       {open.length === 0 ? (
-        <WidgetContext dot="nominal">Rien à saisir pour le moment</WidgetContext>
+        <WidgetContext dot="nominal">Nothing to enter for now</WidgetContext>
       ) : (
         <ul className="flex min-h-0 flex-col gap-1">
           {open.map((r) => {

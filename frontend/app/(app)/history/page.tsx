@@ -1,7 +1,10 @@
 import { PageContainer, PageHeader } from "@/components/layout/page-header";
+import type { Metadata } from "next";
 import { ImportDocumentButton } from "@/components/medical/import-document";
 import { MedicalHistory } from "@/components/medical/medical-history";
 import { getMedicalRecords, getSyncStatus } from "@/lib/api";
+
+export const metadata: Metadata = { title: "Medical history — OrVitals" };
 
 export default async function MedicalHistoryPage() {
   const [records, sync] = await Promise.all([getMedicalRecords(), getSyncStatus()]);
@@ -11,8 +14,8 @@ export default async function MedicalHistoryPage() {
     <PageContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Historique médical"
-          subtitle="Vos examens ponctuels. Ce ne sont pas des mesures en continu."
+          title="Medical history"
+          subtitle="Your one-off exams. These are not continuous readings."
           actions={
             <ImportDocumentButton />
           }

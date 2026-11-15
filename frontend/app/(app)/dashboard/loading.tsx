@@ -1,9 +1,9 @@
 import { Bone, CardBones, HeaderBones, MetricCardBones, PageBones } from "@/app/_ui/skeletons";
 
-/** V2 · 03 while the personal data loads: header, "À faire aujourd'hui", widget grid. */
+/** V2 · 03 while the personal data loads: header, "To do today", widget grid. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement du tableau de bord">
+    <PageBones label="Loading dashboard">
       <HeaderBones actions={2} />
       <CardBones>
         <Bone className="h-5 w-48" />

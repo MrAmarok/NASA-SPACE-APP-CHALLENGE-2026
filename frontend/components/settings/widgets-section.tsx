@@ -33,17 +33,17 @@ export function WidgetsSection({
   return (
     <SettingsSection
       id={id}
-      title="Widgets du tableau de bord"
-      description="Choisissez ce que vous voulez voir et la taille de départ de chaque widget."
+      title="Dashboard widgets"
+      description="Choose what you want to see and the starting size of each widget."
     >
       <div className="flex items-center gap-3 rounded-md bg-surface-2 p-4">
         <LayoutGrid className="size-[18px] shrink-0 text-accent" aria-hidden />
         <p className="min-w-0 flex-1 text-body-sm text-fg-2">
-          La position et la taille se règlent directement sur le tableau de bord : cliquez sur « Personnaliser », puis
-          glissez et redimensionnez les widgets.
+          Position and size are set on the dashboard itself: click “Customize”, then drag and resize the
+          widgets.
         </p>
         <ButtonLink href="/dashboard" variant="ghost" size="sm" trailingIcon={<ArrowRight aria-hidden />}>
-          Ouvrir
+          Open
         </ButtonLink>
       </div>
 
@@ -55,16 +55,16 @@ export function WidgetsSection({
             <SettingsRow key={item.id}>
               <Icon className={cn("size-[18px] shrink-0", pref.visible ? "text-fg-2" : "text-fg-3")} aria-hidden />
               <span className={cn("min-w-0 flex-1 text-body", pref.visible ? "text-fg" : "text-fg-3")}>{item.label}</span>
-              {!pref.visible && <span className="text-caption text-fg-3">Masqué</span>}
+              {!pref.visible && <span className="text-caption text-fg-3">Hidden</span>}
               <SizeSelector
-                label={`Taille de départ : ${item.label}`}
+                label={`Starting size: ${item.label}`}
                 value={pref.size}
                 presets={sizePresets(item)}
                 disabled={!pref.visible}
                 onChange={(size) => onChange(item.id, { ...pref, size })}
               />
               <SquareSwitch
-                label={`Afficher « ${item.label} »`}
+                label={`Show ${item.label}`}
                 checked={pref.visible}
                 onChange={(visible) => onChange(item.id, { ...pref, visible })}
               />
@@ -83,7 +83,7 @@ export function WidgetsSection({
             trailingIcon={expanded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
             onClick={() => setExpanded((v) => !v)}
           >
-            {expanded ? "Afficher moins de widgets" : `Afficher les ${more} autres widgets`}
+            {expanded ? "Show fewer widgets" : `Show ${more} more widgets`}
           </Button>
         </div>
       )}

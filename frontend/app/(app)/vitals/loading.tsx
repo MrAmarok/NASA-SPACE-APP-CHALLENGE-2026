@@ -3,7 +3,7 @@ import { CardBones, ChartCardBones, HeaderBones, ListCardBones, MetricCardBones,
 /** V2 · 04 while the vitals load: 4 metric cards, 7-day chart, latest measurements. */
 export default function Loading() {
   return (
-    <PageBones label="Chargement des vitals" className="@container">
+    <PageBones label="Loading vitals" className="@container">
       <HeaderBones actions={2} />
       <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
