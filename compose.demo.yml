@@ -2,7 +2,7 @@
 #
 #   docker compose -f compose.demo.yml up -d --build --wait   (or: bun run demo:up)
 #
-#   App               http://localhost:8080  (crew AX-01…AX-06, PIN 123456)
+#   App               http://localhost:8080  (crew AX-01…AX-05, PIN 123456)
 #   API docs          http://localhost:8080/docs
 #   Fleet monitor     http://localhost:8081
 #
@@ -194,7 +194,7 @@ services:
       backend:
         condition: service_healthy
 
-  # Wearables of AX-01…AX-06 and the habitat sensors, in one process (simulation/README.md).
+  # Wearables of AX-01…AX-05 and the habitat sensors, in one process (simulation/README.md).
   station-devices:
     <<: *simulation-image
     restart: unless-stopped
@@ -202,7 +202,7 @@ services:
     environment:
       MQTT_URL: mqtt://mqtt:1883
       MISSION_ID: artemis-5
-      CREW: AX-01,AX-02,AX-03,AX-04,AX-05,AX-06
+      CREW: AX-01,AX-02,AX-03,AX-04,AX-05
       ENABLE_AIRLOCK: ${DEMO_ENABLE_AIRLOCK:-false}
       WATCH_INTERVAL_MS: ${DEMO_WATCH_INTERVAL_MS:-}
       VEST_INTERVAL_MS: ${DEMO_VEST_INTERVAL_MS:-}

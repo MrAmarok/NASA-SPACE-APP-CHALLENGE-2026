@@ -14,7 +14,7 @@ a few seconds.
 
 | URL | What |
 | --- | --- |
-| [localhost:8080](http://localhost:8080) | OrVitals. Pick a crew member (AX-01…AX-06) and sign in with PIN `123456` |
+| [localhost:8080](http://localhost:8080) | OrVitals. Pick a crew member (AX-01…AX-05) and sign in with PIN `123456` |
 | [localhost:8080/docs](http://localhost:8080/docs) | Mission server API docs |
 | [localhost:8081](http://localhost:8081) | Simulation monitor: devices, readings, MQTT traffic |
 
@@ -38,7 +38,7 @@ station-devices ──MQTT──► mosquitto ──► mqtt-bridge ──HTTP�
 | `backend` | Mission server, `NODE_ENV=production`. Not published on the host; the gateway reaches it. |
 | `frontend` | `next build` output served by `next start`. It talks to the backend over the internal network, and the browser reaches the backend's live socket through the gateway (`/events`). |
 | `gateway` | Single entry point: the app, plus `/events` (WebSocket) and `/docs` from the backend on the same origin. |
-| `station-devices` | Wearables of the 6 crew members (watch, vest, oximeter, dosimeter) and the habitat sensors, about one reading per device per minute. |
+| `station-devices` | Wearables of the 5 crew members (watch, vest, oximeter, dosimeter) and the habitat sensors, about one reading per device per minute. |
 | `mqtt-bridge` | MQTT → `POST /telemetry` and `/health-observations` with the ingestion key. |
 | `monitor` | Live view of the MQTT fleet. |
 | `timescaledb`, `redis`, `nats`, `object-storage`, `mqtt` | Infrastructure, internal only. |
@@ -93,7 +93,7 @@ all with their demo defaults. None is required.
 | `DEMO_PORT` | `8080` | Host port of the app |
 | `DEMO_MONITOR_PORT` | `8081` | Host port of the simulation monitor |
 | `DEMO_BIND` | `0.0.0.0` | Host address both ports listen on; `127.0.0.1` keeps the demo on this machine |
-| `DEMO_PIN` | `123456` | PIN of the 6 crew accounts (6 digits) |
+| `DEMO_PIN` | `123456` | PIN of the 5 crew accounts (6 digits) |
 | `DEMO_SEED_RESET` | `0` | `1` also clears the entries made in the app at seed time |
 | `DEMO_SESSION_SECRET` | demo value | Key of the app's encrypted sync cookie. Set your own if the demo is reachable from outside |
 | `DEMO_POSTGRES_PASSWORD` | `orvitals-demo` | Database password. It is set when the volume is first created, so change it before the first `up` or together with `down -v` |
