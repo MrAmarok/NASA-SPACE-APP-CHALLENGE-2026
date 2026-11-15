@@ -10,7 +10,7 @@ The current implementation includes a telemetry ingestion API, three simulated d
 | [`simulation/`](simulation/) | MQTT devices for oxygen pressure, cabin temperature, and battery charge, an HTTP ingestion bridge, and a browser monitor |
 | [`frontend/`](frontend/) | Next.js, React, and Tailwind CSS application scaffold |
 | [`ml/`](ml/) | Python forecasting and anomaly detection, exported ONNX models, evaluation fixtures, and reports |
-| [`docs/`](docs/) | Project ideas, API notes, infrastructure design, and dashboard specifications |
+| [`docs/`](docs/) | Project ideas, API notes, infrastructure design, dashboard specifications, and the [local run guide](docs/lancement-local.md) |
 
 Devices publish readings to Mosquitto over MQTT. A bridge validates messages and submits them to the API with an ingestion key. The API publishes to NATS JetStream, then a worker writes readings to PostgreSQL/TimescaleDB, caches the latest values in Redis, archives raw payloads in S3-compatible storage, and broadcasts events over WebSocket. Docker Compose supplies the infrastructure, including LocalStack for local S3 storage.
 
@@ -87,15 +87,15 @@ The steps below are an alternative for running the backend directly on the host.
 
 Machine readings use `POST /telemetry` with an `X-API-Key` header. Dashboard interaction events use `POST /telemetry/events` and can be anonymous or associated with a user session. Authenticated users can store dashboard layouts and preferences. Use the generated API documentation for request schemas and authentication requirements.
 
-To work on the application frontend, run it on port 3001 so it can coexist with the API.
+To work on the application frontend, run it on its default port 3000 (the API uses 3001).
 
 ```bash
 cd frontend
 bun install --frozen-lockfile
-bun run dev --port 3001
+bun run dev
 ```
 
-Open [localhost:3001](http://localhost:3001). This currently displays the starter page; dashboard rendering and API integration remain to be implemented.
+Open [localhost:3000](http://localhost:3000) and sign in as a crew member (PIN `123456`). The step-by-step local guide in French — Docker connection, frontend settings, offline mode and troubleshooting — is in [docs/lancement-local.md](docs/lancement-local.md).
 
 The ML package forecasts the next 10 values from 60 consecutive measurements of a single metric. It compares Ridge regression with a temporal convolutional network and combines forecast errors with Isolation Forest scores for anomaly detection. Checked-in ONNX artifacts support local CPU inference without a remote API.
 
