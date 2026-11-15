@@ -23,6 +23,7 @@
     "elysia": "latest",
     "ioredis": "^6.0.0",
     "nats": "^2.29.3",
+    "pdf-lib": "^1.17.1",
     "postgres": "^4.1.1"
   },
   "devDependencies": {

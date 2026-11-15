@@ -25,7 +25,7 @@ function YAxis({ domain, height, unit, duration }: AxisProps & { domain: Domain;
   );
 }
 
-/** Compact sparkline. */
+/** Compact sparkline, with an optional dashed average line. */
 export function Sparkline({
   values,
   height = 48,
@@ -35,6 +35,7 @@ export function Sparkline({
   label,
   unit,
   duration,
+  average,
 }: {
   values: number[];
   height?: number;
@@ -42,6 +43,8 @@ export function Sparkline({
   color?: string;
   className?: string;
   label?: string;
+  /** Dashed horizontal line at the period's average. */
+  average?: number;
 } & AxisProps) {
   const W = 100;
   const pad = 4;
@@ -55,6 +58,12 @@ export function Sparkline({
       <div className="relative h-full min-w-0 flex-1">
         <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
           <path d={path} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          {average != null && (
+            <line
+              x1={0} x2={W} y1={pad + scale(average, d, height - pad * 2)} y2={pad + scale(average, d, height - pad * 2)}
+              stroke="var(--fg-3)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke"
+            />
+          )}
         </svg>
         {last && <span
           className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"

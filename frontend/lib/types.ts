@@ -63,6 +63,20 @@ export type Astronaut = {
   missionId: string;
 };
 
+/** A validated alert threshold of the mission (environment readings), set by the onboard doctor. */
+export type EnvironmentThreshold = {
+  id: string;
+  metric: string;
+  low: number;
+  high: number;
+  note: string | null;
+  validatedBy: string;
+  validatedAt: string;
+};
+
+/** The four vitals (Figma V2 · 04), the trend grid of the vitals screen. */
+export type VitalMetric = "heart_rate" | "spo2" | "blood_pressure" | "respiratory_rate";
+
 export type Source = {
   kind: "device" | "manual" | "import";
   deviceId?: string;
@@ -346,8 +360,13 @@ export type MedicalRecord = {
   notes?: { id: string; author: string; at: string; text: string }[];
 };
 
+/** Usual sleep hours, "HH:MM" UTC (station clock): applied to every night until confirmed or adjusted. */
+export type SleepSchedule = { bedtime: string; wakeTime: string };
+
 export type UserSettings = {
   defaultPeriod: Exclude<Period, "custom">;
+  /** Null until the astronaut sets it (lib/sleep-schedule.ts). */
+  sleepSchedule: SleepSchedule | null;
   privacy: {
     questionnaireVisibility: "me_and_medical_team";
     shareReadinessWithCommand: boolean;

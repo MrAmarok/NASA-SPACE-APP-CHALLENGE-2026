@@ -94,6 +94,18 @@ function setup(
 const hydration = (volumeMl: number) => ({ volumeMl, drink: "Eau", at: "2026-11-14T14:00:00Z" });
 
 describe("outbox", () => {
+  test("keeps the doctor as owner and the patient as target when replaying a crew measurement", async () => {
+    const { server, outbox, storage } = setup({ owner: "AX-03" });
+    server.mode = "down";
+    const payload = { astronautId: "AX-01", metric: "heart_rate" as const, value: 80, unit: "bpm", measuredAt: "2026-11-15T10:00:00Z" };
+    const result = await outbox.enqueue({ kind: "measurement", payload });
+    assert.equal(result.status, "queued");
+    assert.equal((await storage.getAll())[0].owner, "AX-03");
+    server.mode = "up";
+    await outbox.flush({ force: true });
+    assert.deepEqual(server.stored.get(result.clientId), payload);
+    assert.ok(server.owners.every((owner) => owner === "AX-03"));
+  });
   test("sends right away when online and removes the entry on ack", async () => {
     const { server, outbox, storage } = setup();
     const result = await outbox.enqueue({ kind: "hydration", payload: hydration(250) });

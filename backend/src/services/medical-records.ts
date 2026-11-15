@@ -335,6 +335,53 @@ export class MedicalRecordService {
     });
     return { record: (await this.get(userId, recordId))!, duplicate: false };
   }
+
+  /**
+   * A follow-up observation entered directly in the app ("followed by the medical team"):
+   * an onboard doctor astronaut records what the ground medical team would follow up —
+   * no document needed. `clientId` makes retries idempotent.
+   */
+  public async addObservation(
+    userId: string,
+    author: string,
+    input: {
+      clientId?: string;
+      title: string;
+      performedAt?: Date;
+      summary: string;
+      sourceLabel?: string;
+    },
+  ): Promise<{ record: MedicalRecordJSON; duplicate: boolean } | { error: string }> {
+    if (input.clientId) {
+      const existing = await this.get(userId, input.clientId);
+      if (existing) return { record: existing, duplicate: true };
+      const [taken] = await db
+        .select({ id: medicalRecord.id })
+        .from(medicalRecord)
+        .where(eq(medicalRecord.id, input.clientId))
+        .limit(1);
+      if (taken) return { error: "clientId already used" };
+    }
+    const recordId = input.clientId ?? Bun.randomUUIDv7();
+    await db.insert(medicalRecord).values({
+      id: recordId,
+      userId,
+      type: "observation",
+      title: input.title.trim(),
+      performedAt: input.performedAt ?? new Date(),
+      preflight: false,
+      source: "entry",
+      sourceLabel: input.sourceLabel?.trim() || "Entry · onboard doctor",
+      author,
+      status: "new",
+      syncStatus: "synced",
+      summary: input.summary.trim(),
+      attachments: [],
+      documents: [],
+      details: { importedBy: author, syncedAt: new Date().toISOString() },
+    });
+    return { record: (await this.get(userId, recordId))!, duplicate: false };
+  }
 }
 
 export const medicalRecordService = new MedicalRecordService(medicalDocumentStore);

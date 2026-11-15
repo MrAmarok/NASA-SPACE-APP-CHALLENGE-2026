@@ -1,7 +1,9 @@
 import { Elysia, t } from "elysia";
 import { AuthUser } from "../models/auth-user";
 import { medicalRecordTypes } from "../models/medical-record";
+import { canEditCrewVitals } from "../models/medical-permissions";
 import { authenticatedUser } from "../services/auth";
+import { interfaceData } from "../services/interface-data";
 import {
   medicalRecordService,
   parseResultsField,
@@ -106,6 +108,68 @@ export const medicalRecordRoutes = new Elysia({ prefix: "/me/medical-records" })
         summary: "Import a medical document",
         description:
           "Multipart import: one or more `file` parts (PDF or images, 20 MB each) stored in the object store, the record metadata, and optional structured `results` (JSON array of { parameter, value, unit, labRange: { low, high, text }, labFlag }). Lab flags are stored as given, never computed. `clientId` makes retries idempotent.",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
+  .post(
+    "/observations",
+    async ({ headers, body, set }) => {
+      const user = await authenticatedUser(headers.authorization);
+      if (!user) {
+        set.status = 401;
+        return authError;
+      }
+      let targetUserId = user.getUuid();
+      if (body.astronautId) {
+        const actor = await interfaceData.astronautProfile(user.getUuid());
+        if (body.astronautId !== actor?.code && body.astronautId !== user.getUuid()) {
+          if (!actor || !canEditCrewVitals(actor, actor.missionId)) {
+            set.status = 403;
+            return { error: "Only a mission doctor may add another astronaut's follow-up" };
+          }
+          const target = (await interfaceData.crew(actor.missionId!)).find((member) =>
+            member.astronaut.code === body.astronautId || member.user.id === body.astronautId);
+          if (!target) {
+            set.status = 403;
+            return { error: "The astronaut must belong to your mission" };
+          }
+          targetUserId = target.user.id;
+        }
+      }
+      const performedAt = body.performedAt ? new Date(body.performedAt) : new Date();
+      if (Number.isNaN(performedAt.getTime())) {
+        set.status = 400;
+        return { error: "performedAt must be an ISO 8601 date" };
+      }
+      const outcome = await medicalRecordService.addObservation(targetUserId, authorLabel(user), {
+        clientId: body.clientId,
+        title: body.title,
+        performedAt,
+        summary: body.summary,
+        sourceLabel: body.sourceLabel,
+      });
+      if ("error" in outcome) {
+        set.status = 400;
+        return outcome;
+      }
+      set.status = outcome.duplicate ? 200 : 201;
+      return outcome;
+    },
+    {
+      body: t.Object({
+        astronautId: t.Optional(t.String({ minLength: 1 })),
+        title: t.String({ minLength: 1, maxLength: 200 }),
+        summary: t.String({ minLength: 1, maxLength: 2000 }),
+        performedAt: t.Optional(t.String({ minLength: 1 })),
+        sourceLabel: t.Optional(t.String({ maxLength: 120 })),
+        clientId: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
+      }),
+      detail: {
+        tags: ["ASTRA"],
+        summary: "Add a follow-up observation",
+        description:
+          "\"Followed by the medical team\": records a follow-up observation (type `observation`, no document) in a medical record. For another astronaut (`astronautId`), only a mission doctor may write (403 otherwise); the author stays the signed-in astronaut. `clientId` makes retries idempotent.",
         security: [{ bearerAuth: [] }],
       },
     },

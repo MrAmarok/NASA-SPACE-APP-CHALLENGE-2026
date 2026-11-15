@@ -53,6 +53,7 @@ export function MeasurementEntry({
   variant,
   size,
   className,
+  crew = [],
 }: {
   metric?: MetricKey;
   metrics?: EntryMetric[];
@@ -62,10 +63,12 @@ export function MeasurementEntry({
   variant?: "primary" | "secondary" | "ghost";
   size?: "md" | "sm";
   className?: string;
+  crew?: { id: string; name: string }[];
 }) {
   const fixed = metric && isEntryMetric(metric) ? metric : null;
   const uid = useId();
   const [open, setOpen] = useState(false);
+  const [astronautId, setAstronautId] = useState("");
   const [chosen, setChosen] = useState<EntryMetric>(fixed ?? metrics[0] ?? "blood_pressure");
   const [value, setValue] = useState("");
   const [systolic, setSystolic] = useState("");
@@ -78,6 +81,7 @@ export function MeasurementEntry({
   const meta = ENTRY_METRICS[current];
 
   function reset() {
+    setAstronautId("");
     setValue("");
     setSystolic("");
     setDiastolic("");
@@ -101,6 +105,7 @@ export function MeasurementEntry({
       quality: "valid" as const,
       measuredAt,
       requestId,
+      ...(astronautId ? { astronautId } : {}),
     };
     if (current === "hydration") {
       const m = ENTRY_METRICS.hydration;
@@ -141,7 +146,7 @@ export function MeasurementEntry({
     const written = await queueWrite("measurement", payload);
     if (written.status === "sent" || written.status === "queued") {
       // Shown right away on this device; the server's echo (measurement.created) is deduped by the store.
-      liveStore.applyMeasurement({ ...payload, id: written.clientId, astronautId: "", receivedAt: measuredAt });
+      if (!astronautId) liveStore.applyMeasurement({ ...payload, id: written.clientId, astronautId: "", receivedAt: measuredAt });
       // The request it answers leaves "To do" at once, offline too.
       if (requestId) liveStore.completeRequest(requestId, measuredAt);
     }
@@ -183,6 +188,14 @@ export function MeasurementEntry({
           </div>
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+            {crew.length > 0 && !requestId && (
+              <Field label="Astronaut" htmlFor={id("astronaut")}>
+                <select id={id("astronaut")} className={inputClasses} value={astronautId} disabled={sending} onChange={(e) => setAstronautId(e.target.value)}>
+                  <option value="">Myself</option>
+                  {crew.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+                </select>
+              </Field>
+            )}
             {!fixed && (
               <Field label="Reading" htmlFor={id("metric")}>
                 <select
