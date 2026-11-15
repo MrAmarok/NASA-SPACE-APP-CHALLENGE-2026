@@ -1,7 +1,7 @@
 /**
  * ARTEMIS-5 device catalogue. Baselines continue the seeded demo scenario
- * (backend/src/seed/scenario.ts, frontend/lib/mock/*) instead of contradicting
- * it: same device ids, same latest values, same units.
+ * (backend/src/seed/crew.ts and scenario.ts) instead of contradicting it: same
+ * device ids, same latest values and cumulative doses, same units.
  *
  * Only real sensor metrics are streamed. Declared data (questionnaires, sleep
  * quality, hydration, blood pressure, body mass, perceived exertion) is
@@ -10,24 +10,33 @@
 import { topicPart, type Channel, type DeviceKind, type DeviceSpec } from "./telemetry";
 
 export const DEFAULT_MISSION_ID = "artemis-5";
-export const DEFAULT_CREW = ["AX-01", "AX-02", "AX-03", "AX-04", "AX-05", "AX-06"];
-/** Elena's (AX-01) seeded mission dose on day 42. */
-export const DEFAULT_START_DOSE_MGY = 18.4;
+export const DEFAULT_CREW = ["AX-01", "AX-02", "AX-03", "AX-04", "AX-05"];
+/** Elena's (AX-01) seeded cumulative dose on mission day 120, for a crew code the seed does not know. */
+export const DEFAULT_START_DOSE_MGY = 26.83;
 export const DOSE_RATE_UGY_H = 9.1;
 
-export type CrewBaseline = { name: string; heartRate: number; spo2: number; respiratoryRate: number };
+export type CrewBaseline = {
+  name: string;
+  heartRate: number;
+  spo2: number;
+  respiratoryRate: number;
+  /** Seeded cumulative dose on mission day 120 (mGy): the dosimeter starts from it. */
+  startDoseMGy: number;
+};
 
-/** Latest seeded vitals per crew member (mock `crew[].latest`, scenario `OTHER_CREW`). */
+/**
+ * Latest seeded values per crew member (backend/src/seed/crew.ts `PERSONAS[].latest` and
+ * `FINAL_DOSE_MGY`): the live readings continue the seeded history without a jump.
+ */
 export const CREW_BASELINES: Record<string, CrewBaseline> = {
-  "AX-01": { name: "Elena Vasquez", heartRate: 74, spo2: 97, respiratoryRate: 14 },
-  "AX-02": { name: "Kenji Mori", heartRate: 66, spo2: 98, respiratoryRate: 13 },
-  "AX-03": { name: "Amara Okafor", heartRate: 88, spo2: 91, respiratoryRate: 17 },
-  "AX-04": { name: "Lukas Brandt", heartRate: 70, spo2: 98, respiratoryRate: 14 },
-  "AX-05": { name: "Sofia Lindqvist", heartRate: 79, spo2: 97, respiratoryRate: 15 },
-  "AX-06": { name: "Rahul Desai", heartRate: 68, spo2: 99, respiratoryRate: 12 },
+  "AX-01": { name: "Elena Vasquez", heartRate: 74, spo2: 97, respiratoryRate: 14, startDoseMGy: 26.83 },
+  "AX-02": { name: "Kenji Mori", heartRate: 66, spo2: 98, respiratoryRate: 13, startDoseMGy: 26.71 },
+  "AX-03": { name: "Amara Okafor", heartRate: 88, spo2: 91, respiratoryRate: 17, startDoseMGy: 26.44 },
+  "AX-04": { name: "Lukas Brandt", heartRate: 70, spo2: 98, respiratoryRate: 14, startDoseMGy: 26.78 },
+  "AX-05": { name: "Sofia Lindqvist", heartRate: 79, spo2: 97, respiratoryRate: 15, startDoseMGy: 26.86 },
 };
 /** Baseline for a crew code that the seed does not know (custom `CREW`). */
-const FALLBACK_BASELINE: CrewBaseline = { name: "", heartRate: 72, spo2: 98, respiratoryRate: 14 };
+const FALLBACK_BASELINE: CrewBaseline = { name: "", heartRate: 72, spo2: 98, respiratoryRate: 14, startDoseMGy: DEFAULT_START_DOSE_MGY };
 
 /** Per-kind publication interval. `weak_dosimeter` is a dosimeter with a weak signal. */
 export type IntervalKey = DeviceKind | "weak_dosimeter";
@@ -106,10 +115,11 @@ export type FleetOptions = {
   missionId: string;
   crew: string[];
   intervals: Record<IntervalKey, number>;
-  startDoseMGy: number;
+  /** `START_DOSE_MGY`: one start dose for every dosimeter, instead of each member's seeded dose. */
+  startDoseMGy?: number;
   /** Crew codes whose dosimeter keeps the scenario's weak signal. */
   weakSignalCrew: string[];
-  /** The airlock sensor is silent by default ("no data since 11:20"). */
+  /** The airlock sensor is silent by default (the seed's "no data since" story, ~3 h before the seed time). */
   airlock: boolean;
 };
 
@@ -117,7 +127,6 @@ export const defaultFleetOptions = (): FleetOptions => ({
   missionId: DEFAULT_MISSION_ID,
   crew: [...DEFAULT_CREW],
   intervals: { ...DEFAULT_INTERVALS },
-  startDoseMGy: DEFAULT_START_DOSE_MGY,
   weakSignalCrew: ["AX-01"],
   airlock: false,
 });
@@ -142,7 +151,7 @@ export function wearables(code: string, options: FleetOptions = defaultFleetOpti
     wearable("oximeter", `oxi-${n}`, options.intervals.oximeter, [spo2(baseline.spo2)]),
     {
       ...wearable("dosimeter", `DP-${n}`, weak ? options.intervals.weak_dosimeter : options.intervals.dosimeter, [doseRate()]),
-      startDoseMGy: options.startDoseMGy,
+      startDoseMGy: options.startDoseMGy ?? baseline.startDoseMGy,
       ...(weak ? { signal: "weak" as const } : {}),
     },
   ];

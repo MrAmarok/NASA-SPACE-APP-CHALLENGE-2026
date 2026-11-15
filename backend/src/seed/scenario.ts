@@ -1,256 +1,63 @@
 /**
- * ARTEMIS-5 demo scenario, generated as `telemetry_event` rows.
+ * ARTEMIS-5 demo scenario: 120 mission days of `telemetry_event` rows for the 5 crew
+ * members and the 4 habitat modules, generated from each astronaut's story (story.ts)
+ * with a deterministic noise (random.ts). The seed time is mission day 120.
  *
- * The values mirror the frontend mocks (frontend/lib/mock/*), which are written
- * for the instant MOCK_NOW. Every mock timestamp is shifted by the same offset
- * so that MOCK_NOW maps onto the seed time: relative wording such as
- * "30 s ago" or "yesterday 15:02" (relative to the real now) stays the same.
+ * Density (per astronaut): heart rate as hourly aggregates (min / max / count) plus raw
+ * readings every minute over the last 26 h; SpO₂ and breathing rate as 3-hour aggregates
+ * plus raw readings every 5 / 2 min over the last 26 h; manual blood pressure, a daily
+ * body temperature, nightly sleep and sleep quality, daily questionnaires, drinks,
+ * weigh-ins, recovery and exertion after sessions, a daily dose rate and cumulative dose.
+ * Environment: hourly aggregates per module and metric, raw readings every 5 min over the
+ * last 26 h. The latest readings equal the live simulation baselines.
  *
  * Pure module (no database access) so it can be unit-tested.
  */
 import type { telemetryEvent } from "../schemas";
-import { DAY_MS, HOUR_MS, MINUTE_MS } from "../services/metric-math";
+import { DAY_MS, HOUR_MS, MINUTE_MS, personalRange } from "../services/metric-math";
+import { sleepForecast } from "../services/sleep-forecast";
+import {
+  CREW,
+  CREW_STATUS,
+  deviceSuffix,
+  FINAL_DOSE_MGY,
+  MISSION_ID,
+  MISSION_NAME,
+  PERSONAS,
+  requestId,
+  STORY,
+} from "./crew";
+import { stream, Stream, uuidFor } from "./random";
+import { buildStory, illnessOn, PersonStory, seedClock, SeedClock, stressOn } from "./story";
+
+export { CREW, MISSION_ID, MISSION_NAME } from "./crew";
+export type { CrewSeed } from "./crew";
 
 export type ScenarioRow = typeof telemetryEvent.$inferInsert;
 
-export const MISSION_ID = "artemis-5";
-export const MISSION_NAME = "ARTEMIS-5";
 /** Marks every row owned by this seed so a re-run replaces them. */
 export const SEED_ANONYMOUS_ID = "seed:artemis-5";
-/** Instant the frontend mocks are written for (frontend/lib/format.ts NOW). */
-export const MOCK_NOW = "2026-11-14T14:06:00Z";
-export const MOCK_MISSION_START = "2026-10-03T00:44:00Z";
 
-export type CrewSeed = {
-  code: string;
-  firstname: string;
-  lastname: string;
-  role: string;
-  email: string;
-  badgeUid: string;
+/** Raw readings cover the last 26 h; older history is pre-aggregated. */
+export const RAW_WINDOW_MS = 26 * HOUR_MS;
+const H3 = 3 * HOUR_MS;
+
+export type Source = { id: string; label: string };
+const watch = (code: string): Source => ({ id: `watch-${deviceSuffix(code)}`, label: "Watch (simulated)" });
+const vest = (code: string): Source => ({ id: `vest-${deviceSuffix(code)}`, label: "Vest (simulated)" });
+const oximeter = (code: string): Source => ({ id: `oxi-${deviceSuffix(code)}`, label: "Oximeter (simulated)" });
+const dosimeter = (code: string): Source => ({ id: `DP-${deviceSuffix(code)}`, label: "Dosimeter (simulated)" });
+const scale = (code: string): Source => ({ id: `mass-${deviceSuffix(code)}`, label: "Inertial scale (simulated)" });
+
+const round = (value: number, digits = 0) => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
 };
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const hourOfDay = (t: number) => (((t % DAY_MS) + DAY_MS) % DAY_MS) / HOUR_MS;
+const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, "0")} min`;
 
-export const CREW: CrewSeed[] = [
-  { code: "AX-01", firstname: "Elena", lastname: "Vasquez", role: "Commander" },
-  { code: "AX-02", firstname: "Kenji", lastname: "Mori", role: "Pilot" },
-  { code: "AX-03", firstname: "Amara", lastname: "Okafor", role: "Medical officer" },
-  { code: "AX-04", firstname: "Lukas", lastname: "Brandt", role: "Systems engineer" },
-  { code: "AX-05", firstname: "Sofia", lastname: "Lindqvist", role: "Mission specialist" },
-  { code: "AX-06", firstname: "Rahul", lastname: "Desai", role: "Flight engineer" },
-].map((member) => ({
-  ...member,
-  email: `${member.code.toLowerCase()}@artemis-5.astra.local`,
-  badgeUid: `LUNA7-${member.code}`,
-}));
-
-/**
- * Maps mock timestamps onto the seed time. The anchor is truncated to the
- * minute so it never lies in the future of the real clock.
- */
-export const scenarioClock = (now: Date) => {
-  const anchor = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS;
-  const offset = anchor - Date.parse(MOCK_NOW);
-  return {
-    now: new Date(anchor),
-    offset,
-    at: (iso: string) => new Date(Date.parse(iso) + offset),
-  };
-};
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "Nov 14" (frontend/lib/format.ts short date). */
-const monthDay = (date: Date) => `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
-
-type Source = { id: string; label: string };
-
-const watch = (n: number): Source => ({ id: `watch-0${n}`, label: "Watch (simulated)" });
-const vest = (n: number): Source => ({ id: `vest-0${n}`, label: "Vest (simulated)" });
-const oximeter = (n: number): Source => ({ id: `oxi-0${n}`, label: "Oximeter (simulated)" });
-const dosimeter = (n: number): Source => ({ id: `DP-0${n}`, label: "Dosimeter (simulated)" });
-
-/* ---------- Elena (AX-01) reference data, from frontend/lib/mock/health.ts ---------- */
-
-/** 3 h heart-rate aggregates over 7 days (56 slots), same formula as the mock. */
-export const heartRateSlots = () => {
-  const peaks = new Set([4, 12, 20, 28, 36, 37, 44, 52]); // exercise slots
-  const values = Array.from({ length: 56 }, (_, i) => {
-    const circadian = Math.sin((i / 8) * Math.PI * 2 - Math.PI / 2) * 7;
-    let value = 70 + circadian + ((i * 7) % 5) - 2;
-    if (peaks.has(i)) value += 8;
-    if (i === 37) value = 84;
-    if (i === 0) value = 60;
-    return Math.max(60, Math.min(84, Math.round(value)));
-  });
-  values[55] = 74;
-  return { values, peaks };
-};
-
-const SPO2_TAIL = [98, 98, 97, 98, 97, 97, 98, 97, 97, 97, 97];
-const RR_TAIL = [14, 15, 14, 13, 14, 15, 14, 14, 13, 14, 14];
-export const spo2Slots = () =>
-  Array.from({ length: 56 }, (_, i) =>
-    i >= 45 ? SPO2_TAIL[i - 45] : (i * 5) % 7 < 3 ? 98 : 97,
-  );
-export const respiratorySlots = () =>
-  Array.from({ length: 56 }, (_, i) =>
-    i >= 45 ? RR_TAIL[i - 45] : [14, 15, 14, 13, 14, 14, 15, 13, 14][i % 9],
-  );
-
-/**
- * 14 nights ending on the mock dates 11-01 … 11-14. Tuned from the mock
- * hours so that the computed stats match the mock exactly: mean 379 min
- * (6 h 19), mean of the last 5 nights 312 min (5 h 12), last night 312 min.
- */
-export const SLEEP_NIGHTS_MIN = [426, 410, 420, 414, 432, 396, 414, 420, 414, 324, 318, 306, 300, 312];
-const SLEEP_QUALITY = [4, 4, 3, 4, 4, 3, 4, 4, 3, 3, 3, 2, 3, 2];
-const WAKE_JITTER_MIN = [-10, 5, 0, -5, 10, -15, 0, 5, -5, 12, -8, 3, -2, 0];
-
-const QUESTIONNAIRES = [
-  { due: "2026-11-13T21:00:00Z", answered: "2026-11-13T21:10:00Z", answers: { fatigue: 4, mood: 2, stress: 3 } },
-  { due: "2026-11-12T21:00:00Z", answered: "2026-11-12T21:05:00Z", answers: { fatigue: 3, mood: 3, stress: 3, sleep_quality: 3 } },
-  { due: "2026-11-10T21:00:00Z", answered: "2026-11-10T21:15:00Z", answers: { fatigue: 3, mood: 3, stress: 2, sleep_quality: 3 } },
-  { due: "2026-11-09T21:00:00Z", answered: "2026-11-09T21:08:00Z", answers: { fatigue: 2, mood: 4, stress: 2, sleep_quality: 4 } },
-];
-
-/** Elena's drinks today (mock day 2026-11-14): 1.2 L by 14:06. */
-const HYDRATION_ELENA = [
-  { at: "2026-11-14T07:15:00Z", drink: "Water", volumeMl: 300 },
-  { at: "2026-11-14T09:58:00Z", drink: "Electrolyte drink", volumeMl: 400 },
-  { at: "2026-11-14T11:40:00Z", drink: "Water", volumeMl: 250 },
-  { at: "2026-11-14T12:30:00Z", drink: "Tea · meal", volumeMl: 250 },
-];
-
-/*
- * Body mass and hydration histories for the Activity & Recovery charts, on the mock clock
- * from mission day 1 (2026-10-03) to today (2026-11-14). Deterministic: the frontend mocks
- * (frontend/lib/mock/health.ts) generate the same values — keep both in sync.
- */
-const HISTORY_FIRST_DAY = "2026-10-03";
-/** 2026-10-03 → 2026-11-14 (today), both included. */
-const HISTORY_DAYS = 43;
-
-/** Deterministic noise in [0, 1). */
-const jitter = (i: number, salt: number) => {
-  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-const historyAt = (day: number, minutes: number) =>
-  new Date(Date.parse(`${HISTORY_FIRST_DAY}T00:00:00Z`) + day * DAY_MS + minutes * MINUTE_MS).toISOString();
-const round1 = (value: number) => Math.round(value * 10) / 10;
-
-/**
- * Elena's weigh-ins: after waking most days, in the evening about three days in four
- * (+0.4 to 0.9 kg: meals and fluids), none on a few days; slow in-flight loss, 69.8 → 68.3 kg.
- * Today: the morning weigh-in and one after the morning treadmill session.
- */
-export const BODY_MASS: { at: string; kg: number }[] = (() => {
-  const readings: { at: string; kg: number }[] = [];
-  for (let day = 0; day < HISTORY_DAYS; day += 1) {
-    const today = day === HISTORY_DAYS - 1;
-    if (!today && jitter(day, 5) < 0.08) continue;
-    const morning = 69.8 - 0.035 * day + (jitter(day, 1) - 0.5) * 0.3;
-    readings.push({ at: historyAt(day, 400 + Math.round(jitter(day, 2) * 25)), kg: round1(morning) });
-    if (today) readings.push({ at: historyAt(day, 665), kg: round1(morning - 0.3) });
-    else if (jitter(day, 4) > 0.25) {
-      readings.push({ at: historyAt(day, 1270 + Math.round(jitter(day, 6) * 30)), kg: round1(morning + 0.4 + jitter(day, 3) * 0.5) });
-    }
-  }
-  return readings;
-})();
-
-/** Usual drinking moments (minutes after midnight) and what is drunk then. */
-const DRINK_SLOTS = [
-  { minutes: 430, drink: "Coffee", other: "Water" },
-  { minutes: 560, drink: "Water" },
-  { minutes: 680, drink: "Electrolyte drink", other: "Water" },
-  { minutes: 790, drink: "Tea · meal", other: "Water" },
-  { minutes: 920, drink: "Water" },
-  { minutes: 1060, drink: "Water" },
-  { minutes: 1200, drink: "Tea · meal", other: "Water" },
-];
-const DRINK_VOLUMES_ML = [300, 350, 400, 450, 500, 550];
-
-/**
- * Drinks of the past days (today excluded), about 2.5 L a day with real day-to-day spread:
- * some days under the 2.5 L goal. `salt` gives each crew member their own days.
- */
-export function hydrationHistory(salt: number): { at: string; drink: string; volumeMl: number }[] {
-  const entries: { at: string; drink: string; volumeMl: number }[] = [];
-  for (let day = 0; day < HISTORY_DAYS - 1; day += 1) {
-    DRINK_SLOTS.forEach((slot, k) => {
-      const i = day * DRINK_SLOTS.length + k;
-      if (jitter(i, 7 + salt) < 0.15) return;
-      entries.push({
-        at: historyAt(day, slot.minutes - 15 + Math.round(jitter(i, 10 + salt) * 35)),
-        drink: slot.other && jitter(i, 9 + salt) < 0.5 ? slot.other : slot.drink,
-        volumeMl: DRINK_VOLUMES_ML[Math.floor(jitter(i, 8 + salt) * DRINK_VOLUMES_ML.length)],
-      });
-    });
-  }
-  return entries;
-}
-
-const RECOVERY = [
-  { at: "2026-11-11T16:32:00Z", from: 136, to: 115 },
-  { at: "2026-11-12T16:50:00Z", from: 147, to: 122 },
-  { at: "2026-11-13T16:47:00Z", from: 138, to: 116 },
-  { at: "2026-11-14T10:12:00Z", from: 142, to: 118 },
-];
-
-const BLOOD_PRESSURE = [
-  { at: "2026-11-10T15:06:00Z", systolic: 119, diastolic: 77 },
-  { at: "2026-11-11T15:01:00Z", systolic: 117, diastolic: 75 },
-  { at: "2026-11-12T15:04:00Z", systolic: 120, diastolic: 78 },
-  { at: "2026-11-13T15:02:00Z", systolic: 118, diastolic: 76 },
-];
-
-/* ---------- Other crew members, from frontend/lib/mock/core.ts ---------- */
-
-type CrewProfile = {
-  code: string;
-  heartRate: number;
-  spo2: number;
-  respiratoryRate: number;
-  sleepMin: number;
-  wakeShiftMin: number;
-  /** Last app sync (mock `lastSyncAt`). */
-  syncAt: string;
-  /** When the latest vitals were measured (defaults to just before the sync). */
-  vitalsAt?: string;
-  heartRateRef: [number, number];
-  respiratoryRef: [number, number];
-  sleepRef: [number, number, number];
-  spo2Trend?: number[];
-};
-
-const OTHER_CREW: CrewProfile[] = [
-  { code: "AX-02", heartRate: 66, spo2: 98, respiratoryRate: 13, sleepMin: 425, wakeShiftMin: 10, syncAt: "2026-11-14T14:05:00Z", heartRateRef: [58, 72], respiratoryRef: [11, 15], sleepRef: [400, 450, 425] },
-  { code: "AX-03", heartRate: 88, spo2: 91, respiratoryRate: 17, sleepMin: 380, wakeShiftMin: -15, syncAt: "2026-11-14T14:04:00Z", vitalsAt: "2026-11-14T13:58:00Z", heartRateRef: [64, 80], respiratoryRef: [12, 16], sleepRef: [370, 430, 400], spo2Trend: [98, 97, 97, 96, 96, 95, 94, 91] },
-  { code: "AX-04", heartRate: 70, spo2: 98, respiratoryRate: 14, sleepMin: 415, wakeShiftMin: 5, syncAt: "2026-11-14T14:00:00Z", heartRateRef: [60, 76], respiratoryRef: [12, 16], sleepRef: [390, 440, 415] },
-  { code: "AX-05", heartRate: 79, spo2: 97, respiratoryRate: 15, sleepMin: 390, wakeShiftMin: -5, syncAt: "2026-11-14T13:57:00Z", heartRateRef: [66, 82], respiratoryRef: [12, 17], sleepRef: [380, 430, 405] },
-  { code: "AX-06", heartRate: 68, spo2: 99, respiratoryRate: 12, sleepMin: 440, wakeShiftMin: 20, syncAt: "2026-11-14T14:03:00Z", heartRateRef: [58, 74], respiratoryRef: [11, 15], sleepRef: [410, 460, 435] },
-];
-
-/** Crew assessment snapshot (mock `crew`): status, V2 wording and pending count. */
-export const CREW_STATUS: Record<
-  string,
-  { status: "nominal" | "caution" | "critical"; statusLabel: string; headline: string | null; pendingRequests: number; pendingLabel: string; at: string }
-> = {
-  "AX-01": { status: "caution", statusLabel: "Sleep to watch", headline: "Sleep down over 5 nights", pendingRequests: 2, pendingLabel: "2 things to do today", at: "2026-11-14T13:54:02Z" },
-  "AX-02": { status: "nominal", statusLabel: "All good", headline: null, pendingRequests: 0, pendingLabel: "Nothing to do today", at: "2026-11-14T06:00:00Z" },
-  "AX-03": { status: "critical", statusLabel: "SpO₂ to recheck", headline: "SpO₂ 91% · reading to retake", pendingRequests: 1, pendingLabel: "1 reading to retake", at: "2026-11-14T13:58:11Z" },
-  "AX-04": { status: "nominal", statusLabel: "All good", headline: null, pendingRequests: 1, pendingLabel: "1 questionnaire to fill in", at: "2026-11-14T06:00:00Z" },
-  "AX-05": { status: "caution", statusLabel: "Hydration to watch", headline: "Hydration: 1.1 L / 2.5 L", pendingRequests: 1, pendingLabel: "1 thing to do today", at: "2026-11-14T13:32:40Z" },
-  "AX-06": { status: "nominal", statusLabel: "All good", headline: null, pendingRequests: 0, pendingLabel: "Nothing to do today", at: "2026-11-14T06:00:00Z" },
-};
-
-const HYDRATION_AX05 = [
-  { at: "2026-11-14T07:40:00Z", drink: "Water", volumeMl: 300 },
-  { at: "2026-11-14T10:15:00Z", drink: "Water", volumeMl: 400 },
-  { at: "2026-11-14T13:32:00Z", drink: "Electrolyte drink", volumeMl: 400 },
-];
-
-/* ---------- Environment, from frontend/lib/mock/environment.ts ---------- */
+/* ------------------------------------------------------------------ environment */
 
 export const MODULE_SENSORS: Record<string, Source> = {
   laboratory: { id: "ENV-LAB-1", label: "Laboratory sensor (simulated)" },
@@ -259,79 +66,226 @@ export const MODULE_SENSORS: Record<string, Source> = {
   airlock: { id: "ENV-SAS-1", label: "Airlock sensor (simulated)" },
 };
 
-/** Hourly CO₂ in the habitat over 24 h (mock `co2Series24h`, mean 2.8). */
-const CO2_HABITAT = [2.7, 2.7, 2.8, 2.9, 3.0, 3.1, 3.0, 2.9, 2.8, 2.7, 2.6, 2.5, 2.5, 2.6, 2.6, 2.7, 2.8, 2.9, 3.0, 2.9, 2.8, 2.8, 2.9, 2.9, 2.9];
-
-type EnvChannel = {
+export type EnvChannel = {
   module: string;
   metric: string;
   unit: string;
   digits: number;
+  /** Latest value: the live simulation baseline (simulation/src/catalogue.ts). */
   latest: number;
-  avg: number;
-  amplitude: number;
-  hourly?: number[];
+  mean: number;
+  /** Amplitude of the daily cycle (crew activity), of the slow drift and of the noise. */
+  daily: number;
+  drift: number;
+  noise: number;
 };
 
 export const ENV_CHANNELS: EnvChannel[] = [
-  { module: "laboratory", metric: "co2", unit: "mmHg", digits: 1, latest: 2.9, avg: 2.8, amplitude: 0.2 },
-  { module: "laboratory", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 22.4, avg: 22.3, amplitude: 0.3 },
-  { module: "laboratory", metric: "humidity", unit: "%", digits: 0, latest: 44, avg: 45, amplitude: 2 },
-  { module: "habitat", metric: "co2", unit: "mmHg", digits: 1, latest: 2.9, avg: 2.8, amplitude: 0.3, hourly: CO2_HABITAT },
-  { module: "habitat", metric: "o2_partial_pressure", unit: "kPa", digits: 1, latest: 21.3, avg: 21.2, amplitude: 0.15 },
-  { module: "habitat", metric: "cabin_pressure", unit: "kPa", digits: 1, latest: 101.2, avg: 101.2, amplitude: 0.1 },
-  { module: "habitat", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 22.1, avg: 22.0, amplitude: 0.2 },
-  { module: "habitat", metric: "humidity", unit: "%", digits: 0, latest: 45, avg: 46, amplitude: 2 },
-  { module: "habitat", metric: "ambient_radiation_rate", unit: "µGy/h", digits: 1, latest: 14.6, avg: 14.6, amplitude: 0.3 },
-  { module: "node_2", metric: "co2", unit: "mmHg", digits: 1, latest: 3.0, avg: 2.9, amplitude: 0.2 },
-  { module: "node_2", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 21.8, avg: 21.7, amplitude: 0.2 },
-  { module: "node_2", metric: "humidity", unit: "%", digits: 0, latest: 47, avg: 47, amplitude: 2 },
-  { module: "airlock", metric: "co2", unit: "mmHg", digits: 1, latest: 3.1, avg: 3.0, amplitude: 0.2 },
-  { module: "airlock", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 19.6, avg: 19.8, amplitude: 0.4 },
-  { module: "airlock", metric: "humidity", unit: "%", digits: 0, latest: 49, avg: 48, amplitude: 2 },
+  { module: "laboratory", metric: "co2", unit: "mmHg", digits: 1, latest: 2.9, mean: 2.8, daily: 0.18, drift: 0.12, noise: 0.05 },
+  { module: "laboratory", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 22.4, mean: 22.3, daily: 0.3, drift: 0.2, noise: 0.06 },
+  { module: "laboratory", metric: "humidity", unit: "%", digits: 0, latest: 44, mean: 45, daily: 1.5, drift: 1.6, noise: 0.5 },
+  { module: "habitat", metric: "co2", unit: "mmHg", digits: 1, latest: 2.9, mean: 2.8, daily: 0.25, drift: 0.12, noise: 0.05 },
+  { module: "habitat", metric: "o2_partial_pressure", unit: "kPa", digits: 1, latest: 21.3, mean: 21.25, daily: 0.06, drift: 0.1, noise: 0.03 },
+  { module: "habitat", metric: "cabin_pressure", unit: "kPa", digits: 1, latest: 101.2, mean: 101.2, daily: 0.04, drift: 0.07, noise: 0.02 },
+  { module: "habitat", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 22.1, mean: 22.0, daily: 0.22, drift: 0.15, noise: 0.05 },
+  { module: "habitat", metric: "humidity", unit: "%", digits: 0, latest: 45, mean: 46, daily: 1.6, drift: 1.5, noise: 0.5 },
+  { module: "habitat", metric: "ambient_radiation_rate", unit: "µGy/h", digits: 1, latest: 14.6, mean: 14.6, daily: 0, drift: 0.3, noise: 0.15 },
+  { module: "node_2", metric: "co2", unit: "mmHg", digits: 1, latest: 3.0, mean: 2.9, daily: 0.18, drift: 0.12, noise: 0.05 },
+  { module: "node_2", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 21.8, mean: 21.7, daily: 0.2, drift: 0.15, noise: 0.05 },
+  { module: "node_2", metric: "humidity", unit: "%", digits: 0, latest: 47, mean: 47, daily: 1.4, drift: 1.5, noise: 0.5 },
+  { module: "airlock", metric: "co2", unit: "mmHg", digits: 1, latest: 3.1, mean: 3.0, daily: 0.15, drift: 0.12, noise: 0.05 },
+  { module: "airlock", metric: "cabin_temperature", unit: "°C", digits: 1, latest: 19.6, mean: 19.8, daily: 0.4, drift: 0.25, noise: 0.08 },
+  { module: "airlock", metric: "humidity", unit: "%", digits: 0, latest: 49, mean: 48, daily: 1.5, drift: 1.6, noise: 0.5 },
 ];
 
-const ENV_STEP_MS = 15 * MINUTE_MS;
-/** Five calendar months, clamped for dates such as July 31 -> February 28. */
-export const historyStart = (anchor: Date) => {
-  const start = new Date(anchor);
-  const day = start.getUTCDate();
-  start.setUTCDate(1);
-  start.setUTCMonth(start.getUTCMonth() - 5);
-  const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
-  start.setUTCDate(Math.min(day, lastDay));
-  return start;
-};
-/** Airlock: last packet at mock 11:20, co2/humidity reported missing from 11:35. */
-const AIRLOCK_LAST_VALID = "2026-11-14T11:20:00Z";
-const AIRLOCK_MISSING = "2026-11-14T11:35:00Z";
+/** Airlock sensor: last valid packet 2 h 46 before the seed time, then silent. */
+export const AIRLOCK_SILENT_MS = 166 * MINUTE_MS;
+const AIRLOCK_MISSING_MS = 151 * MINUTE_MS;
 
-const roundTo = (value: number, digits: number) => {
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
+/** Solar particle event shape: 40-min rise, then a 14 h decay. */
+const speShape = (t: number, onset: number) => {
+  if (t < onset) return 0;
+  const dt = (t - onset) / HOUR_MS;
+  return Math.min(1, dt / 0.67) * Math.exp(-dt / 14);
+};
+const bell = (t: number, start: number, durationMs: number) => {
+  if (t < start || t > start + durationMs) return 0;
+  return Math.sin((Math.PI * (t - start)) / durationMs) ** 2;
 };
 
-/** Smooth 24 h curve that averages `avg` and ends exactly on `latest`. */
-const channelValue = (channel: EnvChannel, hoursBeforeLast: number, k: number) => {
-  if (channel.hourly) {
-    const h = Math.max(0, Math.min(24, 24 - hoursBeforeLast));
-    const low = Math.floor(h);
-    const high = Math.min(24, low + 1);
-    const t = h - low;
-    return roundTo(channel.hourly[low] * (1 - t) + channel.hourly[high] * t, channel.digits);
-  }
-  if (k === 0) return channel.latest;
-  const ratio = Math.max(-1, Math.min(1, (channel.latest - channel.avg) / channel.amplitude));
-  const phase = 24 - (24 * Math.asin(ratio)) / (2 * Math.PI);
-  const t = 24 - hoursBeforeLast;
-  const noise = ((((k * 37) % 7) - 3) / 3) * channel.amplitude * 0.15;
-  return roundTo(
-    channel.avg + channel.amplitude * Math.sin((2 * Math.PI * (t - phase)) / 24) + noise,
-    channel.digits,
+const environmentValue = (clock: SeedClock, channel: EnvChannel, s: Stream) => {
+  const spe = clock.at(STORY.spe.ago, STORY.spe.clock);
+  const co2Start = clock.at(STORY.co2Episode.ago, STORY.co2Episode.clock);
+  const humidityStart = clock.dayStart(STORY.humidityEpisode.ago);
+  const evas = [...new Set(Object.values(PERSONAS).flatMap((persona) => persona.evas))].map((ago) => ({
+    start: clock.at(ago, STORY.eva.clock) - HOUR_MS,
+    end: clock.at(ago, STORY.eva.clock + STORY.eva.hours * 60) + HOUR_MS,
+  }));
+  const end = channel.module === "airlock" ? clock.anchor - AIRLOCK_SILENT_MS : clock.anchor - MINUTE_MS;
+  return (t: number) => {
+    const hour = hourOfDay(t);
+    let value = channel.mean + channel.daily * Math.sin((2 * Math.PI * (hour - 10)) / 24);
+    value += channel.drift * s.smooth(t, 9 * HOUR_MS) + channel.drift * 0.8 * s.smooth(t + 7e9, 6 * DAY_MS);
+    if (channel.metric === "co2") {
+      value += (channel.module === "habitat" ? 1.25 : 0.45) * bell(t, co2Start, STORY.co2Episode.hours * HOUR_MS);
+    }
+    if (channel.metric === "ambient_radiation_rate") value += 34 * speShape(t, spe);
+    if (channel.metric === "humidity" && channel.module === "node_2") {
+      value += 7 * bell(t, humidityStart, STORY.humidityEpisode.days * 2 * DAY_MS) ** 0.5 * (t < humidityStart + STORY.humidityEpisode.days * DAY_MS ? 1 : 0.5);
+    }
+    if (channel.module === "airlock") {
+      for (const eva of evas) {
+        if (channel.metric === "cabin_temperature") value -= 2.8 * bell(t, eva.start, eva.end - eva.start);
+        if (channel.metric === "co2") value += 0.35 * bell(t, eva.end - HOUR_MS, 4 * HOUR_MS);
+      }
+    }
+    // The last two hours converge on the live baseline.
+    const left = end - t;
+    if (left < 2 * HOUR_MS) value = channel.latest + (value - channel.latest) * Math.max(0, left / (2 * HOUR_MS));
+    return value;
+  };
+};
+
+/* ------------------------------------------------------------------ physiology */
+
+type Interval = { start: number; end: number };
+
+/** Sorted intervals with a binary search: the interval containing `t`, if any. */
+const intervalIndex = <T extends Interval>(items: T[]) => {
+  const sorted = [...items].sort((a, b) => a.start - b.start);
+  return (t: number): T | undefined => {
+    let low = 0;
+    let high = sorted.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (sorted[mid].start <= t) low = mid + 1;
+      else high = mid - 1;
+    }
+    const candidate = sorted[high];
+    return candidate && t < candidate.end ? candidate : undefined;
+  };
+};
+
+/**
+ * Continuous heart rate, SpO₂ and breathing rate of an astronaut (without sensor noise),
+ * driven by the story: sleep, sessions, recovery, EVA, illness, workload. The last 40 min
+ * converge on the live simulation baselines; Amara's SpO₂ drops to 91 % over 2.5 h.
+ */
+const physiology = (story: PersonStory, clock: SeedClock) => {
+  const { code, persona } = story;
+  const night = intervalIndex(story.nights.map((n) => ({ start: n.bedAt, end: n.wakeAt })));
+  const sessions = story.days.flatMap((day) => day.sessions);
+  const inSession = intervalIndex(
+    sessions.map((session) => ({ start: session.startedAt, end: session.startedAt + session.minutes * MINUTE_MS, session })),
   );
+  const recovery = intervalIndex(
+    sessions.map((session) => {
+      const end = session.startedAt + session.minutes * MINUTE_MS;
+      return { start: end, end: end + 15 * MINUTE_MS, session };
+    }),
+  );
+  const eva = intervalIndex(story.days.flatMap((day) => (day.eva ? [day.eva] : [])));
+  const slow = stream(code, "hr-slow");
+  const level = stream(code, "hr-level");
+  const oxygen = stream(code, "spo2-slow");
+  const breath = stream(code, "rr-slow");
+  const lastReading = clock.anchor - (code === "AX-03" ? 8 * MINUTE_MS : 30_000);
+  const dipStart = lastReading - 142 * MINUTE_MS;
+  const dip = (t: number) => (code === "AX-03" && t > dipStart ? Math.min(1, (t - dipStart) / (lastReading - dipStart)) ** 1.3 : 0);
+  const converge = (t: number, value: number, latest: number) => {
+    const left = lastReading - t;
+    return left < 40 * MINUTE_MS ? latest + (value - latest) * Math.max(0, left / (40 * MINUTE_MS)) : value;
+  };
+
+  const state = (t: number) => {
+    const ago = clock.agoOf(t);
+    return {
+      asleep: night(t),
+      session: inSession(t)?.session,
+      recovery: recovery(t)?.session,
+      eva: !!eva(t),
+      ill: Math.max(illnessOn(code, ago), illnessOn(code, clock.agoOf(t - 6 * HOUR_MS)) * 0.6),
+      stress: stressOn(code, ago),
+    };
+  };
+
+  const heartRate = (t: number) => {
+    const s = state(t);
+    let value: number;
+    if (s.asleep) {
+      const f = (t - s.asleep.start) / (s.asleep.end - s.asleep.start);
+      value = persona.heartRate - 8 - 3 * Math.sin(Math.PI * f);
+    } else if (s.session) {
+      const elapsed = (t - s.session.startedAt) / MINUTE_MS;
+      const p = elapsed / s.session.minutes;
+      value = s.session.avgHr + (s.session.peakHr - s.session.avgHr) * 0.7 * Math.sin(Math.PI * p) ** 2 - 6;
+      if (elapsed < 4) value -= ((s.session.avgHr - persona.heartRate - 15) * (4 - elapsed)) / 4;
+    } else if (s.recovery) {
+      const since = (t - (s.recovery.startedAt + s.recovery.minutes * MINUTE_MS)) / MINUTE_MS;
+      value = persona.heartRate + 4 + (s.recovery.avgHr - persona.heartRate) * Math.exp(-since / 3);
+    } else if (s.eva) {
+      value = persona.heartRate + 24 + 5 * Math.sin(t / (17 * MINUTE_MS));
+    } else {
+      value = persona.heartRate + 2.5 * Math.sin((2 * Math.PI * (hourOfDay(t) - 9)) / 24) + 4 * s.stress;
+    }
+    value += 13 * s.ill + 2.5 * slow.smooth(t, 47 * MINUTE_MS) + 2 * level.smooth(t, 3 * DAY_MS);
+    value += 16 * dip(t);
+    return converge(t, value, persona.latest.heartRate);
+  };
+
+  const spo2 = (t: number) => {
+    const s = state(t);
+    let value = persona.spo2 + 0.4 - (s.asleep ? 0.7 : 0) - (s.session ? 0.5 : 0) - 1.8 * s.ill;
+    value += 0.5 * oxygen.smooth(t, 2 * HOUR_MS);
+    value -= 6.4 * dip(t);
+    return converge(t, Math.min(99.6, value), persona.latest.spo2);
+  };
+
+  const respiratoryRate = (t: number) => {
+    const s = state(t);
+    let value = persona.respiratoryRate - (s.asleep ? 2 : 0) + (s.session ? 9 : 0) + (s.recovery ? 3 : 0) + (s.eva ? 3 : 0);
+    value += 3 * s.ill + 0.7 * breath.smooth(t, 90 * MINUTE_MS) + 2 * dip(t);
+    return converge(t, value, persona.latest.respiratoryRate);
+  };
+
+  return { heartRate, spo2, respiratoryRate, lastReading, state };
 };
 
-/* ---------- Builder ---------- */
+/* ------------------------------------------------------------------ radiation */
+
+/**
+ * Personal dose rate (µGy/h): about 9.1 µGy/h in the habitat, more during the solar
+ * particle event and the EVAs. The excess is scaled so that the dose integrated from the
+ * mission start to the last packet equals FINAL_DOSE_MGY exactly: the cumulative dose
+ * always grows with the rate, and the live dosimeters continue from that dose.
+ */
+export const doseModel = (story: PersonStory, clock: SeedClock, lastPacket: number) => {
+  const { code, persona } = story;
+  const drift = stream(code, "dose-drift");
+  const level = stream(code, "dose-level");
+  const spe = clock.at(STORY.spe.ago, STORY.spe.clock);
+  const evas = intervalIndex(story.days.flatMap((day) => (day.eva ? [day.eva] : [])));
+  const base = (t: number) => {
+    const value = 9.1 + 0.15 * drift.smooth(t, 7 * HOUR_MS) + 0.12 * level.smooth(t, 5 * DAY_MS);
+    const left = lastPacket - t;
+    return left < HOUR_MS ? 9.1 + (value - 9.1) * Math.max(0, left / HOUR_MS) : value;
+  };
+  const excess = (t: number) => persona.speFactor * 22 * speShape(t, spe) + (evas(t) ? 26 : 0);
+  const STEP = 5 * MINUTE_MS;
+  let baseDose = 0;
+  let excessDose = 0;
+  for (let t = clock.startedAt; t < lastPacket; t += STEP) {
+    const dt = Math.min(STEP, lastPacket - t) / HOUR_MS;
+    baseDose += (base(t) * dt) / 1000;
+    excessDose += (excess(t) * dt) / 1000;
+  }
+  const target = FINAL_DOSE_MGY[code];
+  const k = (target - baseDose) / excessDose;
+  const rate = (t: number) => base(t) + k * excess(t);
+  return { rate, k, target };
+};
+
+/* ------------------------------------------------------------------ builder */
 
 export type ScenarioOptions = {
   now: Date;
@@ -342,16 +296,27 @@ export type ScenarioOptions = {
 export type Scenario = {
   anchor: Date;
   startedAt: Date;
+  clock: SeedClock;
   rows: ScenarioRow[];
+  stories: Record<string, PersonStory>;
+  /** Computed personal references and the final cumulative dose per astronaut. */
+  summary: Record<
+    string,
+    {
+      doseMGy: number;
+      references: Record<string, { low: number; high: number; mean?: number; method: string }>;
+      last5NightsMin: number;
+    }
+  >;
 };
 
 export function buildScenario(options: ScenarioOptions): Scenario {
-  const clock = scenarioClock(options.now);
-  const anchor = clock.now;
-  const historyFrom = historyStart(anchor);
-  const at = clock.at;
-  const plus = (date: Date, ms: number) => new Date(date.getTime() + ms);
+  const clock = seedClock(options.now);
+  const { anchor, startedAt } = clock;
   const rows: ScenarioRow[] = [];
+  const ids = stream("telemetry-ids");
+  const summary: Scenario["summary"] = {};
+  const stories: Record<string, PersonStory> = {};
 
   const push = (row: {
     userId?: string | null;
@@ -360,14 +325,13 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     metric?: string;
     value?: number | null;
     unit?: string;
-    at: Date;
-    receivedAt?: Date;
+    at: number;
+    receivedAt?: number;
     properties?: Record<string, unknown>;
   }) => {
-    const occurredAt = row.at;
-    const createdAt = row.receivedAt ?? occurredAt;
+    const createdAt = Math.min(row.receivedAt ?? row.at, anchor);
     rows.push({
-      id: Bun.randomUUIDv7(),
+      id: uuidFor(row.at, ids, rows.length),
       anonymousId: SEED_ANONYMOUS_ID,
       userId: row.userId ?? null,
       name: row.name,
@@ -376,8 +340,8 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       metric: row.metric,
       value: row.value,
       unit: row.unit,
-      occurredAt,
-      createdAt: createdAt > anchor ? anchor : createdAt,
+      occurredAt: new Date(row.at),
+      createdAt: new Date(createdAt),
       properties: row.properties
         ? Object.fromEntries(Object.entries(row.properties).filter(([, value]) => value !== undefined))
         : undefined,
@@ -390,7 +354,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     metric: string;
     value: number | null;
     unit: string;
-    at: Date;
+    at: number;
     quality?: "valid" | "suspect" | "missing";
     qualityReason?: string;
     extra?: Record<string, unknown>;
@@ -404,7 +368,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       value: row.value,
       unit: row.unit,
       at: row.at,
-      receivedAt: plus(row.at, row.delayMs ?? 1000),
+      receivedAt: row.at + (row.delayMs ?? 1000),
       properties: {
         origin: "simulated_device",
         deviceId: row.source.id,
@@ -420,7 +384,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
     metric: string;
     value: number | null;
     unit: string;
-    at: Date;
+    at: number;
     label?: string;
     quality?: "valid" | "missing";
     qualityReason?: string;
@@ -435,7 +399,7 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       value: row.value,
       unit: row.unit,
       at: row.at,
-      receivedAt: plus(row.at, row.delayMs ?? 10_000),
+      receivedAt: row.at + (row.delayMs ?? 10_000),
       properties: {
         origin: "manual",
         sourceLabel: row.label ?? "Manual entry",
@@ -445,246 +409,349 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       },
     });
 
-  /** 3 h aggregates on the epoch-aligned grid; the last slot is the current bucket. */
-  const BUCKET_MS = 3 * HOUR_MS;
-  const currentBucket = Math.floor(anchor.getTime() / BUCKET_MS) * BUCKET_MS;
-  const aggregates = (row: {
-    userId: string;
+  const aggregate = (row: {
+    userId: string | null;
     source: Source;
     metric: string;
     unit: string;
-    values: number[];
-    samplesPerBucket: number;
-    spread: (value: number, slot: number) => { min: number; max: number };
-    annotations?: Map<number, string>;
-  }) => {
-    const total = row.values.length;
-    row.values.forEach((value, slot) => {
-      const start = currentBucket - (total - 1 - slot) * BUCKET_MS;
-      const elapsed = Math.min(BUCKET_MS, anchor.getTime() - start);
-      const count = Math.max(1, Math.floor((row.samplesPerBucket * elapsed) / BUCKET_MS));
-      const { min, max } = row.spread(value, slot);
-      push({
-        userId: row.userId,
-        name: "measurement.aggregate",
-        source: row.source.id,
-        metric: row.metric,
-        value,
-        unit: row.unit,
-        at: new Date(start),
-        receivedAt: new Date(Math.min(anchor.getTime(), start + BUCKET_MS)),
-        properties: {
-          origin: "simulated_device",
-          deviceId: row.source.id,
-          sourceLabel: row.source.label,
-          quality: "valid",
-          bucket: "3h",
-          count,
-          min,
-          max,
-          annotation: row.annotations?.get(slot),
-        },
-      });
-    });
-  };
-
-  const reference = (
-    userId: string,
-    metric: string,
-    unit: string,
-    low: number,
-    high: number,
-    method: string,
-    mean?: number,
-  ) =>
-    push({
-      userId,
-      name: "reference.personal",
-      source: "reference-engine",
-      metric,
-      value: mean ?? (low + high) / 2,
-      unit,
-      at: at("2026-11-14T06:00:00Z"),
-      properties: { origin: "derived", low, high, window: "30d", method, mean },
-    });
-
-  const deviceStatus = (row: {
-    userId: string | null;
-    id: string;
-    kind: string;
-    label: string;
-    status: "connected" | "weak_signal" | "offline";
-    at: Date;
+    start: number;
+    bucketMs: number;
+    value: number;
+    min: number;
+    max: number;
+    count: number;
+    annotation?: string;
     module?: string;
-    astronautCode?: string;
   }) =>
     push({
       userId: row.userId,
-      name: "device.status",
-      source: row.id,
-      at: row.at,
+      name: "measurement.aggregate",
+      source: row.source.id,
+      metric: row.metric,
+      value: row.value,
+      unit: row.unit,
+      at: row.start,
+      receivedAt: Math.min(anchor, row.start + row.bucketMs),
       properties: {
         origin: "simulated_device",
-        deviceId: row.id,
-        kind: row.kind,
-        label: row.label,
-        simulated: true,
-        status: row.status,
+        deviceId: row.source.id,
+        sourceLabel: row.source.label,
+        quality: "valid",
+        bucket: row.bucketMs === HOUR_MS ? "1h" : "3h",
+        count: row.count,
+        min: row.min,
+        max: row.max,
+        annotation: row.annotation,
         module: row.module,
-        assignedAstronautId: row.astronautCode,
       },
     });
 
-  const crewStatus = (userId: string, code: string) => {
-    const status = CREW_STATUS[code];
-    push({
-      userId,
-      name: "crew.status",
-      source: "crew-assessment",
-      at: at(status.at),
-      properties: {
-        origin: "derived",
-        status: status.status,
-        statusLabel: status.statusLabel,
-        headline: status.headline,
-        pendingRequests: status.pendingRequests,
-        pendingLabel: status.pendingLabel,
-      },
-    });
+  /** Samples of `fn` on [start, start + bucket): mean, min and max with sensor noise. */
+  const summarizeBucket = (fn: (t: number) => number, start: number, bucketMs: number, samples: number, noise: Stream, noiseSd: number, digits: number) => {
+    let sum = 0;
+    let min = Infinity;
+    let max = -Infinity;
+    for (let j = 0; j < samples; j += 1) {
+      const t = start + ((j + 0.5) * bucketMs) / samples;
+      const v = fn(t) + noiseSd * noise.gauss(t / MINUTE_MS);
+      sum += v;
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    }
+    return { mean: round(sum / samples, 1), min: round(min - noiseSd, digits), max: round(max + noiseSd, digits) };
   };
 
-  const sync = (userId: string, iso: string) =>
-    push({
-      userId,
-      name: "sync.completed",
-      source: "astra-app",
-      at: at(iso),
-      properties: { origin: "manual" },
-    });
+  const firstHour = Math.ceil(startedAt / HOUR_MS) * HOUR_MS;
+  const first3h = Math.ceil(startedAt / H3) * H3;
+  const rawStart1 = Math.floor((anchor - RAW_WINDOW_MS) / HOUR_MS) * HOUR_MS;
+  const rawStart3 = Math.floor((anchor - RAW_WINDOW_MS) / H3) * H3;
 
-  const startedAt = at(MOCK_MISSION_START);
-  push({
-    name: "mission.started",
-    source: "mission-control",
-    at: startedAt,
-    properties: { origin: "manual", name: MISSION_NAME },
-  });
+  push({ name: "mission.started", source: "mission-control", at: startedAt, properties: { origin: "manual", name: MISSION_NAME } });
 
-  /* ----- Elena Vasquez (AX-01) ----- */
-  const elena = options.userIds["AX-01"];
-  if (elena) {
-    const hr = heartRateSlots();
-    const annotations = new Map([
-      [37, `Peak of 84 bpm on ${monthDay(new Date(currentBucket - (55 - 37) * BUCKET_MS))} during the exercise session`],
-    ]);
-    aggregates({
-      userId: elena,
-      source: watch(1),
-      metric: "heart_rate",
-      unit: "bpm",
-      values: hr.values,
-      samplesPerBucket: 36,
-      spread: (value, slot) => ({
-        min: value - 7 - (slot % 3),
-        max: hr.peaks.has(slot) ? 118 + (slot % 5) * 5 : value + 6 + (slot % 4),
-      }),
-      annotations,
-    });
-    aggregates({
-      userId: elena,
-      source: oximeter(1),
-      metric: "spo2",
-      unit: "%",
-      values: spo2Slots(),
-      samplesPerBucket: 18,
-      spread: (value) => ({ min: value - 1, max: Math.min(100, value + 1) }),
-    });
-    aggregates({
-      userId: elena,
-      source: vest(1),
-      metric: "respiratory_rate",
-      unit: "/min",
-      values: respiratorySlots(),
-      samplesPerBucket: 36,
-      spread: (value) => ({ min: value - 2, max: value + 2 }),
-    });
+  /* ===================================================== crew */
+  for (const member of CREW) {
+    const userId = options.userIds[member.code];
+    if (!userId) continue;
+    const code = member.code;
+    const story = buildStory(code, clock);
+    stories[code] = story;
+    const persona = story.persona;
+    const body = physiology(story, clock);
+    const hrNoise = stream(code, "hr-noise");
+    const spo2Noise = stream(code, "spo2-noise");
+    const rrNoise = stream(code, "rr-noise");
 
-    // Latest vitals and the "Latest readings" list (mock recentVitals).
-    fromDevice({ userId: elena, source: watch(1), metric: "heart_rate", value: 74, unit: "bpm", at: at("2026-11-14T14:05:30Z") });
-    fromDevice({ userId: elena, source: vest(1), metric: "respiratory_rate", value: 14, unit: "/min", at: at("2026-11-14T14:05:00Z") });
-    fromDevice({ userId: elena, source: oximeter(1), metric: "spo2", value: 97, unit: "%", at: at("2026-11-14T14:04:00Z"), delayMs: 2000 });
-    fromDevice({ userId: elena, source: watch(1), metric: "heart_rate", value: 112, unit: "bpm", at: at("2026-11-14T13:52:00Z"), quality: "suspect", qualityReason: "motion artifact" });
-    manual({ userId: elena, metric: "blood_pressure", value: null, unit: "mmHg", at: at("2026-11-13T21:00:00Z"), quality: "missing", qualityReason: "unanswered request", delayMs: 0 });
-    for (const reading of BLOOD_PRESSURE) {
-      manual({
-        userId: elena,
-        metric: "blood_pressure",
-        value: reading.systolic,
-        unit: "mmHg",
-        at: at(reading.at),
-        extra: { components: { systolic: reading.systolic, diastolic: reading.diastolic } },
+    /* ---- heart rate: hourly aggregates, then raw readings every minute ---- */
+    const hrMeans: { at: number; value: number }[] = [];
+    const annotateDays = new Map<number, string>();
+    for (const ago of persona.evas) annotateDays.set(ago, "EVA");
+    if (code === STORY.illness.code) annotateDays.set(57, "fever");
+    const peaks = new Map<number, { index: number; value: number }>();
+    for (let start = firstHour; start < rawStart1; start += HOUR_MS) {
+      const bucket = summarizeBucket(body.heartRate, start, HOUR_MS, 12, hrNoise, 1.5, 0);
+      hrMeans.push({ at: start, value: bucket.mean });
+      const ago = clock.agoOf(start);
+      if (annotateDays.has(ago)) {
+        const peak = peaks.get(ago);
+        if (!peak || bucket.mean > peak.value) peaks.set(ago, { index: rows.length, value: bucket.mean });
+      }
+      aggregate({ userId, source: watch(code), metric: "heart_rate", unit: "bpm", start, bucketMs: HOUR_MS, value: bucket.mean, min: bucket.min, max: bucket.max, count: 60 });
+    }
+    for (const [ago, peak] of peaks) {
+      const row = rows[peak.index];
+      const date = new Date(row.occurredAt as Date);
+      const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      (row.properties as Record<string, unknown>).annotation = annotateDays.get(ago) === "EVA"
+        ? `EVA on ${day}: average of ${Math.round(peak.value)} bpm over the hour`
+        : `Fever on ${day}: resting heart rate up (${Math.round(peak.value)} bpm)`;
+    }
+    const hrRaw: { at: number; value: number }[] = [];
+    for (let t = body.lastReading; t >= rawStart1; t -= MINUTE_MS) {
+      const value = t === body.lastReading ? persona.latest.heartRate : Math.round(body.heartRate(t) + 1.5 * hrNoise.gauss(t / MINUTE_MS));
+      hrRaw.push({ at: t, value });
+    }
+    for (const reading of hrRaw.reverse()) {
+      fromDevice({ userId, source: watch(code), metric: "heart_rate", value: reading.value, unit: "bpm", at: reading.at });
+    }
+
+    /* ---- SpO₂ and breathing rate: 3-hour aggregates, then raw readings ---- */
+    const spo2Means: number[] = [];
+    const rrMeans: number[] = [];
+    for (let start = first3h; start < rawStart3; start += H3) {
+      const spo2 = summarizeBucket(body.spo2, start, H3, 18, spo2Noise, 0.5, 0);
+      const spo2Max = Math.min(100, spo2.max);
+      aggregate({ userId, source: oximeter(code), metric: "spo2", unit: "%", start, bucketMs: H3, value: Math.min(99.5, spo2.mean), min: spo2.min, max: spo2Max, count: 180 });
+      const rr = summarizeBucket(body.respiratoryRate, start, H3, 18, rrNoise, 0.6, 0);
+      aggregate({ userId, source: vest(code), metric: "respiratory_rate", unit: "/min", start, bucketMs: H3, value: rr.mean, min: rr.min, max: rr.max, count: 180 });
+      if (start >= anchor - 31 * DAY_MS) {
+        spo2Means.push(Math.min(99.5, spo2.mean));
+        rrMeans.push(rr.mean);
+      }
+    }
+    const spo2Last = code === "AX-03" ? anchor - 8 * MINUTE_MS : anchor - 2 * MINUTE_MS;
+    const spo2Raw: { at: number; value: number }[] = [];
+    for (let t = spo2Last; t >= rawStart3; t -= 5 * MINUTE_MS) {
+      spo2Raw.push({ at: t, value: t === spo2Last ? persona.latest.spo2 : clamp(Math.round(body.spo2(t) + 0.5 * spo2Noise.gauss(t / MINUTE_MS)), 85, 100) });
+    }
+    for (const reading of spo2Raw.reverse()) {
+      fromDevice({ userId, source: oximeter(code), metric: "spo2", value: reading.value, unit: "%", at: reading.at, delayMs: 2000 });
+    }
+    const rrLast = code === "AX-03" ? anchor - 8 * MINUTE_MS : anchor - MINUTE_MS;
+    const rrRaw: { at: number; value: number }[] = [];
+    for (let t = rrLast; t >= rawStart3; t -= 2 * MINUTE_MS) {
+      rrRaw.push({ at: t, value: t === rrLast ? persona.latest.respiratoryRate : clamp(Math.round(body.respiratoryRate(t) + 0.5 * rrNoise.gauss(t / MINUTE_MS)), 8, 32) });
+    }
+    for (const reading of rrRaw.reverse()) {
+      fromDevice({ userId, source: vest(code), metric: "respiratory_rate", value: reading.value, unit: "/min", at: reading.at });
+    }
+
+    /* ---- readings kept out of the charts: suspect values ---- */
+    const suspect: Record<string, { metric: "heart_rate" | "spo2"; value: number; minutesAgo: number; reason: string }> = {
+      "AX-01": { metric: "heart_rate", value: 112, minutesAgo: 14, reason: "motion artifact" },
+      "AX-04": { metric: "spo2", value: 84, minutesAgo: 312, reason: "probe displaced" },
+      "AX-05": { metric: "heart_rate", value: 171, minutesAgo: 545, reason: "motion artifact" },
+    };
+    const odd = suspect[code];
+    if (odd) {
+      fromDevice({
+        userId,
+        source: odd.metric === "heart_rate" ? watch(code) : oximeter(code),
+        metric: odd.metric,
+        value: odd.value,
+        unit: odd.metric === "heart_rate" ? "bpm" : "%",
+        at: anchor - odd.minutesAgo * MINUTE_MS - 20_000,
+        quality: "suspect",
+        qualityReason: odd.reason,
       });
     }
-    fromDevice({ userId: elena, source: oximeter(1), metric: "spo2", value: 98, unit: "%", at: at("2026-11-13T14:00:00Z") });
 
-    reference(elena, "heart_rate", "bpm", 62, 78, "P10–P90 over 30 days");
-    reference(elena, "spo2", "%", 97, 99, "P10–P90 over 30 days");
-    reference(elena, "respiratory_rate", "/min", 12, 16, "P10–P90 over 30 days");
-    reference(elena, "sleep_duration", "min", 380, 440, "30-day average: 6 h 50 min", 410);
-
-    // 14 nights of sleep with bed/wake times and the perceived quality on waking.
-    SLEEP_NIGHTS_MIN.forEach((durationMin, i) => {
-      const wakeAt = plus(at(`2026-11-${String(i + 1).padStart(2, "0")}T05:00:00Z`), WAKE_JITTER_MIN[i] * MINUTE_MS);
-      const bedAt = plus(wakeAt, -durationMin * MINUTE_MS);
+    /* ---- sleep and sleep quality ---- */
+    for (const night of story.nights) {
       fromDevice({
-        userId: elena,
-        source: watch(1),
+        userId,
+        source: watch(code),
         metric: "sleep_duration",
-        value: durationMin,
+        value: night.durationMin,
         unit: "min",
-        at: wakeAt,
+        at: night.wakeAt,
         delayMs: 2 * MINUTE_MS,
-        extra: { bedAt: bedAt.toISOString(), wakeAt: wakeAt.toISOString() },
+        extra: { bedAt: new Date(night.bedAt).toISOString(), wakeAt: new Date(night.wakeAt).toISOString() },
       });
-      manual({
-        userId: elena,
-        metric: "sleep_quality",
-        value: SLEEP_QUALITY[i],
-        unit: "/5",
-        at: plus(wakeAt, 20 * MINUTE_MS),
-        label: "Questionnaire on waking",
-      });
-      if (i === 13) {
-        const answeredAt = plus(wakeAt, 20 * MINUTE_MS);
+      if (night.quality !== null && night.qualityAt !== null) {
+        manual({ userId, metric: "sleep_quality", value: night.quality, unit: "/5", at: night.qualityAt, label: "Questionnaire on waking" });
+      }
+    }
+
+    /* ---- daily entries ---- */
+    const qIds = stream(code, "questionnaire-ids");
+    for (const day of [...story.days].reverse()) {
+      const q = day.questionnaire;
+      if (q && q.status !== "overdue" && q.answeredAt !== null && q.answeredAt <= anchor) {
         push({
-          userId: elena, name: "questionnaire.daily_wellbeing", source: "manual", at: answeredAt,
-          properties: { origin: "manual", clientId: Bun.randomUUIDv7(), requestId: null, dueAt: wakeAt.toISOString(), status: "completed", answers: { fatigue: 4, mood: 2, stress: 3, sleep_quality: SLEEP_QUALITY[i] } },
+          userId,
+          name: "questionnaire.daily_wellbeing",
+          source: "manual",
+          at: q.answeredAt,
+          receivedAt: q.answeredAt + MINUTE_MS,
+          properties: {
+            origin: "manual",
+            clientId: uuidFor(q.answeredAt, qIds, day.ago),
+            requestId: requestId(code, "wellbeing", clock.dayKey(day.ago)),
+            dueAt: new Date(q.dueAt).toISOString(),
+            status: q.status,
+            answers: q.answers ?? {},
+            note: q.note,
+          },
         });
       }
-    });
+      for (const drink of day.drinks) {
+        manual({ userId, metric: "hydration", value: drink.volumeMl, unit: "mL", at: drink.at, extra: { drink: drink.drink } });
+      }
+      for (const weighIn of day.weighIns) {
+        fromDevice({ userId, source: scale(code), metric: "body_mass", value: weighIn.kg, unit: "kg", at: weighIn.at, delayMs: MINUTE_MS });
+      }
+      for (const temperature of day.temperatures) {
+        manual({ userId, metric: "body_temperature", value: temperature.value, unit: "°C", at: temperature.at, label: "Thermometer · manual entry" });
+      }
+      const bp = day.bloodPressure;
+      if (bp && "at" in bp) {
+        manual({
+          userId,
+          metric: "blood_pressure",
+          value: bp.systolic,
+          unit: "mmHg",
+          at: bp.at,
+          label: "Blood pressure cuff · manual entry",
+          extra: { components: { systolic: bp.systolic, diastolic: bp.diastolic } },
+        });
+      } else if (bp) {
+        // Elena's unanswered protocol reading: an explicit "no reading" marker.
+        manual({ userId, metric: "blood_pressure", value: null, unit: "mmHg", at: bp.missedDueAt + 6 * HOUR_MS, quality: "missing", qualityReason: "unanswered request", delayMs: 0 });
+      }
+      const last = day.sessions[day.sessions.length - 1];
+      if (last) {
+        const end = last.startedAt + last.minutes * MINUTE_MS;
+        const from = Math.round(last.avgHr + 0.5 * (last.peakHr - last.avgHr));
+        const drop = Math.round(18 + 10 * stream(code, "recovery").unit(day.ago) + (code === "AX-05" ? 4 : code === "AX-04" ? -3 : 0) - 8 * day.illness);
+        fromDevice({ userId, source: watch(code), metric: "recovery_hr_1min", value: -drop, unit: "bpm", at: end + MINUTE_MS, extra: { components: { from, to: from - drop } } });
+      }
+      for (const session of day.sessions) {
+        if (session.rpe === null) continue;
+        const at = session.startedAt + (session.minutes + 7) * MINUTE_MS;
+        if (at <= anchor) manual({ userId, metric: "perceived_exertion", value: session.rpe, unit: "/10", at, label: "Post-session entry" });
+      }
+    }
 
-    // Experimental sleep forecast (mock sleepForecast), kept apart from observations.
-    const generatedAt = at("2026-11-14T06:00:00Z");
-    [
-      { at: "2026-11-15T05:00:00Z", value: 282, lower: 261, upper: 303 },
-      { at: "2026-11-16T05:00:00Z", value: 276, lower: 246, upper: 306 },
-      { at: "2026-11-17T05:00:00Z", value: 270, lower: 235, upper: 305 },
-    ].forEach((point, index) =>
+    /* ---- personal dose: daily rate and cumulative, then a packet every 30 min ---- */
+    const weak = code === "AX-01"; // AX-01's dosimeter keeps a weak signal: rare packets
+    const lastPacket = anchor - (weak ? 8 : 3) * MINUTE_MS;
+    const dose = doseModel(story, clock, lastPacket);
+    const packets = new Set<number>();
+    for (let p = lastPacket; p >= rawStart1; p -= 30 * MINUTE_MS) {
+      if (!weak || p < anchor - 3 * HOUR_MS) packets.add(p);
+    }
+    if (weak) [lastPacket, anchor - 80 * MINUTE_MS, anchor - 125 * MINUTE_MS].forEach((p) => packets.add(p));
+    const midnights: number[] = [];
+    for (let m = Math.ceil(startedAt / DAY_MS) * DAY_MS; m < rawStart1; m += DAY_MS) if (m > startedAt) midnights.push(m);
+    const marks = [
+      ...midnights.map((at) => ({ at, kind: "day" as const })),
+      { at: rawStart1, kind: "day" as const },
+      ...[...packets].map((at) => ({ at, kind: "packet" as const })),
+    ].sort((a, b) => a.at - b.at);
+    const STEP = 5 * MINUTE_MS;
+    let cumulative = 0;
+    let cursor = startedAt;
+    let dayFrom = startedAt;
+    let daySum = 0;
+    for (const mark of marks) {
+      while (cursor < mark.at) {
+        const dt = Math.min(STEP, mark.at - cursor);
+        const rate = dose.rate(cursor);
+        cumulative += (rate * dt) / HOUR_MS / 1000;
+        daySum += rate * dt;
+        cursor += dt;
+      }
+      if (mark.kind === "day") {
+        // Daily mean dose rate, at the middle of the day, and the cumulative dose at midnight.
+        if (mark.at > dayFrom) {
+          fromDevice({ userId, source: dosimeter(code), metric: "radiation_dose_rate", value: round(daySum / (mark.at - dayFrom), 1), unit: "µGy/h", at: Math.round((dayFrom + mark.at) / 2 / MINUTE_MS) * MINUTE_MS });
+        }
+        if (mark.at !== rawStart1) {
+          fromDevice({ userId, source: dosimeter(code), metric: "radiation_dose_cumulative", value: round(cumulative, 2), unit: "mGy", at: mark.at });
+        }
+        dayFrom = mark.at;
+        daySum = 0;
+        continue;
+      }
+      const isLast = mark.at === lastPacket;
+      fromDevice({ userId, source: dosimeter(code), metric: "radiation_dose_rate", value: isLast ? 9.1 : round(dose.rate(mark.at), 1), unit: "µGy/h", at: mark.at });
+      if (isLast || weak || (mark.at - lastPacket) % HOUR_MS === 0) {
+        // The last packet carries exactly the dose the live dosimeter starts from.
+        fromDevice({ userId, source: dosimeter(code), metric: "radiation_dose_cumulative", value: isLast ? dose.target : round(cumulative, 2), unit: "mGy", at: mark.at });
+      }
+    }
+
+    /* ---- personal references (P10–P90 over the last 30 days) ---- */
+    const refAt = Math.min(anchor - MINUTE_MS, clock.todayStart + 6 * HOUR_MS);
+    const windowStart = refAt - 30 * DAY_MS;
+    const hourlyRaw = (readings: { at: number; value: number }[], bucketMs: number) => {
+      const buckets = new Map<number, number[]>();
+      for (const reading of readings) {
+        if (reading.at > refAt) continue;
+        const key = Math.floor(reading.at / bucketMs) * bucketMs;
+        buckets.set(key, [...(buckets.get(key) ?? []), reading.value]);
+      }
+      return [...buckets.values()].map((values) => values.reduce((a, b) => a + b, 0) / values.length);
+    };
+    const hrValues = [...hrMeans.filter((m) => m.at >= windowStart).map((m) => m.value), ...hourlyRaw(hrRaw, HOUR_MS)];
+    const spo2Values = [...spo2Means, ...hourlyRaw(spo2Raw, H3)];
+    const rrValues = [...rrMeans, ...hourlyRaw(rrRaw, H3)];
+    const sleepWindow = story.nights.filter((night) => night.wakeAt >= windowStart && night.wakeAt <= refAt).map((night) => night.durationMin);
+    const tempWindow = story.days.flatMap((day) => day.temperatures).filter((entry) => entry.at >= windowStart && entry.at <= refAt).map((entry) => entry.value);
+    const references: Scenario["summary"][string]["references"] = {};
+    const reference = (metric: string, unit: string, values: number[], digits: number, withMean = false) => {
+      const range = personalRange(values);
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const low = round(range.low, digits);
+      const high = round(range.high, digits);
+      const method = withMean ? `30-day average: ${formatDuration(mean)}` : "P10–P90 over 30 days";
+      references[metric] = { low, high, method, ...(withMean ? { mean: Math.round(mean) } : {}) };
       push({
-        userId: elena,
+        userId,
+        name: "reference.personal",
+        source: "reference-engine",
+        metric,
+        value: withMean ? Math.round(mean) : round((low + high) / 2, digits),
+        unit,
+        at: refAt,
+        properties: { origin: "derived", low, high, window: "30d", method, mean: withMean ? Math.round(mean) : undefined, samples: values.length },
+      });
+    };
+    reference("heart_rate", "bpm", hrValues, 0);
+    reference("spo2", "%", spo2Values, 0);
+    reference("respiratory_rate", "/min", rrValues, 0);
+    reference("sleep_duration", "min", sleepWindow, 0, true);
+    reference("body_temperature", "°C", tempWindow, 1);
+
+    /* ---- experimental sleep forecast, as the API would compute it this morning ---- */
+    const observations = story.nights.filter((night) => night.wakeAt <= refAt).map((night) => ({ at: night.wakeAt, value: night.durationMin }));
+    const forecast = sleepForecast(observations, 3);
+    forecast?.points.forEach((point, index) =>
+      push({
+        userId,
         name: "forecast",
         source: "forecast-engine",
         metric: "sleep_duration",
         value: point.value,
         unit: "min",
-        at: at(point.at),
-        receivedAt: generatedAt,
+        at: Date.parse(point.at),
+        receivedAt: refAt,
         properties: {
           origin: "predicted",
           experimental: true,
-          method: "linear_regression",
-          trainingWindow: "14 nights",
-          generatedAt: generatedAt.toISOString(),
+          method: forecast.method,
+          trainingWindow: forecast.trainingWindow,
+          generatedAt: new Date(refAt).toISOString(),
           step: index + 1,
           lower: point.lower,
           upper: point.upper,
@@ -692,303 +759,94 @@ export function buildScenario(options: ScenarioOptions): Scenario {
       }),
     );
 
-    for (const response of QUESTIONNAIRES) {
+    /* ---- devices, crew assessment and last sync ---- */
+    const deviceStatus = (source: Source, kind: string, label: string, status: string, at: number) =>
       push({
-        userId: elena,
-        name: "questionnaire.daily_wellbeing",
-        source: "manual",
-        at: at(response.answered),
-        receivedAt: plus(at(response.answered), MINUTE_MS),
-        properties: {
-          origin: "manual",
-          clientId: Bun.randomUUIDv7(),
-          requestId: null,
-          dueAt: at(response.due).toISOString(),
-          answers: response.answers,
-          status: "completed",
-        },
+        userId,
+        name: "device.status",
+        source: source.id,
+        at,
+        properties: { origin: "simulated_device", deviceId: source.id, kind, label, simulated: true, status, assignedAstronautId: code },
       });
-    }
+    deviceStatus(watch(code), "watch", "Watch", "connected", body.lastReading);
+    deviceStatus(vest(code), "vest", "Smart vest", "connected", rrLast);
+    deviceStatus(oximeter(code), "oximeter", "Oximeter", "connected", spo2Last);
+    deviceStatus(dosimeter(code), "dosimeter", "Personal dosimeter", weak ? "weak_signal" : "connected", lastPacket);
 
-    for (const entry of [...hydrationHistory(0), ...HYDRATION_ELENA]) {
-      manual({ userId: elena, metric: "hydration", value: entry.volumeMl, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
-    }
-
-    for (const recovery of RECOVERY) {
-      fromDevice({
-        userId: elena,
-        source: watch(1),
-        metric: "recovery_hr_1min",
-        value: recovery.to - recovery.from,
-        unit: "bpm",
-        at: at(recovery.at),
-        extra: { components: { from: recovery.from, to: recovery.to } },
-      });
-    }
-    manual({ userId: elena, metric: "perceived_exertion", value: 6, unit: "/10", at: at("2026-11-14T09:58:00Z"), label: "Post-session entry" });
-
-    for (const mass of BODY_MASS) {
-      push({
-        userId: elena,
-        name: "measurement",
-        source: "mass-01",
-        metric: "body_mass",
-        value: mass.kg,
-        unit: "kg",
-        at: at(mass.at),
-        receivedAt: plus(at(mass.at), MINUTE_MS),
-        properties: { origin: "simulated_device", sourceLabel: "Inertial scale (simulated)", quality: "valid" },
-      });
-    }
-
-    // Personal dosimeter: daily cumulative dose since mission day 1 and a 24 h dose rate.
-    for (let day = 0; day < 41; day += 1) {
-      fromDevice({
-        userId: elena,
-        source: dosimeter(1),
-        metric: "radiation_dose_cumulative",
-        value: Math.round((((day + 1) * 18.4) / 42) * 100) / 100,
-        unit: "mGy",
-        at: plus(at("2026-10-03T01:00:00Z"), day * DAY_MS),
-      });
-    }
-    fromDevice({ userId: elena, source: dosimeter(1), metric: "radiation_dose_cumulative", value: 18.4, unit: "mGy", at: at("2026-11-14T13:58:00Z") });
-    const ratePattern = [9.0, 9.2, 9.1, 8.9, 9.3, 9.1];
-    const rateTimes: Date[] = [];
-    for (let t = Date.parse("2026-11-13T14:30:00Z"); t <= Date.parse("2026-11-14T12:00:00Z"); t += 30 * MINUTE_MS) {
-      rateTimes.push(at(new Date(t).toISOString()));
-    }
-    // Weak signal: packets become sparse after midday.
-    rateTimes.push(at("2026-11-14T12:41:00Z"), at("2026-11-14T13:20:00Z"), at("2026-11-14T13:58:00Z"));
-    rateTimes.forEach((time, index) => {
-      fromDevice({
-        userId: elena,
-        source: dosimeter(1),
-        metric: "radiation_dose_rate",
-        value: index === rateTimes.length - 1 ? 9.1 : ratePattern[index % ratePattern.length],
-        unit: "µGy/h",
-        at: time,
-      });
+    const assessment = CREW_STATUS[code];
+    const assessedAt: Record<string, number> = {
+      "AX-01": anchor - 12 * MINUTE_MS,
+      "AX-03": anchor - 8 * MINUTE_MS + 11_000,
+      "AX-05": anchor - 33 * MINUTE_MS,
+    };
+    push({
+      userId,
+      name: "crew.status",
+      source: "crew-assessment",
+      at: assessedAt[code] ?? refAt,
+      properties: { origin: "derived", ...assessment },
     });
+    const syncMinutes: Record<string, number> = { "AX-01": 4, "AX-02": 1, "AX-03": 2, "AX-04": 6, "AX-05": 9 };
+    push({ userId, name: "sync.completed", source: "astra-app", at: anchor - syncMinutes[code] * MINUTE_MS, properties: { origin: "manual" } });
 
-    deviceStatus({ userId: elena, id: "watch-01", kind: "watch", label: "Watch", status: "connected", at: at("2026-11-14T14:05:30Z"), astronautCode: "AX-01" });
-    deviceStatus({ userId: elena, id: "vest-01", kind: "vest", label: "Smart vest", status: "connected", at: at("2026-11-14T14:05:00Z"), astronautCode: "AX-01" });
-    deviceStatus({ userId: elena, id: "oxi-01", kind: "oximeter", label: "Oximeter", status: "connected", at: at("2026-11-14T14:04:00Z"), astronautCode: "AX-01" });
-    deviceStatus({ userId: elena, id: "DP-01", kind: "dosimeter", label: "Personal dosimeter", status: "weak_signal", at: at("2026-11-14T13:58:00Z"), astronautCode: "AX-01" });
-
-    crewStatus(elena, "AX-01");
-    sync(elena, "2026-11-14T14:02:00Z");
+    const lastNights = story.nights.slice(-5).map((night) => night.durationMin);
+    summary[code] = {
+      doseMGy: dose.target,
+      references,
+      last5NightsMin: Math.round(lastNights.reduce((a, b) => a + b, 0) / lastNights.length),
+    };
   }
 
-  /* ----- Other crew members: complete personal screen histories ----- */
-  for (const profile of OTHER_CREW) {
-    const userId = options.userIds[profile.code];
-    if (!userId) continue;
-    const n = Number(profile.code.slice(-1));
-    const syncAt = at(profile.syncAt);
-    const vitalsAt = profile.vitalsAt ? at(profile.vitalsAt) : plus(syncAt, -MINUTE_MS);
-    const heartRateAt = profile.vitalsAt ? vitalsAt : plus(vitalsAt, 30_000);
-    const spo2At = profile.vitalsAt ? vitalsAt : plus(syncAt, -2 * MINUTE_MS);
-
-    const hrOffsets = [-4, -6, -2, 1, 3, 0, 2, 0];
-    aggregates({
-      userId,
-      source: watch(n),
-      metric: "heart_rate",
-      unit: "bpm",
-      values: Array.from({ length: 56 }, (_, i) => profile.heartRate + hrOffsets[i % hrOffsets.length]),
-      samplesPerBucket: 36,
-      spread: (value) => ({ min: value - 7, max: value + 9 }),
-    });
-    aggregates({
-      userId,
-      source: oximeter(n),
-      metric: "spo2",
-      unit: "%",
-      values: Array.from({ length: 56 }, (_, i) =>
-        profile.spo2Trend && i >= 48
-          ? profile.spo2Trend[i - 48]
-          : Math.min(100, (profile.spo2Trend ? 98 : profile.spo2) + [0, 1, 0, 0, -1, 0, 1, 0][i % 8])),
-      samplesPerBucket: 18,
-      spread: (value) => ({ min: value - 1, max: Math.min(100, value + 1) }),
-    });
-    aggregates({
-      userId,
-      source: vest(n),
-      metric: "respiratory_rate",
-      unit: "/min",
-      values: Array.from({ length: 56 }, (_, i) => profile.respiratoryRate + [0, 1, 0, -1, 0, 1, 0, 0][i % 8]),
-      samplesPerBucket: 36,
-      spread: (value) => ({ min: value - 2, max: value + 2 }),
-    });
-
-    fromDevice({ userId, source: watch(n), metric: "heart_rate", value: profile.heartRate, unit: "bpm", at: heartRateAt });
-    fromDevice({ userId, source: oximeter(n), metric: "spo2", value: profile.spo2, unit: "%", at: spo2At, delayMs: 2000 });
-    fromDevice({ userId, source: vest(n), metric: "respiratory_rate", value: profile.respiratoryRate, unit: "/min", at: vitalsAt });
-
-    const wakeAt = plus(at("2026-11-14T05:00:00Z"), profile.wakeShiftMin * MINUTE_MS);
-    Array.from({ length: 14 }, (_, i) => i).forEach((i) => {
-      const wake = plus(wakeAt, (i - 13) * DAY_MS);
-      const durationMin = profile.sleepMin + (i === 13 ? 0 : [-12, 8, -5, 15, 0, 6, -8][i % 7]);
-      fromDevice({
-        userId, source: watch(n), metric: "sleep_duration", value: durationMin, unit: "min",
-        at: wake, delayMs: 2 * MINUTE_MS,
-        extra: { bedAt: plus(wake, -durationMin * MINUTE_MS).toISOString(), wakeAt: wake.toISOString() },
-      });
-      manual({ userId, metric: "sleep_quality", value: 3 + ((i + n) % 2), unit: "/5", at: plus(wake, 20 * MINUTE_MS), label: "Questionnaire on waking" });
-      if (i === 13) {
-        push({
-          userId, name: "questionnaire.daily_wellbeing", source: "manual", at: plus(wake, 20 * MINUTE_MS),
-          properties: { origin: "manual", clientId: Bun.randomUUIDv7(), requestId: null, dueAt: wake.toISOString(), status: "completed", answers: { fatigue: 2 + ((i + n) % 3), mood: 3 + (i % 2), stress: 2 + (n % 2), sleep_quality: 3 + ((i + n) % 2) } },
-        });
-      }
-      if ([8, 9, 11, 12].includes(i)) {
-        const answeredAt = plus(at("2026-11-14T12:00:00Z"), (i - 13) * DAY_MS);
-        push({
-          userId, name: "questionnaire.daily_wellbeing", source: "manual", at: answeredAt,
-          properties: {
-            origin: "manual", clientId: Bun.randomUUIDv7(), requestId: null,
-            dueAt: answeredAt.toISOString(), status: "completed",
-            answers: { fatigue: 2 + ((i + n) % 3), mood: 3 + (i % 2), stress: 2 + (n % 2), sleep_quality: 3 + ((i + n) % 2) },
-          },
-        });
-      }
-    });
-
-    const generatedAt = plus(wakeAt, HOUR_MS);
-    for (let step = 1; step <= 3; step += 1) {
-      push({
-        userId, name: "forecast", source: "forecast-engine", metric: "sleep_duration",
-        value: profile.sleepMin, unit: "min", at: plus(wakeAt, step * DAY_MS), receivedAt: generatedAt,
-        properties: { origin: "predicted", experimental: true, method: "linear_regression", trainingWindow: "14 nights", generatedAt: generatedAt.toISOString(), step, lower: profile.sleepMin - 20 * step, upper: profile.sleepMin + 20 * step },
-      });
-    }
-
-    for (const reading of BLOOD_PRESSURE) {
-      const systolic = reading.systolic + n;
-      manual({ userId, metric: "blood_pressure", value: systolic, unit: "mmHg", at: at(reading.at), extra: { components: { systolic, diastolic: reading.diastolic + n } } });
-    }
-    for (const reading of BODY_MASS) {
-      fromDevice({ userId, source: { id: `mass-${n}`, label: "Inertial scale (simulated)" }, metric: "body_mass", value: Math.round((reading.kg + n * 2) * 10) / 10, unit: "kg", at: at(reading.at) });
-    }
-    // Past days only: today's drinks of the other crew members are left as they were.
-    for (const entry of hydrationHistory(n)) {
-      manual({ userId, metric: "hydration", value: entry.volumeMl, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
-    }
-    for (const recovery of RECOVERY) {
-      fromDevice({ userId, source: watch(n), metric: "recovery_hr_1min", value: recovery.to - recovery.from, unit: "bpm", at: at(recovery.at), extra: { components: { from: recovery.from, to: recovery.to } } });
-    }
-    manual({ userId, metric: "perceived_exertion", value: 5 + (n % 3), unit: "/10", at: at("2026-11-14T10:12:00Z") });
-
-    for (let day = 0; day < 42; day += 1) {
-      fromDevice({ userId, source: dosimeter(n), metric: "radiation_dose_cumulative", value: Math.round(((day + 1) * (17 + n / 2) / 42) * 100) / 100, unit: "mGy", at: day === 41 ? plus(syncAt, -3 * MINUTE_MS) : plus(at("2026-10-03T01:00:00Z"), day * DAY_MS) });
-    }
-    for (let slot = 0; slot < 48; slot += 1) {
-      fromDevice({ userId, source: dosimeter(n), metric: "radiation_dose_rate", value: 9 + n / 10 + (slot % 3) / 10, unit: "µGy/h", at: plus(syncAt, -3 * MINUTE_MS - slot * 30 * MINUTE_MS) });
-    }
-
-    reference(userId, "heart_rate", "bpm", profile.heartRateRef[0], profile.heartRateRef[1], "P10–P90 over 30 days");
-    reference(userId, "spo2", "%", 97, 99, "P10–P90 over 30 days");
-    reference(userId, "respiratory_rate", "/min", profile.respiratoryRef[0], profile.respiratoryRef[1], "P10–P90 over 30 days");
-    reference(userId, "sleep_duration", "min", profile.sleepRef[0], profile.sleepRef[1], "30-day average", profile.sleepRef[2]);
-
-    if (profile.code === "AX-05") {
-      for (const entry of HYDRATION_AX05) {
-        manual({ userId, metric: "hydration", value: entry.volumeMl, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
-      }
-    } else {
-      for (const entry of HYDRATION_ELENA) {
-        manual({ userId, metric: "hydration", value: entry.volumeMl + 50, unit: "mL", at: at(entry.at), extra: { drink: entry.drink } });
-      }
-    }
-
-    deviceStatus({ userId, id: watch(n).id, kind: "watch", label: "Watch", status: "connected", at: heartRateAt, astronautCode: profile.code });
-    deviceStatus({ userId, id: vest(n).id, kind: "vest", label: "Smart vest", status: "connected", at: vitalsAt, astronautCode: profile.code });
-    deviceStatus({ userId, id: oximeter(n).id, kind: "oximeter", label: "Oximeter", status: "connected", at: spo2At, astronautCode: profile.code });
-    deviceStatus({ userId, id: dosimeter(n).id, kind: "dosimeter", label: "Personal dosimeter", status: "connected", at: plus(syncAt, -3 * MINUTE_MS), astronautCode: profile.code });
-
-    crewStatus(userId, profile.code);
-    sync(userId, profile.syncAt);
-  }
-
-  // Backfill sleep before the existing 14-night scenario. Historical demo
-  // records can precede mission.started; recent observations stay unchanged.
-  for (const member of CREW) {
-    const userId = options.userIds[member.code];
-    if (!userId) continue;
-    const n = Number(member.code.slice(-1));
-    const profile = OTHER_CREW.find((item) => item.code === member.code);
-    const baseline = profile?.sleepMin ?? 410;
-    const latestWake = plus(at("2026-11-14T05:00:00Z"), (profile?.wakeShiftMin ?? 0) * MINUTE_MS);
-    for (let ago = 14; latestWake.getTime() - ago * DAY_MS >= historyFrom.getTime(); ago += 1) {
-      const wake = plus(latestWake, -ago * DAY_MS);
-      const durationMin = Math.round(baseline + 18 * Math.sin(ago * 2 * Math.PI / 7 + n)
-        + 12 * Math.sin(ago * 2 * Math.PI / 31 + n) + ((ago * 37 + n * 11) % 19) - 9);
-      fromDevice({
-        userId, source: watch(n), metric: "sleep_duration", value: durationMin, unit: "min",
-        at: wake, delayMs: 2 * MINUTE_MS,
-        extra: { bedAt: plus(wake, -durationMin * MINUTE_MS).toISOString(), wakeAt: wake.toISOString(), historicalDemo: true },
-      });
-      manual({
-        userId, metric: "sleep_quality", value: durationMin < baseline - 15 ? 2 : 3 + ((ago + n) % 2),
-        unit: "/5", at: plus(wake, 20 * MINUTE_MS), label: "Questionnaire on waking",
-        extra: { historicalDemo: true },
-      });
-    }
-  }
-
-  /* ----- Shared environment: five months per module, every 15 min ----- */
-  const lastSample = at("2026-11-14T14:05:00Z");
-  const airlockLast = at(AIRLOCK_LAST_VALID);
+  /* ===================================================== environment */
   for (const channel of ENV_CHANNELS) {
     const sensor = MODULE_SENSORS[channel.module];
-    const end = channel.module === "airlock" ? airlockLast : lastSample;
-    const first = historyFrom.getTime();
-    for (let k = 0; end.getTime() - k * ENV_STEP_MS >= first; k += 1) {
-      fromDevice({
-        userId: null,
-        source: sensor,
-        metric: channel.metric,
-        value: k <= 96
-          ? channelValue(channel, (k * ENV_STEP_MS) / HOUR_MS, k)
-          : roundTo(channelValue(channel, ((k % 96) * ENV_STEP_MS) / HOUR_MS, k)
-            + channel.amplitude * 0.3 * Math.sin(k / (96 * 13)), channel.digits),
-        unit: channel.unit,
-        at: plus(end, -k * ENV_STEP_MS),
-        extra: { module: channel.module },
-      });
+    const s = stream("env", channel.module, channel.metric);
+    const noise = stream("env-noise", channel.module, channel.metric);
+    const value = environmentValue(clock, channel, s);
+    for (let start = firstHour; start < rawStart1; start += HOUR_MS) {
+      const bucket = summarizeBucket(value, start, HOUR_MS, 12, noise, channel.noise, channel.digits);
+      aggregate({ userId: null, source: sensor, metric: channel.metric, unit: channel.unit, start, bucketMs: HOUR_MS, value: round(bucket.mean, Math.max(1, channel.digits)), min: bucket.min, max: bucket.max, count: 60, module: channel.module });
+    }
+    const last = channel.module === "airlock" ? anchor - AIRLOCK_SILENT_MS : anchor - MINUTE_MS;
+    const raw: { at: number; value: number }[] = [];
+    for (let t = last; t >= rawStart1; t -= 5 * MINUTE_MS) {
+      raw.push({ at: t, value: t === last ? channel.latest : round(value(t) + channel.noise * noise.gauss(t / MINUTE_MS), channel.digits) });
+    }
+    for (const reading of raw.reverse()) {
+      fromDevice({ userId: null, source: sensor, metric: channel.metric, value: reading.value, unit: channel.unit, at: reading.at, extra: { module: channel.module } });
     }
   }
   // The airlock sensor stops reporting CO₂ and humidity: explicit missing readings.
-  for (const metric of [
-    { metric: "co2", unit: "mmHg" },
-    { metric: "humidity", unit: "%" },
-  ]) {
+  for (const metric of [{ metric: "co2", unit: "mmHg" }, { metric: "humidity", unit: "%" }]) {
     fromDevice({
       userId: null,
       source: MODULE_SENSORS.airlock,
       metric: metric.metric,
       value: null,
       unit: metric.unit,
-      at: at(AIRLOCK_MISSING),
+      at: anchor - AIRLOCK_MISSING_MS,
       quality: "missing",
       qualityReason: "sensor silent",
       extra: { module: "airlock" },
     });
   }
-
   for (const [module, sensor] of Object.entries(MODULE_SENSORS)) {
     const airlock = module === "airlock";
-    deviceStatus({
-      userId: null,
-      id: sensor.id,
-      kind: "env_sensor",
-      label: sensor.label.replace(" (simulated)", ""),
-      status: airlock ? "offline" : "connected",
-      at: airlock ? at(AIRLOCK_MISSING) : lastSample,
-      module,
+    push({
+      name: "device.status",
+      source: sensor.id,
+      at: airlock ? anchor - AIRLOCK_MISSING_MS : anchor - MINUTE_MS,
+      properties: {
+        origin: "simulated_device",
+        deviceId: sensor.id,
+        kind: "env_sensor",
+        label: sensor.label.replace(" (simulated)", ""),
+        simulated: true,
+        status: airlock ? "offline" : "connected",
+        module,
+      },
     });
   }
 
-  return { anchor, startedAt, rows };
+  return { anchor: new Date(anchor), startedAt: new Date(startedAt), clock, rows, stories, summary };
 }

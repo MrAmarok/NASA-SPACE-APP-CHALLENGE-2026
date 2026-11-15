@@ -85,8 +85,8 @@ test("one fleet process and a standalone device publish through MQTT; the bridge
       }
     }
     const dose = received.find((data) => data.device === "DP-01" && data.metric === "radiation_dose_cumulative");
-    expect(dose.value).toBeGreaterThanOrEqual(18.4);
-    expect(dose.value).toBeLessThan(18.41);
+    expect(dose.value).toBeGreaterThanOrEqual(26.83);
+    expect(dose.value).toBeLessThan(26.84);
     expect(dose.provenance.signal).toBe("weak");
 
     // Stopping one device leaves the others publishing.

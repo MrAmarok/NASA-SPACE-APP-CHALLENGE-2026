@@ -15,5 +15,5 @@ const results = CREW.map(crew => {
 });
 const directory = new URL("../../ml/artifacts/sleep_duration/", import.meta.url);
 await mkdir(directory, { recursive: true });
-await Bun.write(new URL("evaluation.json", directory), JSON.stringify({ generatedAt: now.toISOString(), source: "five-month synthetic seed scenario", unit: "min", results }, null, 2) + "\n");
+await Bun.write(new URL("evaluation.json", directory), JSON.stringify({ generatedAt: now.toISOString(), source: "4-month synthetic seed scenario (5 crew members)", unit: "min", results }, null, 2) + "\n");
 console.log(`Trained and evaluated ${results.length} personal sleep models. Report: ml/artifacts/sleep_duration/evaluation.json`);

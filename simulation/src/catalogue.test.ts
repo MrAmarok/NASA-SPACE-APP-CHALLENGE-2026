@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CREW_BASELINES,
   DEFAULT_CREW,
+  DEFAULT_START_DOSE_MGY,
   defaultFleetOptions,
   deviceFromEnv,
   fleetCatalogue,
@@ -48,8 +49,8 @@ describe("catalogue", () => {
     }).concat(["ENV-LAB-1", "ENV-HAB-1", "ENV-N2-1"]);
     expect(ids).toEqual(expected);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(DEFAULT_CREW).toEqual(["AX-01", "AX-02", "AX-03", "AX-04", "AX-05", "AX-06"]);
-    expect(catalogue.length).toBe(27);
+    expect(DEFAULT_CREW).toEqual(["AX-01", "AX-02", "AX-03", "AX-04", "AX-05"]);
+    expect(catalogue.length).toBe(23);
   });
 
   test("the airlock sensor is silent unless enabled", () => {
@@ -123,7 +124,7 @@ describe("catalogue", () => {
 
   test("vitals continue the seeded latest values with small noise", () => {
     const latest: Record<string, [number, number]> = {
-      "AX-01": [74, 97], "AX-02": [66, 98], "AX-03": [88, 91], "AX-04": [70, 98], "AX-05": [79, 97], "AX-06": [68, 99],
+      "AX-01": [74, 97], "AX-02": [66, 98], "AX-03": [88, 91], "AX-04": [70, 98], "AX-05": [79, 97],
     };
     for (const [code, [heartRate, spo2]] of Object.entries(latest)) {
       const [watch, vest, oximeter] = wearables(code);
@@ -164,19 +165,29 @@ describe("catalogue", () => {
 describe("cumulative dose", () => {
   const dose = (readings: Reading[]) => readings.find((data) => data.metric === "radiation_dose_cumulative")!.value;
 
+  test("each dosimeter starts from its astronaut's seeded dose (mission day 120)", () => {
+    const seeded: Record<string, number> = { "AX-01": 26.83, "AX-02": 26.71, "AX-03": 26.44, "AX-04": 26.78, "AX-05": 26.86 };
+    for (const [code, mGy] of Object.entries(seeded)) {
+      expect(CREW_BASELINES[code].startDoseMGy).toBe(mGy);
+      const dosimeter = wearables(code).find((device) => device.kind === "dosimeter")!;
+      expect(dose(createSimulator(dosimeter, { startedAt: T0 }).next(MISSION, T0))).toBe(mGy);
+    }
+    expect(DEFAULT_START_DOSE_MGY).toBe(26.83);
+  });
+
   test("continues the mission dose and grows with rate × elapsed time", () => {
     const dosimeter = wearables("AX-02").find((device) => device.kind === "dosimeter")!;
     const simulator = createSimulator(dosimeter, { startedAt: T0, random: () => 0.5 });
-    expect(dose(simulator.next(MISSION, T0))).toBe(18.4);
-    let previous = 18.4;
+    expect(dose(simulator.next(MISSION, T0))).toBe(26.71);
+    let previous = 26.71;
     for (let minute = 1; minute <= 60; minute++) {
       const current = dose(simulator.next(MISSION, T0 + minute * 60_000));
       expect(current).toBeGreaterThanOrEqual(previous);
       previous = current;
     }
     // 1 h at 8.9–9.3 µGy/h.
-    expect(previous).toBeGreaterThanOrEqual(18.4089);
-    expect(previous).toBeLessThanOrEqual(18.4093);
+    expect(previous).toBeGreaterThanOrEqual(26.7189);
+    expect(previous).toBeLessThanOrEqual(26.7193);
   });
 
   test("rare weak-signal packets still account for the whole elapsed time", () => {
@@ -184,14 +195,19 @@ describe("cumulative dose", () => {
     const simulator = createSimulator(weak, { startedAt: T0, random: () => 0.5 });
     let last = 0;
     for (let minutes = 0; minutes <= 60; minutes += 5) last = dose(simulator.next(MISSION, T0 + minutes * 60_000));
-    expect(last).toBeGreaterThanOrEqual(18.4089);
-    expect(last).toBeLessThanOrEqual(18.4093);
+    expect(last).toBeGreaterThanOrEqual(26.8389);
+    expect(last).toBeLessThanOrEqual(26.8393);
   });
 
   test("the start dose is configurable", () => {
     const options = fleetOptionsFromEnv({ START_DOSE_MGY: "20.25" });
-    const dosimeter = wearables("AX-04", options).find((device) => device.kind === "dosimeter")!;
-    expect(dose(createSimulator(dosimeter, { startedAt: T0 }).next(MISSION, T0))).toBe(20.25);
+    for (const code of ["AX-01", "AX-04"]) {
+      const dosimeter = wearables(code, options).find((device) => device.kind === "dosimeter")!;
+      expect(dose(createSimulator(dosimeter, { startedAt: T0 }).next(MISSION, T0))).toBe(20.25);
+    }
+    // A crew code the seed does not know starts from the commander's dose.
+    const spare = wearables("AX-07").find((device) => device.kind === "dosimeter")!;
+    expect(dose(createSimulator(spare, { startedAt: T0 }).next(MISSION, T0))).toBe(26.83);
   });
 });
 

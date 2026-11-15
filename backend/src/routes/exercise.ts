@@ -23,7 +23,7 @@ export const exerciseRoutes = new Elysia({ prefix: "/me/exercise" })
         tags: ["ASTRA"],
         summary: "Daily exercise minutes",
         description:
-          "Minutes per day from exercise sessions vs the 60 min goal, rest days, today in progress, statistics, breakdown by type and the next planned session. Days without any session have `minutes: null`.",
+          "Minutes per day from exercise sessions vs the daily goal (preferences `settings.goals.exercise_duration`, default 60 min), rest days, today in progress, statistics, breakdown by type and the next planned session. Days without any session have `minutes: null`.",
         security: [{ bearerAuth: [] }],
       },
     },
