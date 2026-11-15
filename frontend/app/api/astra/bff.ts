@@ -6,7 +6,8 @@
  *  - only forwards whitelisted API roots (docs/Data_API_Interface.md §3), segment by segment,
  *    so a caller cannot point the request (and its token) at another route or host;
  *  - adds `Authorization: Bearer <token>` from the session cookie;
- *  - streams request bodies (JSON or multipart uploads) and responses without buffering;
+ *  - streams request bodies (JSON or multipart uploads) and responses without buffering
+ *    (uploads, document downloads and the CSV export get the long timeout);
  *  - times out → 504 `{ code: "upstream_timeout" }`; unreachable server → 502
  *    `{ code: "upstream_unreachable" }` (the client outbox treats both as "offline");
  *  - maps an upstream 401 to 401 `{ code: "unauthorized" }` so the UI can ask to sign in again.
@@ -211,7 +212,9 @@ export function createForwarder(config: BffConfig) {
 
     const hasBody = method !== "GET" && method !== "HEAD" && request.body !== null;
     const long =
-      (request.headers.get("content-type") ?? "").startsWith("multipart/") || segments[segments.length - 1] === "document";
+      (request.headers.get("content-type") ?? "").startsWith("multipart/") ||
+      segments[segments.length - 1] === "document" ||
+      path === "me/export";
     const timeout = AbortSignal.timeout(long ? config.longTimeoutMs : config.timeoutMs);
     const signal = AbortSignal.any([request.signal, timeout]);
     // A sync request may be sent twice (kept token revoked → PIN): buffer its (small JSON) body.

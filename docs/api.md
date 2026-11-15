@@ -488,6 +488,35 @@ curl -X POST http://localhost:3001/me/medical-records \
   `stats.todayMinutes` and `stats.goalMinutes` are also returned.
 - Exertion can only be recorded on a completed session (`409` otherwise).
 
+### Data export
+
+| Route | Response |
+|---|---|
+| `GET /me/export` | `text/csv` (UTF-8 with BOM), `content-disposition: attachment; filename="orvitals-<code>-<date>.csv"` |
+
+Everything recorded about the signed-in crew member, as one streamed CSV in
+long format — one row per record, the same columns for every kind of record:
+
+```text
+category,id,occurred_at,ended_at,metric,value,unit,source,origin,quality,details
+```
+
+- `category`: `profile`, `preference`, `dashboard`, `reminder_rule`,
+  `data_request`, `alert`, `exercise_session`, `medical_record`,
+  `medical_result`, `medical_note`, `health_observation`, or the telemetry
+  event name (`measurement`, `measurement.aggregate`,
+  `questionnaire.daily_wellbeing`, `forecast`…). Rows are ordered by category
+  (the profile first), then by `occurred_at`.
+- `details`: a JSON object with the rest of the record (components, sleep
+  `bedAt`/`wakeAt`, questionnaire answers, alert text and acknowledgement,
+  note text, dashboard layout…). Timestamps are ISO 8601 UTC.
+- Medical documents are listed (storage key, file name, type, size), not
+  included. PIN and password hashes, badge ids, sessions and API keys are
+  never exported.
+
+The frontend offers it in Settings → Your data
+(`/api/astra/me/export` through the BFF).
+
 ### Demo seed
 
 `buildDomainPlan` (`src/seed/plan.ts`) derives the domain rows of AX-01…AX-05
