@@ -231,7 +231,7 @@ export function LineChart({
         {lastVal != null && (
           <span
             className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ left: `${(x(lastIdx) / W) * 100}%`, top: y(lastVal), background: color }}
+          style={{ left: `${(x(lastIdx) / W) * 100}%`, top: `${(y(lastVal) / height) * 100}%`, background: color }}
           />
         )}
       </div>

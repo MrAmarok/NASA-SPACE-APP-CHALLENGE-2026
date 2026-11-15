@@ -99,6 +99,13 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
   const ref = series.reference;
   const stats = periodStats(series.points);
   const note = series.annotations?.[0]?.label;
+  const levels = [
+    ...series.points.flatMap((point) => point.value != null && Number.isFinite(point.value) ? [point.value] : []),
+    ...(ref ? [ref.low, ref.high] : []),
+  ];
+  const domain: [number, number] = levels.length
+    ? [Math.max(0, Math.floor((Math.min(...levels) - 2) / 5) * 5), Math.ceil((Math.max(...levels) + 2) / 5) * 5]
+    : [0, 100];
   return (
     <WidgetCard icon={WIDGET_META["hr-trend-7d"].icon} title={`Tendance cardiaque ${series.period === "24h" ? "24 h" : series.period === "30d" ? "30 j" : "7 j"}`} tag="simulée · montre">
       <WidgetValue value={series.summary.avg} unit="bpm en moyenne" />
@@ -108,12 +115,12 @@ function HeartRateTrendWidget({ series }: { series: DashboardWidgetData["heartRa
       </WidgetContext>
       <LineChart
         points={series.points}
-        domain={[50, 95]}
+        domain={domain}
         height={96}
         band={ref ? [ref.low, ref.high] : undefined}
         label={`Fréquence cardiaque, période ${series.period}`}
         unit="bpm"
-        className="shrink-0"
+        className="min-h-0 flex-1 h-auto!"
       />
       {note && <p className="truncate text-caption text-fg-3 [@container(max-height:300px)]:hidden">{note}</p>}
     </WidgetCard>
