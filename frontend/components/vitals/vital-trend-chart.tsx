@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatDayMonth, formatNumber, formatTime, formatWeekday } from "@/lib/format";
 import type { MetricSeries, VitalMetric } from "@/lib/types";
-import { indexX, niceScale, thinTicks, timeTicks } from "./trend-scale";
+import { bucketMs, fillPeriod, indexX, niceScale, startsEmpty, thinTicks, timeTicks } from "./trend-scale";
 import { vitalLabel } from "./vitals-meta";
 
 const HEIGHT = 200;
@@ -30,21 +30,30 @@ function rangeLabel(value: number, ref: MetricSeries["reference"]): string | nul
  * zone) and the dashed average, on round ticks with their unit (trend-scale.ts). Day labels
  * (3-hour slots on 24 h, Mondays beyond 10 days) sit under the point they name, with a faint
  * separator; hover or touch shows the nearest reading.
+ *
+ * The X axis is the whole period, bucket by bucket (fillPeriod): days without readings stay
+ * empty instead of the readings being stretched over the width. On 30 days a point is one
+ * day, its average; the day's min–max is in the tooltip, not drawn: a heart rate spans
+ * ~45–140 bpm in a day (sleep, exercise) and a band that wide would flatten the trend.
  */
 export function VitalTrendChart({
   metric,
   series,
   provenance,
+  now,
 }: {
   metric: VitalMetric;
   series: MetricSeries;
   provenance: string;
+  /** Current instant (server clock): the end of the period. */
+  now: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const label = vitalTrendLabel(metric);
   const ref = series.reference;
-  const points = series.points;
+  const { points, dataFrom } = fillPeriod(series.points, { period: series.period, bucket: series.bucket, now });
   const n = points.length;
+  // The drawn values (bucket averages) and the usual range.
   const { domain, ticks } = niceScale(
     Math.min(series.summary.min, ref?.low ?? Infinity),
     Math.max(series.summary.max, ref?.high ?? -Infinity),
@@ -53,8 +62,9 @@ export function VitalTrendChart({
   const pctY = (v: number) => ((domain[1] - v) / (domain[1] - domain[0] || 1)) * 100;
   const periodLabel = series.period === "24h" ? "24 h" : series.period === "30d" ? "30 days" : "7 days";
   const xTicks = thinTicks(timeTicks(points, series.period), n);
-  // Daily buckets carry no meaningful time of day.
-  const daily = n > 1 && Date.parse(points[1].at) - Date.parse(points[0].at) >= 20 * 3_600_000;
+  // Daily buckets carry no meaningful time of day; each day is also drawn as a dot.
+  const daily = (bucketMs(series.bucket) ?? 0) >= 20 * 3_600_000;
+  const partial = startsEmpty(points) && dataFrom;
 
   const track = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -75,6 +85,8 @@ export function VitalTrendChart({
           <>
             Average {formatNumber(series.summary.avg)} {series.unit}
             {ref && ` · the green zone is your usual range (${ref.low}–${ref.high} ${ref.unit})`}
+            {partial && ` · readings since ${formatDayMonth(dataFrom)}`}
+            {daily && " · one point per day (its average)"}
           </>
         }
         provenance={provenance}
@@ -107,6 +119,16 @@ export function VitalTrendChart({
           {xTicks.slice(1).map((t) => (
             <div key={t.at} className="absolute inset-y-0 w-px bg-line-subtle" style={{ left: `${indexX(t.index, n)}%` }} />
           ))}
+          {daily &&
+            points.map((p, i) =>
+              p.value == null ? null : (
+                <span
+                  key={p.at}
+                  className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent"
+                  style={{ left: `${indexX(i, n)}%`, top: `${pctY(p.value)}%` }}
+                />
+              ),
+            )}
           <LineChart
             showYAxis={false}
             points={points}

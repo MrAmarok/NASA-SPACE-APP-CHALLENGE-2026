@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { indexX, niceScale, thinTicks, timeTicks } from "./trend-scale";
+import { bucketMs, fillPeriod, indexX, niceScale, startsEmpty, thinTicks, timeTicks } from "./trend-scale";
 
 test("round Y ticks with air around the data and the usual range", () => {
   // Heart rate 60–84 with a usual range 62–78: was 57 · 72 · 87.
@@ -44,6 +44,27 @@ test("a partial first day gives way to the full day right after it", () => {
   const ticks = thinTicks(timeTicks(points, "7d"), points.length);
   assert.equal(ticks[0].at.slice(0, 10), "2026-11-09");
   assert.equal(ticks.length, 7);
+});
+
+test("30 days with 8 days of readings: the axis is 30 days, the first 22 are explicit gaps", () => {
+  assert.equal(bucketMs("1d"), 86_400_000);
+  assert.equal(bucketMs("3h"), 3 * 3_600_000);
+  assert.equal(bucketMs("weekly"), null);
+  const days = Array.from({ length: 8 }, (_, i) => ({
+    at: new Date(Date.parse("2026-11-08T00:00:00Z") + i * 86_400_000).toISOString(),
+    value: 70 + i,
+  }));
+  const { points, dataFrom } = fillPeriod(days, { period: "30d", bucket: "1d", now: "2026-11-15T11:14:00Z" });
+  assert.equal(points.length, 30);
+  assert.equal(points[0].at.slice(0, 10), "2026-10-17");
+  assert.equal(points.at(-1)!.at.slice(0, 10), "2026-11-15");
+  assert.equal(points.filter((p) => p.value == null).length, 22);
+  assert.equal(points[22].value, 70, "Nov 8 sits at its own day, not at the start");
+  assert.equal(dataFrom?.slice(0, 10), "2026-11-08");
+  assert.equal(startsEmpty(points), true);
+  // 7 days of 3 h buckets: 56 slots; unknown bucket: points as they are.
+  assert.equal(fillPeriod([], { period: "7d", bucket: "3h", now: "2026-11-15T11:14:00Z" }).points.length, 56);
+  assert.equal(fillPeriod(days, { period: "30d", now: "2026-11-15T11:14:00Z" }).points.length, 8);
 });
 
 test("30 days: Mondays only; 24 h: every 3 hours", () => {

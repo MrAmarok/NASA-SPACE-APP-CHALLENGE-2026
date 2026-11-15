@@ -25,7 +25,11 @@ function YAxis({ domain, height, unit, duration }: AxisProps & { domain: Domain;
   );
 }
 
-/** Compact sparkline, with an optional dashed average line. */
+/**
+ * Compact sparkline, with an optional dashed average line. A null value is a gap (no reading
+ * in that slot): the line breaks there and the slot keeps its width, so a period with readings
+ * on its last days only shows them at the end, not stretched over the whole width.
+ */
 export function Sparkline({
   values,
   height = 48,
@@ -37,7 +41,7 @@ export function Sparkline({
   duration,
   average,
 }: {
-  values: number[];
+  values: (number | null)[];
   height?: number;
   domain?: Domain;
   color?: string;
@@ -48,10 +52,19 @@ export function Sparkline({
 } & AxisProps) {
   const W = 100;
   const pad = 4;
-  const d: Domain = domain ?? [Math.min(...values), Math.max(...values)];
-  const pts = values.map((v, i) => [(i / Math.max(1, values.length - 1)) * W, pad + scale(v, d, height - pad * 2)] as const);
-  const path = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
-  const last = pts[pts.length - 1];
+  const known = values.filter((v): v is number => v != null);
+  const d: Domain = domain ?? [Math.min(...known), Math.max(...known)];
+  const pts = values.map((v, i) =>
+    v == null ? null : ([(i / Math.max(1, values.length - 1)) * W, pad + scale(v, d, height - pad * 2)] as const),
+  );
+  // Line segments, broken on gaps.
+  const segments: string[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (p) segments.push(`${pts[i - 1] ? "L" : "M"}${p[0].toFixed(2)} ${p[1].toFixed(2)}`);
+  }
+  const path = segments.join(" ");
+  const last = pts.findLast((p) => p != null) ?? undefined;
   return (
     <div className={cn("flex w-full gap-2", className)} style={{ height }} role="img" aria-label={label}>
       <YAxis domain={d} height={height} unit={unit} duration={duration} />

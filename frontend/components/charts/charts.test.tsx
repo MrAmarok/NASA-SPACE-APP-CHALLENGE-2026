@@ -43,3 +43,11 @@ test("charts with an existing custom axis can suppress the shared axis", () => {
   const html = renderToStaticMarkup(<LineChart points={[{ value: 70 }]} domain={[50, 90]} unit="bpm" showYAxis={false} />);
   assert.ok(!html.includes("90 bpm"));
 });
+
+test("a sparkline breaks its line on a gap and keeps the gap's width", () => {
+  const html = renderToStaticMarkup(<Sparkline values={[null, null, 60, 62, null, 70]} unit="bpm" />);
+  const d = /<path d="([^"]+)"/.exec(html)?.[1] ?? "";
+  // Two segments: slots 2–3, then slot 5 alone; slot 2 starts at 40 % of the width.
+  assert.equal((d.match(/M/g) ?? []).length, 2);
+  assert.ok(d.startsWith("M40.00 "), d);
+});

@@ -71,5 +71,45 @@ export function thinTicks(ticks: XTick[], count: number, minGapPct = 10): XTick[
   return kept;
 }
 
+const HOUR_MS = 3_600_000;
+const PERIOD_MS: Record<string, number> = { "24h": 24 * HOUR_MS, "7d": 7 * 24 * HOUR_MS, "30d": 30 * 24 * HOUR_MS };
+
+/** "1h" / "3h" / "30m" / "1d" → milliseconds; null when not a bucket size. */
+export function bucketMs(bucket: string | undefined): number | null {
+  const m = /^(\d+)\s*(m|h|d)$/.exec(bucket?.trim() ?? "");
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n > 0 ? n * { m: 60_000, h: HOUR_MS, d: 24 * HOUR_MS }[m[2] as "m" | "h" | "d"] : null;
+}
+
+/**
+ * The whole period, bucket by bucket (24 h → 24 hours, 7 days → 56 × 3 h, 30 days → 30 days),
+ * ending with the bucket of `now`: a bucket without readings is an explicit gap (value null).
+ * Without it, 8 days of readings would stretch over the full width of a "30 days" chart.
+ * Buckets are aligned like the server's (epoch multiples). Unknown period or bucket: the
+ * points as they are.
+ */
+export function fillPeriod(
+  points: SeriesPoint[],
+  { period, bucket, now }: { period: string; bucket?: string; now: string },
+): { points: SeriesPoint[]; dataFrom: string | null } {
+  const size = bucketMs(bucket);
+  const span = PERIOD_MS[period];
+  const nowMs = Date.parse(now);
+  const firstData = points.find((p) => p.value != null)?.at ?? null;
+  if (!size || !span || Number.isNaN(nowMs)) return { points, dataFrom: firstData };
+  const end = Math.floor(nowMs / size) * size;
+  const count = Math.max(1, Math.round(span / size));
+  const byBucket = new Map(points.map((p) => [Math.floor(Date.parse(p.at) / size) * size, p]));
+  const filled = Array.from({ length: count }, (_, i) => {
+    const at = end - (count - 1 - i) * size;
+    return byBucket.get(at) ?? { at: new Date(at).toISOString(), value: null };
+  });
+  return { points: filled, dataFrom: filled.find((p) => p.value != null)?.at ?? null };
+}
+
+/** True when the period starts before its first reading (leading empty buckets). */
+export const startsEmpty = (points: SeriesPoint[]) => points.length > 0 && points[0].value == null;
+
 /** X of a point in % of the plot width, as the shared LineChart draws it. */
 export const indexX = (index: number, count: number) => (index / Math.max(1, count - 1)) * 100;

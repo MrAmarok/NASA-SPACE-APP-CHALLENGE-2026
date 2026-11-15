@@ -285,12 +285,15 @@ export const getLatestVitals = cache(async (): Promise<LatestValue[]> =>
 );
 
 /** GET /me/metrics/heart_rate/series?period=7d&bucket=3h */
+/** Vital series buckets: hours on 24 h, 3 h on 7 days, one value per day on 30 days. */
+const vitalBucket = (period: "24h" | "7d" | "30d") => (period === "24h" ? "1h" : period === "30d" ? "1d" : "3h");
+
 export const getHeartRateSeries = cache(async (period: "24h" | "7d" | "30d" = "7d"): Promise<MetricSeries> =>
   loadPersonal(
     "GET /me/metrics/heart_rate/series",
     async (token) => {
       const [raw, references] = await Promise.all([
-        apiRequest("/me/metrics/heart_rate/series", { token, query: { period, bucket: period === "24h" ? "1h" : "3h" } }),
+        apiRequest("/me/metrics/heart_rate/series", { token, query: { period, bucket: vitalBucket(period) } }),
         fetchReferences(token),
       ]);
       return toSeries(raw, "heart_rate", period, references.get("heart_rate"));
@@ -321,7 +324,7 @@ export async function getMetricHistory(metric: "heart_rate" | "spo2" | "respirat
 export async function getVitalPeriodSeries(metric: VitalMetric, period: "24h" | "7d" | "30d") {  return loadPersonal(
     `GET /me/metrics/${metric}/series`,
     async (token) => toSeries(await apiRequest(`/me/metrics/${metric}/series`, {
-      token, query: { period, bucket: period === "24h" ? "1h" : "3h" },
+      token, query: { period, bucket: vitalBucket(period) },
     }), metric, period),
     {
       // The heart-rate demo is a full 7-day series; the other metrics have a short history.

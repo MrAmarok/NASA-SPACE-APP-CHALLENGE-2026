@@ -11,6 +11,7 @@ import type { LatestValue, MetricSeries, VitalMetric } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { VITALS, cardStatus, vitalLabel, vitalValue } from "./vitals-meta";
 import { VitalTrendChart } from "./vital-trend-chart";
+import { fillPeriod } from "./trend-scale";
 
 const PERIOD_LABEL = { "24h": "24 h", "7d": "7 days", "30d": "30 days" } as const;
 const ORDER: VitalMetric[] = ["heart_rate", "spo2", "blood_pressure", "respiratory_rate"];
@@ -50,6 +51,7 @@ export function VitalsOverview({
             selected={metric === selected}
             onSelect={() => setSelected(metric)}
             now={now}
+            serverNow={serverNow}
           />
         ))}
         {latest
@@ -60,7 +62,7 @@ export function VitalsOverview({
       </div>
 
       {expanded && expandedValues.length > 1 && (
-        <VitalTrendChart metric={selected} series={expanded} provenance={provenanceOf(latest, selected)} />
+        <VitalTrendChart metric={selected} series={expanded} provenance={provenanceOf(latest, selected)} now={serverNow} />
       )}
     </>
   );
@@ -80,6 +82,7 @@ function VitalCard({
   selected,
   onSelect,
   now,
+  serverNow,
 }: {
   metric: VitalMetric;
   initial: LatestValue | undefined;
@@ -88,10 +91,15 @@ function VitalCard({
   selected: boolean;
   onSelect: () => void;
   now: string;
+  /** End of the period (server clock, stable across renders). */
+  serverNow: string;
 }) {
   const v = useLiveLatest(metric, initial);
   const Icon = VITALS[metric]?.icon;
-  const values = (trend?.points ?? []).flatMap((p) => (p.value == null ? [] : [p.value]));
+  // The whole period, gaps included: readings of the last days only sit at the end.
+  const slots = trend ? fillPeriod(trend.points, { period: trend.period, bucket: trend.bucket, now: serverNow }).points : [];
+  const line = slots.map((p) => p.value);
+  const values = line.filter((x): x is number => x != null);
   const value = v ? vitalValue(v) : null;
 
   return (
@@ -122,7 +130,7 @@ function VitalCard({
         {values.length > 1 ? (
           <>
             <Sparkline
-              values={values}
+              values={line}
               height={56}
               unit={trend?.unit}
               average={trend?.summary.avg}
