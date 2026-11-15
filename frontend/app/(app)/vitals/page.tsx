@@ -3,7 +3,7 @@ import { selectedPeriod, type PeriodSearchParams } from "@/lib/period";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { CategoryHeader } from "@/components/category/category-header";
-import { lowerFirst, provenanceLine, shortSource } from "@/components/category/format";
+import { lowerFirst } from "@/components/category/format";
 import { ListCardHeader } from "@/components/category/list";
 import { WhyWeTrack } from "@/components/hrp/why-we-track";
 import { PageContainer } from "@/components/layout/page-header";
@@ -12,20 +12,16 @@ import { Card } from "@/components/ui/card";
 import { PeriodSelector } from "@/components/ui/controls";
 import { LiveRecentList } from "@/components/vitals/live-recent-list";
 import { LiveTodoCard } from "@/components/vitals/live-todo-card";
-import { LiveVitalCard } from "@/components/vitals/live-vital-card";
 import { MeasurementEntry } from "@/components/vitals/measurement-entry";
 import { CrewVitalsEditor } from "@/components/vitals/crew-vitals-editor";
 import { getMe, getCrew } from "@/lib/api";
 import { isDoctorRole } from "@/lib/roles";
 import { VITALS, vitalLabel } from "@/components/vitals/vitals-meta";
 import { getHeartRateSeries, getLatestVitals, getMyRequests, getRecentVitals, getVitalPeriodSeries } from "@/lib/api";
-import { VitalSparklines } from "@/components/vitals/vitals-sparklines";
+import { VitalsOverview } from "@/components/vitals/vitals-overview";
 import { PAGE_RISKS } from "@/lib/hrp";
 import { clockNow, formatTime } from "@/lib/format";
-import type { LatestValue, MetricKey, PersonalReference, VitalMetric } from "@/lib/types";
-
-/** The four vitals always have a card: an absent value is shown as such, never hidden. */
-const VITAL_ORDER: MetricKey[] = ["heart_rate", "spo2", "blood_pressure", "respiratory_rate"];
+import type { MetricKey, PersonalReference } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Vitals — OrVitals" };
 
@@ -52,18 +48,6 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     blood_pressure: bloodSeries,
     respiratory_rate: respiratorySeries,
   };
-  /** Provenance of each vital's trend, from the latest value's source. */
-  const provenance = Object.fromEntries(
-    VITAL_ORDER.map((metric) => {
-      const value = latest.find((v) => v.metric === metric);
-      return [metric, value ? provenanceLine(value.origin, shortSource(value.source.label)) : "Simulated device"];
-    }),
-  ) as Partial<Record<VitalMetric, string>>;
-
-  const cards: { metric: MetricKey; value: LatestValue | undefined }[] = [
-    ...VITAL_ORDER.map((metric) => ({ metric, value: latest.find((v) => v.metric === metric) })),
-    ...latest.filter((v) => !VITAL_ORDER.includes(v.metric)).map((v) => ({ metric: v.metric, value: v })),
-  ];
   const upToDate = latest.filter((v) => v.quality === "valid" && !v.nextExpectedAt).length;
   const expected = latest.find((v) => v.nextExpectedAt);
   const references: Partial<Record<MetricKey, PersonalReference>> = Object.fromEntries(
@@ -77,7 +61,7 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
     <PageContainer className="@container">
       <CategoryHeader
         title="Vitals"
-        summary={`${upToDate} of ${cards.length} readings up to date`}
+        summary={`${upToDate} of ${latest.length} readings up to date`}
         attention={
           expected?.nextExpectedAt &&
           `${lowerFirst(vitalLabel(expected.metric))} due at ${formatTime(expected.nextExpectedAt)}`
@@ -93,13 +77,7 @@ export default async function VitalsPage({ searchParams }: { searchParams: Perio
         }
       />
 
-      <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
-        {cards.map(({ metric, value }) => (
-          <LiveVitalCard key={metric} metric={metric} initial={value} serverNow={now} />
-        ))}
-      </div>
-
-      <VitalSparklines series={sparklines} provenance={provenance} period={period} />
+      <VitalsOverview latest={latest} series={sparklines} serverNow={now} period={period} />
 
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="flex flex-col">
