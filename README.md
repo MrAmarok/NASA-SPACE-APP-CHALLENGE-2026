@@ -19,7 +19,8 @@
   <a href="#how-orvitals-answers-it">Our answer</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#documentation">Documentation</a> ·
-  <a href="#team">Team</a>
+  <a href="#team">Team</a> ·
+  <a href="#license">License</a>
 </p>
 
 <p align="center">
@@ -186,3 +187,11 @@ Team [Sumfleet](https://www.spaceappschallenge.org/2026/find-a-team/sumfleet/) t
 - Validate indicators and thresholds with flight surgeons.
 - Support real devices: certified wearables and badge sign-in.
 - Add a clickable body map and gamified health routines.
+
+## License
+
+Copyright © 2026 Marc Mendia, Tom Mendy and Ethan Thierry.
+
+OrVitals is free software, released under the [GNU Affero General Public License v3.0](LICENSE). You may use, study,
+share and modify it. If you distribute a modified version, or run one as a network service, you must publish its
+source code under the same license.
