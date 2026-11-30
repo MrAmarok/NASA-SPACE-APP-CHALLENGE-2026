@@ -1,160 +1,188 @@
-# OrVitals
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/branding/orvitals-logo-dark.png">
+    <img src="frontend/public/branding/orvitals-logo.png" alt="OrVitals" width="440">
+  </picture>
+</p>
 
-A hackathon prototype for monitoring spacecraft telemetry and astronaut health. The goal is a customizable mission dashboard that brings together sensor readings, personal observations, and local forecasts.
+<p align="center">
+  <strong>Crew health. With the whole mission in mind.</strong><br>
+  A personal health console for astronauts on long missions.
+</p>
 
-The current implementation includes a telemetry ingestion API, three simulated devices, a live MQTT monitor, and an independent machine learning package. All device readings and model training data are synthetic. The application frontend is still the Next.js starter page; the working visualization is the simulation monitor.
+<p align="center">
+  NASA Space Apps Challenge 2026 · Paris, France · Team <a href="https://www.spaceappschallenge.org/2026/find-a-team/sumfleet/">Sumfleet</a>
+</p>
 
-| Directory                    | Contents                                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| [`backend/`](backend/)       | Bun and Elysia API, Drizzle database schemas and migrations, authentication, dashboard layouts, preferences, and health observations |
-| [`simulation/`](simulation/) | MQTT devices for oxygen pressure, cabin temperature, and battery charge, an HTTP ingestion bridge, and a browser monitor             |
-| [`frontend/`](frontend/)     | Next.js, React, and Tailwind CSS application scaffold                                                                                |
-| [`ml/`](ml/)                 | Python forecasting and anomaly detection, exported ONNX models, evaluation fixtures, and reports                                     |
-| [`docs/`](docs/)             | Project ideas, API notes, infrastructure design, dashboard specifications, and the [local run guide](docs/local-setup.md)            |
+<p align="center">
+  <a href="#the-challenge">Challenge</a> ·
+  <a href="#how-orvitals-answers-it">Our answer</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#team">Team</a>
+</p>
 
-Devices publish readings to Mosquitto over MQTT. A bridge validates messages and submits them to the API with an ingestion key. The API publishes to NATS JetStream, then a worker writes readings to PostgreSQL/TimescaleDB, caches the latest values in Redis, archives raw payloads in S3-compatible storage, and broadcasts events over WebSocket. Docker Compose supplies the infrastructure, including LocalStack for local S3 storage.
+<p align="center">
+  <img src="pitch/public/demo/poster.webp" alt="The OrVitals dashboard on mission day 120: tasks to do today, heart rate, sleep trend, cabin status and radiation dose" width="900">
+</p>
 
-The browser monitor subscribes directly to MQTT. It shows device status, charts, and message traffic, with filtering and JSON export. It does not verify backend persistence. The ML package runs separately and is not yet connected to live ingestion.
+## About
 
-To run the local demo, install Bun and Docker with the Compose plugin, and start the Docker daemon. The simulation bridge uses host networking for Linux/NixOS. Python tooling is only needed for the optional ML commands below.
+OrVitals is our submission to the 2026 NASA Space Apps Challenge, for the challenge
+[Create Health Monitoring Software for Astronauts on Space Missions](https://www.spaceappschallenge.org/2026/challenges/health-monitoring-software/).
 
-From the repository root, run `bun run simulation:start` to start the infrastructure,
-migrate the database, configure the ingestion key, seed the ARTEMIS-5 demo scenario
-(crew AX-01…AX-05, PIN `123456`), and start the backend, MQTT bridge, and the
-station devices. The command waits for service health before starting
-the bridge. An existing `.env` is preserved. Use `bun run simulation:stop` to
-stop the stack while keeping its data. Port 3001 must be available.
+It brings three sources of information into one console that each crew member arranges for themselves:
 
-To present the app rather than develop it, `bun run demo:up` (or
-`docker compose -f compose.demo.yml up -d --build --wait`) builds and starts everything in
-Docker: production builds of the app and API, the seeded ARTEMIS-5 scenario and the live
-station fleet. Open [localhost:8080](http://localhost:8080), and see
-[docs/demo-deployment.md](docs/demo-deployment.md). The demo stack runs next to the dev
-stack without sharing its ports or data.
+- **The body.** Wearables stream heart rate, oxygen saturation, breathing rate and radiation dose every minute.
+- **The day.** Check-ins and reminders cover blood pressure, temperature, sleep, fatigue and mood, hydration and exercise.
+- **The habitat.** Cabin sensors report CO₂, O₂, pressure, temperature and humidity for each module.
 
-To work on one part, run it from the repository root. Each command installs that part's
-dependencies first, and extra arguments go to the underlying tool.
+Every value follows the same loop: measure it, compare it with the astronaut's own usual range, flag it in plain
+words, then act or bring in the medical team. OrVitals explains and suggests next steps. It never gives a diagnosis.
 
-| Command                | Starts                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `bun backend [--seed]` | Infrastructure in Docker, migrations and ingestion key, then the API on port 3001 in watch mode (`--seed` refreshes the ARTEMIS-5 scenario first) |
-| `bun frontend`         | The Next.js app on [localhost:3000](http://localhost:3000), reading the API on port 3001                     |
-| `bun video`            | The 30-second product video, see [video/README.md](video/README.md)                                         |
-| `bun slidev [deck.md]` | The live presentation deck (`presentation.md`), or `bun slidev slides.md` for the pitch                     |
+> [!IMPORTANT]
+> OrVitals is a hackathon prototype. All sensor readings and model training data are synthetic. It is not a
+> medical device and has not been validated against real mission data.
 
-The steps below are an alternative for running the backend directly on the host.
+## The challenge
 
-1. From the repository root, create the environment file and start the infrastructure. Keep an existing `.env` if you already have one.
+> Long-duration missions expose astronauts to space radiation, isolation and confinement, altered gravity, and a
+> hostile closed environment, which can bring immune changes, bone loss, cardiovascular events, and behavioral health
+> problems. On long missions, astronauts carry much of the responsibility for spotting these changes in themselves.
+> Your challenge is to build a health monitoring software that gathers health indicators and enables astronauts to
+> evaluate and act on the status of their health.
+>
+> — [NASA Space Apps Challenge 2026](https://www.spaceappschallenge.org/2026/challenges/health-monitoring-software/) · Intermediate · Human Exploration, Software, Space Exploration
 
-   ```bash
-   cp .env.example .env
-   TELEMETRY_API_KEY=setup-pending docker compose up -d timescaledb redis nats object-storage mqtt
-   docker compose ps
-   ```
+The objective is a visual tool that helps astronauts assess their own health during a mission and guides them
+toward treatments and improvements. NASA's Human Research Program groups the dangers of human spaceflight into five
+hazards: space radiation, isolation and confinement, distance from Earth, gravity fields, and hostile closed
+environments. The farther the mission, the longer help takes to arrive, so the crew has to notice changes on its own.
 
-   Wait for the services with health checks to report healthy. The temporary key only satisfies Compose configuration validation; setup creates the real key. If you change PostgreSQL credentials or ports, update `DATABASE_URL` in `.env` to match.
+## How OrVitals answers it
 
-2. Install backend dependencies, migrate the database, create an ingestion key, and start the API.
+| The challenge asks | OrVitals |
+| --- | --- |
+| Gather health indicators | Wearables every minute, keyboard entries, questionnaires, imported lab documents |
+| Assess health at a glance | Status in color and plain words against a personal range, charts over 24 hours to 30 days |
+| Prompt measurements in the routine | A "To do today" list, reminders and overdue questionnaires |
+| Explain, without assuming expertise | A short explanation on every alert, and a risks page built on NASA's five hazards |
+| Know when the ground must step in | Thresholds validated by the onboard doctor, follow-ups, PDF and CSV exports |
+| Work far from Earth | Offline first: sign-in and entries keep working, then sync when the link returns |
 
-   ```bash
-   cd backend
-   bun install --frozen-lockfile
-   bun run simulation:setup
-   bun run db:seed
-   bun run simulation:backend
-   ```
+## What is in the prototype
 
-   `db:seed` creates or refreshes the idempotent ARTEMIS-5 demo scenario: mission `artemis-5`, crew AX-01…AX-05 (sign in with `POST /auth/crew-login`, PIN `123456` unless `SEED_PIN` is set) and 4 months of history (mission day 120) anchored on the current time. Re-run it right before a demo; `SEED_RESET=1` also clears entries made through the API.
+- **A customizable dashboard.** Each crew member drags, resizes and adds widgets, and the layout is saved for them.
+- **Seven health screens.** Vitals, Sleep & Mind, Activity & Recovery, Environment, Mission risks, Medical history
+  and questionnaires.
+- **A live simulated crew.** The ARTEMIS-5 demo scenario has five crew members with four wearables each (watch,
+  vest, oximeter, dosimeter), three habitat modules, and four months of history.
+- **Honest sensor status.** A missing reading is shown as missing, never as a fresh value.
+- **Offline sync.** Entries wait in an outbox and are sent when the connection returns.
+- **Exports.** A PDF report for flight surgeons, and all of a crew member's data as one CSV.
+- **Local forecasts.** Sleep forecasts are fitted on each crew member's own history. A separate ML package forecasts
+  cabin telemetry and detects anomalies with ONNX models on CPU. It is not yet connected to live ingestion.
 
-   Setup saves a valid key to the root `.env` without printing it and reuses it on later runs. These scripts explicitly load that file. Keep this terminal running. The API listens on port 3001 (`PORT` overrides it).
+## Architecture
 
-3. In another terminal, from the repository root, start the bridge and devices.
+Nothing depends on the cloud. The whole stack runs on the station network.
 
-   ```bash
-   docker compose --profile simulation up -d --no-deps mqtt-bridge station-devices
-   docker compose logs -f mqtt-bridge
-   ```
-
-   `station-devices` runs the ARTEMIS-5 fleet in one process under mission `artemis-5`: for each crew member a watch (heart rate, 60 s), a vest (respiratory rate, 60 s), an oximeter (SpO₂, 60 s) and a personal dosimeter (dose rate and cumulative dose, 60 s; AX-01's dosimeter keeps its weak signal, one packet every 5 min), plus the habitat sensors of the laboratory, habitat and node 2 (every 60 s; the airlock stays silent unless `ENABLE_AIRLOCK=true`). Health readings go to `/health-observations` attributed to the crew member, cabin readings to `/telemetry`. See [simulation/README.md](simulation/README.md).
-
-4. In another terminal, start the monitor.
-
-   ```bash
-   cd simulation
-   bun install --frozen-lockfile
-   bun run monitor
-   ```
-
-   Open [the live monitor](http://127.0.0.1:3002) to see readings and online/offline status. Stop the station fleet to watch every device switch to offline (retained status and last will), then start it again.
-
-   ```bash
-   # From the repository root
-   docker compose stop station-devices
-   docker compose start station-devices
-   ```
-
-| Local endpoint                                              | Purpose                         |
-| ----------------------------------------------------------- | ------------------------------- |
-| [localhost:3001](http://localhost:3001)                     | API description                 |
-| [localhost:3001/docs](http://localhost:3001/docs)           | Interactive API documentation   |
-| [localhost:3001/docs/json](http://localhost:3001/docs/json) | OpenAPI document                |
-| `ws://localhost:3001/events`                                | Live persisted telemetry events |
-| [127.0.0.1:3002](http://127.0.0.1:3002)                     | MQTT simulation monitor         |
-| `mqtt://localhost:1883`                                     | Local MQTT broker               |
-
-Machine readings use `POST /telemetry` with an `X-API-Key` header. Dashboard interaction events use `POST /telemetry/events` and can be anonymous or associated with a user session. Authenticated users can store dashboard layouts and preferences. Use the generated API documentation for request schemas and authentication requirements.
-
-Run the application frontend on port 3000. Port 3001 is reserved for the API;
-running the frontend there prevents the backend from starting and breaks crew login.
-
-```bash
-cd frontend
-bun install --frozen-lockfile
-bun run dev --port 3000
+```mermaid
+flowchart LR
+    devices["Simulated devices<br>wearables and cabin sensors"] -->|MQTT| broker["Mosquitto"]
+    broker --> bridge["MQTT bridge<br>validates and routes"]
+    bridge -->|HTTP and ingestion key| api["Mission API<br>Bun and Elysia"]
+    api --> nats["NATS JetStream"]
+    nats --> worker["Telemetry worker"]
+    worker --> tsdb[("TimescaleDB")]
+    worker --> redis[("Redis<br>latest values")]
+    worker --> s3[("S3 storage<br>raw archive")]
+    worker -->|WebSocket events| app["Crew app<br>Next.js"]
+    api <--> app
 ```
 
-Open [localhost:3000](http://localhost:3000). With the simulation stack running,
-select a ARTEMIS-5 crew profile and sign in with PIN `123456`, unless `SEED_PIN` was
-set during seeding. The frontend calls the API at `http://localhost:3001` by
-default. Copy `frontend/.env.example` to `frontend/.env.local` to change it.
-The step-by-step local guide (Docker connection, frontend settings, offline
-mode and troubleshooting) is in [docs/local-setup.md](docs/local-setup.md).
+| Part | Stack |
+| --- | --- |
+| Crew app | Next.js, React, Tailwind CSS |
+| Mission API | Bun, Elysia, Drizzle, PostgreSQL with TimescaleDB, Redis, NATS JetStream, S3-compatible storage |
+| Simulation | MQTT devices, an HTTP ingestion bridge, and a browser monitor |
+| Machine learning | Python, Ridge regression and a temporal convolutional network, Isolation Forest, ONNX |
+| Pitch and video | Slidev decks, and a 29-second video rendered from the running app |
 
-The ML package forecasts the next 10 values from 60 consecutive measurements of a single metric. It compares Ridge regression with a temporal convolutional network and combines forecast errors with Isolation Forest scores for anomaly detection. Checked-in ONNX artifacts support local CPU inference without a remote API.
+## Quick start
 
-On NixOS, use the provided shell to run a prediction against a bundled fixture, evaluate the package, or retrain on CPU. These commands require Nix and access to a local nixpkgs channel; the shell provides Python and uv.
-
-```bash
-cd ml
-nix-shell --run 'uv run --locked python predict.py --model artifacts/oxygen_pressure --input artifacts/oxygen_pressure/fixture.json'
-nix-shell --run 'uv run --locked python -m unittest -v'
-nix-shell --run 'uv run --locked python train.py --device cpu'
-nix-shell --run 'uv run --locked python report.py'
-```
-
-Training replaces model artifacts after validation. CUDA training is available with `--device cuda` and a compatible NVIDIA driver. See the [ML README](ml/README.md) for calibration, evaluation, stream handling, and GPU requirements. The generated [evaluation report](ml/artifacts/report.html) is also included in the repository. Results describe synthetic data, not validated spacecraft behavior or an approved operational alert policy.
-
-For development checks, run these commands from their respective directories.
+You need only Docker with the Compose plugin.
 
 ```bash
-# backend/
-bun run check
-bun test
-
-# simulation/
-bun test
-
-# frontend/
-bun run lint
-bun run build
+docker compose -f compose.demo.yml up -d --build --wait
 ```
 
-Use `bun test` directly in the backend; its `test` package script is a placeholder. The ML test command is shown above.
+Open [localhost:8080](http://localhost:8080), pick a crew member (AX-01 to AX-05) and sign in with PIN `123456`.
+The first build takes a few minutes. The simulation monitor is at [localhost:8081](http://localhost:8081), and the
+API documentation at [localhost:8080/docs](http://localhost:8080/docs).
 
-Stop the API and monitor with Ctrl+C. From the repository root, stop the containers with:
+To develop instead, install [Bun](https://bun.sh) and run these from the repository root:
 
-```bash
-docker compose --profile simulation down
-```
+| Command | Starts |
+| --- | --- |
+| `bun run simulation:start` | Infrastructure, database, demo scenario, API, MQTT bridge and the station devices |
+| `bun frontend` | The crew app on [localhost:3000](http://localhost:3000) |
+| `bun backend --seed` | The API on port 3001 in watch mode, with a fresh demo scenario |
+| `bun slidev` | The live presentation deck |
+| `bun video` | The 29-second product video |
 
-This preserves the named data volumes for the next run. The demo uses local development credentials and an anonymous MQTT broker bound to loopback. Telemetry delivery is at least once, so retries can produce duplicate readings. See the [simulation guide](simulation/README.md) for delivery limits, configuration overrides, and monitor behavior, and the [backend guide](backend/README.md) for API development notes.
+The full instructions are in the [local run guide](docs/local-setup.md).
+
+## Documentation
+
+Everything else lives in [`docs/`](docs/) and in the README of each part.
+
+| Read this | To find |
+| --- | --- |
+| [Run OrVitals locally](docs/local-setup.md) | Development setup, frontend settings, offline mode, troubleshooting |
+| [Run the demo stack](docs/demo-deployment.md) | The all-in-Docker demo, reseeding before a presentation, settings and limits |
+| [Mission Monitoring API](docs/api.md) | Authentication, dashboards, telemetry, health observations, alerts, exports |
+| [External services](docs/infrastructure.md) | What each service in `docker-compose.yml` does and where it listens |
+| [Dashboard data and measurements](docs/Dashboard_Measurements.md) | Which health indicators are tracked and why |
+| [Data needs and API routes](docs/Data_API_Interface.md) | The data behind each screen and the routes that serve it |
+| [Technical recommendations](docs/Tech_Stack.md) | The architecture choices and their reasons |
+| [Local ONNX research](docs/local-onnx-research.md) | The research note behind local forecasting |
+| [Ideation](docs/IDEATION.md) | The first ideas for the project |
+
+| Part | README |
+| --- | --- |
+| Mission API | [backend/README.md](backend/README.md) |
+| Simulation and MQTT monitor | [simulation/README.md](simulation/README.md) |
+| Machine learning | [ml/README.md](ml/README.md) |
+| Pitch decks | [pitch/README.md](pitch/README.md) |
+| Product video | [video/README.md](video/README.md) |
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [`frontend/`](frontend/) | The crew app |
+| [`backend/`](backend/) | The mission API, database schemas and migrations, demo seed |
+| [`simulation/`](simulation/) | Simulated devices, the MQTT bridge and the browser monitor |
+| [`ml/`](ml/) | Forecasting and anomaly detection, exported ONNX models, evaluation reports |
+| [`pitch/`](pitch/) | The pitch and live presentation decks |
+| [`video/`](video/) | The product video renderer |
+| [`deploy/`](deploy/) | Reverse proxy configuration for the demo stack |
+| [`docs/`](docs/) | Project documentation |
+
+## Team
+
+Team [Sumfleet](https://www.spaceappschallenge.org/2026/find-a-team/sumfleet/) took part in the Paris local event.
+
+| Member | Space Apps profile |
+| --- | --- |
+| Marc Mendia ([MrAmarok](https://github.com/MrAmarok)) | `dvaking` |
+| Tom Mendy | `nainjoueur` |
+| Ethan Thierry | `ichiidev` |
+
+## What comes next
+
+- Connect forecasts and anomaly detection to live alerts.
+- Validate indicators and thresholds with flight surgeons.
+- Support real devices: certified wearables and badge sign-in.
+- Add a clickable body map and gamified health routines.
