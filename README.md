@@ -177,8 +177,8 @@ Team [Sumfleet](https://www.spaceappschallenge.org/2026/find-a-team/sumfleet/) t
 | Member | Space Apps profile |
 | --- | --- |
 | Marc Mendia ([MrAmarok](https://github.com/MrAmarok)) | `dvaking` |
-| Tom Mendy | `nainjoueur` |
-| Ethan Thierry | `ichiidev` |
+| Tom Mendy ([Tom-Mendy](https://github.com/Tom-Mendy)) | `nainjoueur` |
+| Ethan Thierry ([Ethan](https://github.com/IchiiDev))  | `ichiidev` |
 
 ## What comes next
 
